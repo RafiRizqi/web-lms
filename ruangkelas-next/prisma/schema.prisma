@@ -1,0 +1,228 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         String   // "admin" | "guru" | "siswa"
+  name         String
+  fullName     String   @map("full_name")
+  title        String   @default("")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  sessions       Session[]
+  taughtCourses  Course[]         @relation("TeacherCourses")
+  enrollments    Enrollment[]
+  moduleProgress ModuleProgress[]
+  lessonNotes    LessonNote[]
+  assignments    Assignment[]     @relation("CreatedAssignments")
+  submissions    Submission[]
+  announcements  Announcement[]   @relation("AuthoredAnnouncements")
+  discussions    DiscussionPost[]
+  replies        DiscussionReply[]
+
+  @@map("users")
+}
+
+model Session {
+  token     String   @id
+  userId    Int      @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  expiresAt BigInt   @map("expires_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Course {
+  id           String @id
+  title        String
+  category     String
+  coverBg      String @map("cover_bg")
+  catColor     String @map("cat_color")
+  motifDesktop String @map("motif_desktop")
+  motifMobile  String @map("motif_mobile")
+  icon         String
+  duration     String
+  description  String
+  teacherId    Int    @map("teacher_id")
+
+  teacher       User             @relation("TeacherCourses", fields: [teacherId], references: [id], onDelete: Cascade)
+  enrollments   Enrollment[]
+  modules       Module[]
+  progress      ModuleProgress[]
+  assignments   Assignment[]
+  schedules     Schedule[]
+  announcements Announcement[]
+  discussions   DiscussionPost[]
+
+  @@index([teacherId])
+  @@map("courses")
+}
+
+model Enrollment {
+  courseId     String  @map("course_id")
+  studentId    Int     @map("student_id")
+  lastModuleId String? @map("last_module_id")
+
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, studentId])
+  @@index([studentId])
+  @@map("enrollments")
+}
+
+model Module {
+  id             String  @id
+  courseId       String  @map("course_id")
+  sortOrder      Int     @map("sort_order")
+  title          String
+  duration       String
+  summary        String
+  paragraphsJson String  @map("paragraphs_json")
+  pointsJson     String  @map("points_json")
+  tip            String?
+
+  course   Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  progress ModuleProgress[]
+  notes    LessonNote[]
+
+  @@index([courseId, sortOrder])
+  @@map("modules")
+}
+
+model ModuleProgress {
+  userId      Int    @map("user_id")
+  courseId    String @map("course_id")
+  moduleId    String @map("module_id")
+  completedAt String @map("completed_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, moduleId])
+  @@index([courseId, userId])
+  @@map("module_progress")
+}
+
+model LessonNote {
+  userId    Int    @map("user_id")
+  moduleId  String @map("module_id")
+  note      String
+  updatedAt String @map("updated_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, moduleId])
+  @@map("lesson_notes")
+}
+
+model Assignment {
+  id          String @id
+  courseId    String @map("course_id")
+  title       String
+  type        String @default("Tugas")
+  description String
+  dueLabel    String @map("due_label")
+  createdBy   Int?   @map("created_by")
+  createdAt   String @map("created_at")
+
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  creator     User?        @relation("CreatedAssignments", fields: [createdBy], references: [id], onDelete: SetNull)
+  submissions Submission[]
+
+  @@index([courseId])
+  @@map("assignments")
+}
+
+model Submission {
+  id           String  @id
+  assignmentId String  @map("assignment_id")
+  studentId    Int     @map("student_id")
+  answer       String
+  submittedAt  String  @map("submitted_at")
+  score        Int?
+  feedback     String?
+  gradedAt     String? @map("graded_at")
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId])
+  @@index([studentId])
+  @@map("submissions")
+}
+
+model Schedule {
+  id        String @id
+  courseId  String @map("course_id")
+  day       String
+  month     String
+  title     String
+  timeLabel String @map("time_label")
+  type      String
+  tone      String
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+  @@map("schedules")
+}
+
+model Announcement {
+  id        Int    @id @default(autoincrement())
+  courseId  String @map("course_id")
+  authorId  Int?   @map("author_id")
+  message   String
+  createdAt String @map("created_at")
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  author User?  @relation("AuthoredAnnouncements", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([courseId])
+  @@map("announcements")
+}
+
+model DiscussionPost {
+  id         String  @id
+  courseId   String  @map("course_id")
+  authorId   Int?    @map("author_id")
+  title      String
+  content    String
+  isPinned   Boolean @default(false) @map("is_pinned")
+  isResolved Boolean @default(false) @map("is_resolved")
+  createdAt  String  @map("created_at")
+
+  course  Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  author  User?             @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  replies DiscussionReply[]
+
+  @@index([courseId])
+  @@map("discussion_posts")
+}
+
+model DiscussionReply {
+  id        String @id
+  postId    String @map("post_id")
+  authorId  Int?   @map("author_id")
+  content   String
+  createdAt String @map("created_at")
+
+  post   DiscussionPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([postId])
+  @@map("discussion_replies")
+}

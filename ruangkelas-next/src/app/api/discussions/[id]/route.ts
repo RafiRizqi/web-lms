@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getCurrentSession, parseJsonBody } from "@/lib/auth";
+import { emitRealtimeUpdate } from "@/lib/realtime";
+
+export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
+  const session = await getCurrentSession();
+  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+
+  const { id } = await context.params;
+  const post = await prisma.discussionPost.findUnique({
+    where: { id },
+    include: { course: { select: { teacherId: true } } },
+  });
+  if (!post) return NextResponse.json({ error: "Diskusi tidak ditemukan." }, { status: 404 });
+
+  const isModerator =
+    session.user.role === "admin" ||
+    (session.user.role === "guru" && post.course.teacherId === session.user.id);
+  if (!isModerator) {
+    return NextResponse.json({ error: "Hanya guru kelas atau admin yang dapat memoderasi diskusi." }, { status: 403 });
+  }
+
+  try {
+    const body = await parseJsonBody(req);
+    const data: { isPinned?: boolean; isResolved?: boolean } = {};
+    if (typeof body.isPinned === "boolean") data.isPinned = body.isPinned;
+    if (typeof body.isResolved === "boolean") data.isResolved = body.isResolved;
+
+    await prisma.discussionPost.update({ where: { id }, data });
+    emitRealtimeUpdate("discussion");
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: "Permintaan tidak valid." }, { status: 400 });
+  }
+}
+
+export async function DELETE(_req: Request, context: { params: Promise<{ id: string }> }) {
+  const session = await getCurrentSession();
+  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+
+  const { id } = await context.params;
+  const post = await prisma.discussionPost.findUnique({
+    where: { id },
+    include: { course: { select: { teacherId: true } } },
+  });
+  if (!post) return NextResponse.json({ error: "Diskusi tidak ditemukan." }, { status: 404 });
+
+  const canDelete =
+    session.user.role === "admin" ||
+    post.authorId === session.user.id ||
+    (session.user.role === "guru" && post.course.teacherId === session.user.id);
+  if (!canDelete) {
+    return NextResponse.json({ error: "Anda tidak berhak menghapus diskusi ini." }, { status: 403 });
+  }
+
+  await prisma.discussionPost.delete({ where: { id } });
+  emitRealtimeUpdate("discussion");
+  return NextResponse.json({ ok: true });
+}

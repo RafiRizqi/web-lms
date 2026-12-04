@@ -1,0 +1,208 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import type { BootstrapPayload } from "@/types/lms";
+
+export interface SearchHit {
+  key: string;
+  label: string;
+  sub?: string;
+  badge: string;
+  badgeCls: string;
+  onClick: () => void;
+}
+
+interface Props {
+  data: BootstrapPayload;
+  query: string;
+  open: boolean;
+  onChange: (val: string) => void;
+  onOpenChange: (open: boolean) => void;
+  onSelectAdminUser: (userId: number) => void;
+  onSelectAdminCourse: (courseId: string) => void;
+  onSelectGuruClass: (classId: string) => void;
+  onSelectGuruTask: (taskId: string) => void;
+  onSelectSiswaCourse: (courseId: string) => void;
+  onSelectSiswaModule: (courseId: string, moduleId: string) => void;
+}
+
+export function SearchBar({
+  data,
+  query,
+  open,
+  onChange,
+  onOpenChange,
+  onSelectAdminUser,
+  onSelectAdminCourse,
+  onSelectGuruClass,
+  onSelectGuruTask,
+  onSelectSiswaCourse,
+  onSelectSiswaModule,
+}: Props) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        onOpenChange(false);
+      }
+    };
+    document.addEventListener("click", onDocClick);
+    return () => document.removeEventListener("click", onDocClick);
+  }, [onOpenChange]);
+
+  const placeholder =
+    data.user.role === "admin"
+      ? "Cari pengguna atau kelas"
+      : data.user.role === "guru"
+      ? "Cari kelas atau tugas"
+      : "Cari kelas atau materi";
+
+  const q = query.trim().toLowerCase();
+  const hits: SearchHit[] = [];
+
+  if (q) {
+    if (data.user.role === "admin" && "users" in data) {
+      data.users
+        .filter((u) => u.fullName.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.role.includes(q))
+        .slice(0, 4)
+        .forEach((u) =>
+          hits.push({
+            key: `u-${u.id}`,
+            label: u.fullName,
+            sub: u.email,
+            badge: u.role.toUpperCase(),
+            badgeCls: "text-[#11614f]",
+            onClick: () => {
+              onOpenChange(false);
+              onSelectAdminUser(u.id);
+            },
+          })
+        );
+      data.courses
+        .filter((c) => c.title.toLowerCase().includes(q))
+        .slice(0, 4)
+        .forEach((c) =>
+          hits.push({
+            key: `c-${c.id}`,
+            label: c.title,
+            badge: "Kelas",
+            badgeCls: "text-[#11614f]",
+            onClick: () => {
+              onOpenChange(false);
+              onSelectAdminCourse(c.id);
+            },
+          })
+        );
+    } else if (data.user.role === "guru" && "classes" in data) {
+      data.classes
+        .filter((c) => c.title.toLowerCase().includes(q))
+        .forEach((c) =>
+          hits.push({
+            key: `gc-${c.id}`,
+            label: c.title,
+            badge: "Kelas",
+            badgeCls: "text-[#11614f]",
+            onClick: () => {
+              onOpenChange(false);
+              onSelectGuruClass(c.id);
+            },
+          })
+        );
+      data.gradingQueue
+        .filter((t) => t.title.toLowerCase().includes(q))
+        .forEach((t) =>
+          hits.push({
+            key: `gt-${t.id}`,
+            label: t.title,
+            badge: "Penilaian",
+            badgeCls: "text-[#805023]",
+            onClick: () => {
+              onOpenChange(false);
+              onSelectGuruTask(t.id);
+            },
+          })
+        );
+    } else if ("notes" in data) {
+      data.courses
+        .filter((c) => c.title.toLowerCase().includes(q))
+        .forEach((c) =>
+          hits.push({
+            key: `sc-${c.id}`,
+            label: c.title,
+            badge: "Kelas",
+            badgeCls: "text-[#11614f]",
+            onClick: () => {
+              onOpenChange(false);
+              onSelectSiswaCourse(c.id);
+            },
+          })
+        );
+      data.courses.forEach((c) => {
+        c.modules.forEach((m) => {
+          if (m.title.toLowerCase().includes(q)) {
+            hits.push({
+              key: `sm-${m.id}`,
+              label: m.title,
+              sub: c.title,
+              badge: "Modul",
+              badgeCls: "text-[#526965]",
+              onClick: () => {
+                onOpenChange(false);
+                onSelectSiswaModule(c.id, m.id);
+              },
+            });
+          }
+        });
+      });
+    }
+  }
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <div className="bg-[#f7faf9] border border-[#dde8e4] rounded-[10px] px-[13px] py-[9px] w-[232px] flex items-center gap-[8px] focus-within:border-[#11614f] transition-colors">
+        <img src="/assets/ikon-search-sm.svg" width={17} height={17} className="svg-exact w-[17px] h-[17px] shrink-0" alt="" />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => {
+            onChange(e.target.value);
+            onOpenChange(Boolean(e.target.value.trim()));
+          }}
+          onFocus={() => {
+            if (query.trim()) onOpenChange(true);
+          }}
+          placeholder={placeholder}
+          className="bg-transparent w-full text-[13px] leading-[1.25] text-[#142c2b] placeholder-[#526965] focus:outline-none"
+        />
+      </div>
+
+      {open && q && (
+        <div className="absolute right-0 mt-2 w-[320px] bg-white border border-[#dde8e4] rounded-[14px] shadow-lg overflow-hidden z-40">
+          {hits.length > 0 ? (
+            <div className="max-h-[300px] overflow-y-auto divide-y divide-[#dde8e4]">
+              {hits.map((h) => (
+                <button
+                  key={h.key}
+                  type="button"
+                  onClick={h.onClick}
+                  className="w-full text-left px-4 py-3 hover:bg-[#f7faf9] flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-bold text-[#142c2b] truncate">{h.label}</p>
+                    {h.sub && <p className="text-[11px] text-[#526965] truncate">{h.sub}</p>}
+                  </div>
+                  <span className={`text-[11px] font-semibold shrink-0 ${h.badgeCls}`}>{h.badge}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="p-4 text-[12px] text-[#526965]">
+              Tidak ditemukan hasil untuk &quot;<strong>{query}</strong>&quot;.
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
