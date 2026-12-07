@@ -7,8 +7,10 @@ export type Permission =
   | "users:manage"
   | "web:manage"
   | "courses:moderate_all"
-  // Guru permissions (strictly scoped to own courses)
+  | "categories:manage_all"
+  // Guru permissions (strictly scoped to own courses & own categories)
   | "courses:manage_own"
+  | "categories:manage_own"
   | "curriculum:manage_own"
   | "assignments:manage_own"
   | "submissions:grade_own"
@@ -23,9 +25,10 @@ export type Permission =
   | "discussions:participate_enrolled";
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
-  admin: ["users:manage", "web:manage", "courses:moderate_all"],
+  admin: ["users:manage", "web:manage", "courses:moderate_all", "categories:manage_all"],
   guru: [
     "courses:manage_own",
+    "categories:manage_own",
     "curriculum:manage_own",
     "assignments:manage_own",
     "submissions:grade_own",
@@ -62,7 +65,7 @@ export const ROLE_METADATA: Record<Role, RoleMeta> = {
     capabilities: [
       "CRUD seluruh akun pengguna (Admin, Guru, Siswa) & reset kata sandi",
       "Kelola keseluruhan web, matriks RBAC, dan pemeliharaan/reset sistem",
-      "Buat, ubah, hapus, dan moderasi seluruh kelas, peserta, kurikulum, diskusi, tugas, jadwal & pengumuman",
+      "Buat, ubah, hapus, dan moderasi seluruh kelas, kategori kelas, peserta, kurikulum, diskusi, tugas, jadwal & pengumuman",
     ],
     restrictions: [
       "Tidak mengisi pengerjaan kuis/tugas sebagai siswa",
@@ -76,7 +79,7 @@ export const ROLE_METADATA: Record<Role, RoleMeta> = {
     scope: "Kelas, Modul & Asesmen Milik Sendiri",
     summary: "Mengelola kelas, modul/pelajaran, dan asesmen milik sendiri, memantau progres siswa, serta mengoreksi tugas.",
     capabilities: [
-      "CRUD kelas, modul, pelajaran (markdown/video/PDF/embed + drip), serta kuis & tugas milik sendiri",
+      "CRUD kelas, kategori kelas milik sendiri, modul, pelajaran (markdown/video/PDF/embed + drip), serta kuis & tugas milik sendiri",
       "Pantau progres materi, nilai rata-rata, dan kelulusan KKM siswa di kelas sendiri",
       "Koreksi & beri umpan balik pengumpulan esai/upload file serta moderasi diskusi/jadwal kelas sendiri",
     ],

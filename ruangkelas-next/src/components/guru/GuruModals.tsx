@@ -10,7 +10,7 @@ import {
   type AssessmentQuestion,
 } from "@/lib/assessment";
 import { LessonEditorModal, ModuleSectionModal } from "@/components/shared/CurriculumModals";
-import type { AdminModuleItem, GuruClass, GuruGradingTask, LessonItem } from "@/types/lms";
+import type { AdminModuleItem, CategoryItem, GuruClass, GuruGradingTask, LessonItem } from "@/types/lms";
 
 function makeBlankMcQuestion(idx: number): AssessmentQuestion {
   return {
@@ -568,19 +568,22 @@ export function GuruLessonModal(props: {
 
 export function GuruCourseModal({
   open,
+  categories,
   existing,
   onClose,
   onSaved,
   onToast,
 }: {
   open: boolean;
+  categories: CategoryItem[];
   existing: GuruClass | null;
   onClose: () => void;
   onSaved: (newId?: string) => Promise<void>;
   onToast: (msg: string) => void;
 }) {
+  const defaultCat = categories[0]?.name ?? "DESAIN";
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("DESAIN");
+  const [category, setCategory] = useState(defaultCat);
   const [duration, setDuration] = useState("2 Jam");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
@@ -588,10 +591,17 @@ export function GuruCourseModal({
   useEffect(() => {
     if (!open) return;
     setTitle(existing?.title ?? "");
-    setCategory(existing?.category ?? "DESAIN");
+    setCategory(existing?.category ?? categories[0]?.name ?? "DESAIN");
     setDuration(existing?.duration ?? "2 Jam");
     setDescription(existing?.description ?? "");
-  }, [open, existing]);
+  }, [open, existing, categories]);
+
+  const categoryOptions =
+    existing && !categories.some((c) => c.name === existing.category)
+      ? [existing.category, ...categories.map((c) => c.name)]
+      : categories.length > 0
+      ? categories.map((c) => c.name)
+      : ["DESAIN", "DATA", "SOFT SKILL"];
 
   async function handleSubmit() {
     if (!title.trim()) {
@@ -655,9 +665,11 @@ export function GuruCourseModal({
             onChange={(e) => setCategory(e.target.value)}
             className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[13px] text-[#1e2c25]"
           >
-            <option value="DESAIN">DESAIN</option>
-            <option value="DATA">DATA</option>
-            <option value="SOFT SKILL">SOFT SKILL</option>
+            {categoryOptions.map((catName) => (
+              <option key={catName} value={catName}>
+                {catName}
+              </option>
+            ))}
           </select>
         </div>
         <div className="flex flex-col gap-1">

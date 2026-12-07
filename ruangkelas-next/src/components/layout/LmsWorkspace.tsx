@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { AccountPopover } from "@/components/layout/AccountPopover";
 import { HelpModal } from "@/components/layout/HelpModal";
+import { CategoryManagerModal } from "@/components/shared/CategoryManagerModal";
 import { getNotifications, NotificationPopover, type NotifItem } from "@/components/layout/NotificationPopover";
 import { SearchBar } from "@/components/layout/SearchBar";
 import { ToastStack, type ToastItem } from "@/components/ui/Toast";
@@ -164,6 +165,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
   });
 
   // Chrome UI state
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [popover, setPopover] = useState<"notifications" | "account" | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -660,6 +662,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                     }
                     setAdminCourseModal({ open: true, courseId: id });
                   }}
+                  onOpenCategoryModal={() => setCategoryModalOpen(true)}
                   onOpenModuleModal={(cId, mId) => setAdminModuleModal({ open: true, courseId: cId, moduleId: mId })}
                   onOpenLessonModal={(mId, lId) => setAdminLessonModal({ open: true, moduleId: mId, lessonId: lId })}
                   onRefresh={refreshBootstrap}
@@ -711,6 +714,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                   onSelectClass={setGuruClassId}
                   onCreateClass={() => setGuruCourseModal({ open: true, courseId: null })}
                   onEditClass={(cId) => setGuruCourseModal({ open: true, courseId: cId })}
+                  onOpenCategoryModal={() => setCategoryModalOpen(true)}
                   onCreateTask={() => setGuruTaskModal({ open: true, editId: null })}
                   onEditTask={(id) => setGuruTaskModal({ open: true, editId: id })}
                   onOpenTaskGrading={(id) => {
@@ -861,6 +865,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
         <>
           <GuruCourseModal
             open={guruCourseModal.open}
+            categories={(data as GuruBootstrap).categories}
             existing={
               guruCourseModal.courseId
                 ? (data as GuruBootstrap).classes.find((c) => c.id === guruCourseModal.courseId) ?? null
@@ -946,6 +951,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
           <AdminCourseModal
             open={adminCourseModal.open}
             teachers={(data as AdminBootstrap).users.filter((u) => u.role === "guru")}
+            categories={(data as AdminBootstrap).categories}
             existing={
               adminCourseModal.courseId
                 ? (data as AdminBootstrap).courses.find((c) => c.id === adminCourseModal.courseId) ?? null
@@ -991,6 +997,17 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
             onToast={showToast}
           />
         </>
+      )}
+
+      {(isAdmin || isGuru) && (
+        <CategoryManagerModal
+          open={categoryModalOpen}
+          categories={(data as AdminBootstrap | GuruBootstrap).categories}
+          currentUser={data.user}
+          onClose={() => setCategoryModalOpen(false)}
+          onSaved={refreshBootstrap}
+          onToast={showToast}
+        />
       )}
 
       <ToastStack items={toasts} />

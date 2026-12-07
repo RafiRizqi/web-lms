@@ -24,9 +24,10 @@ model User {
   lessonNotes    LessonNote[]
   assignments    Assignment[]      @relation("CreatedAssignments")
   submissions    Submission[]
-  announcements  Announcement[]    @relation("AuthoredAnnouncements")
-  discussions    DiscussionPost[]
-  replies        DiscussionReply[]
+  announcements     Announcement[]    @relation("AuthoredAnnouncements")
+  discussions       DiscussionPost[]
+  replies           DiscussionReply[]
+  createdCategories Category[]        @relation("CreatedCategories")
 
   @@map("users")
 }
@@ -266,4 +267,22 @@ model DiscussionReply {
 
   @@index([postId])
   @@map("discussion_replies")
+}
+
+model Category {
+  id           String   @id
+  name         String   @unique
+  description  String   @default("")
+  tone         String   @default("teal")
+  coverBg      String   @map("cover_bg")
+  catColor     String   @map("cat_color")
+  motifDesktop String   @map("motif_desktop")
+  motifMobile  String   @map("motif_mobile")
+  icon         String
+  createdBy    Int?     @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  creator User? @relation("CreatedCategories", fields: [createdBy], references: [id], onDelete: SetNull)
+
+  @@map("categories")
 }

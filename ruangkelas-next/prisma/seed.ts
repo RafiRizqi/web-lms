@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { PrismaClient } from "@prisma/client";
+import { DEFAULT_CATEGORIES, getCategoryTonePreset } from "../src/lib/category";
 
 const prisma = new PrismaClient();
 
@@ -24,6 +25,7 @@ export async function seedCleanDatabase(client: PrismaClient, forceReset = false
       client.lesson.deleteMany(),
       client.module.deleteMany(),
       client.course.deleteMany(),
+      client.category.deleteMany(),
       client.session.deleteMany(),
       client.user.deleteMany(),
     ]);
@@ -64,6 +66,26 @@ export async function seedCleanDatabase(client: PrismaClient, forceReset = false
       title: "Siswa · Angkatan 2026",
     },
   });
+
+  for (const def of DEFAULT_CATEGORIES) {
+    const preset = getCategoryTonePreset(def.tone);
+    await client.category.upsert({
+      where: { id: def.id },
+      create: {
+        id: def.id,
+        name: def.name,
+        description: def.description,
+        tone: def.tone,
+        coverBg: preset.coverBg,
+        catColor: preset.catColor,
+        motifDesktop: preset.motifDesktop,
+        motifMobile: preset.motifMobile,
+        icon: preset.icon,
+        createdBy: null,
+      },
+      update: {},
+    });
+  }
 
   const courseId = "desain-antarmuka";
   await client.course.create({

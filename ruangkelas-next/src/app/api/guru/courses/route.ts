@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { parseJsonBody } from "@/lib/auth";
-import { getCategoryVisuals } from "@/lib/format";
+import { resolveCourseCategoryVisuals } from "@/lib/category-server";
 import { requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     const duration = String(body.duration || "").trim() || "2 Jam";
     const description =
       String(body.description || "").trim() || "Kelas pembelajaran terstruktur di Ruangkelas.";
-    const vis = getCategoryVisuals(String(body.category || "DESAIN"));
+    const vis = await resolveCourseCategoryVisuals(String(body.category || "DESAIN"));
 
     if (!title) return NextResponse.json({ error: "Judul kelas wajib diisi." }, { status: 400 });
 

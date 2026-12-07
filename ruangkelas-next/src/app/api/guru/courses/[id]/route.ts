@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { parseJsonBody } from "@/lib/auth";
-import { getCategoryVisuals } from "@/lib/format";
+import { resolveCourseCategoryVisuals } from "@/lib/category-server";
 import { assertTeacherOwnsCourse, requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
@@ -20,7 +20,7 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
     const description =
       String(body.description !== undefined ? body.description : owned.course.description).trim() ||
       owned.course.description;
-    const vis = getCategoryVisuals(String(body.category || owned.course.category));
+    const vis = await resolveCourseCategoryVisuals(String(body.category || owned.course.category));
 
     if (!title) return NextResponse.json({ error: "Judul kelas wajib diisi." }, { status: 400 });
 

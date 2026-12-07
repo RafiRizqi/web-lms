@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { normalizeAssessmentKind, sanitizeQuestions, type StudentAnswerEntry } from "@/lib/assessment";
+import { normalizeCategoryTone } from "@/lib/category";
+import { ensureDefaultCategories } from "@/lib/category-server";
 import { evaluateCourseDrip, normalizeContentType, normalizeDripMode } from "@/lib/drip";
 import { formatDateLabelId, getTaskVisuals, safeJsonParse } from "@/lib/format";
 import type {
@@ -7,12 +9,37 @@ import type {
   AdminModuleItem,
   AuthUser,
   BootstrapPayload,
+  CategoryItem,
   GuruBootstrap,
   LessonItem,
   LessonProgressStatus,
   Role,
   SiswaBootstrap,
 } from "@/types/lms";
+
+async function loadMappedCategories(): Promise<CategoryItem[]> {
+  await ensureDefaultCategories(prisma);
+  const [rows, groups] = await Promise.all([
+    prisma.category.findMany({
+      include: { creator: { select: { name: true } } },
+      orderBy: { name: "asc" },
+    }),
+    prisma.course.groupBy({ by: ["category"], _count: { id: true } }),
+  ]);
+  const countMap = new Map(groups.map((g) => [g.category, g._count.id]));
+  return rows.map((c) => ({
+    id: c.id,
+    name: c.name,
+    description: c.description,
+    tone: normalizeCategoryTone(c.tone),
+    coverBg: c.coverBg,
+    catColor: c.catColor,
+    icon: c.icon,
+    createdBy: c.createdBy,
+    creatorName: c.creator?.name ?? "Sistem",
+    courseCount: countMap.get(c.name) ?? 0,
+  }));
+}
 
 function mapAdminLesson(l: {
   id: string;
@@ -52,8 +79,9 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
   const dateLabel = formatDateLabelId();
 
   if (user.role === "admin") {
-    const [users, courses, modules, lessons, enrollments, assignments, schedules, announcements, discussions, totalSubmissions] =
+    const [categories, users, courses, modules, lessons, enrollments, assignments, schedules, announcements, discussions, totalSubmissions] =
       await Promise.all([
+        loadMappedCategories(),
         prisma.user.findMany({ orderBy: [{ role: "asc" }, { fullName: "asc" }] }),
         prisma.course.findMany({
           include: { teacher: { select: { name: true, fullName: true } } },
@@ -155,6 +183,7 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
         fullName: u.fullName,
         title: u.title,
       })),
+      categories,
       courses: courses.map((c) => {
         const cMods = modulesByCourse.get(c.id) ?? [];
         const enrolledIds = enrolledByCourse.get(c.id) ?? [];
@@ -508,7 +537,8 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
 
     const teacherCourseIds = teacherCourses.map((c) => c.id);
 
-    const [progressGroups, inProgressGroups, assignments, schedules, announcements, discussions] = await Promise.all([
+    const [categories, progressGroups, inProgressGroups, assignments, schedules, announcements, discussions] = await Promise.all([
+      loadMappedCategories(),
       teacherCourseIds.length > 0
         ? prisma.lessonProgress.groupBy({
             by: ["courseId", "userId"],
@@ -714,6 +744,7 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
     const payload: GuruBootstrap = {
       user,
       dateLabel,
+      categories,
       classes,
       gradingQueue,
       schedules: schedules.map((s) => ({

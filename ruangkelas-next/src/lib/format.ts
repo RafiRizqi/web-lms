@@ -58,7 +58,7 @@ export function getCategoryVisuals(category: string) {
     };
   }
   return {
-    category: "DESAIN",
+    category: cat,
     coverBg: "#e5efe7",
     catColor: "#214a38",
     motifDesktop: "/assets/motif-desain.svg",

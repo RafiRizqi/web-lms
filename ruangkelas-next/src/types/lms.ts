@@ -1,7 +1,21 @@
 import type { AssessmentKind, AssessmentQuestion, StudentAnswerEntry } from "@/lib/assessment";
+import type { CategoryTone } from "@/lib/category";
 import type { ContentType, DripMode } from "@/lib/drip";
 
-export type { AssessmentKind, AssessmentQuestion, ContentType, DripMode, StudentAnswerEntry };
+export type { AssessmentKind, AssessmentQuestion, CategoryTone, ContentType, DripMode, StudentAnswerEntry };
+
+export interface CategoryItem {
+  id: string;
+  name: string;
+  description: string;
+  tone: CategoryTone;
+  coverBg: string;
+  catColor: string;
+  icon: string;
+  createdBy: number | null;
+  creatorName: string;
+  courseCount: number;
+}
 
 export type Role = "admin" | "guru" | "siswa";
 
@@ -254,6 +268,7 @@ export interface GuruGradingTask {
 export interface GuruBootstrap {
   user: AuthUser;
   dateLabel: string;
+  categories: CategoryItem[];
   classes: GuruClass[];
   gradingQueue: GuruGradingTask[];
   schedules: ScheduleItem[];
@@ -331,6 +346,7 @@ export interface AdminBootstrap {
   dateLabel: string;
   stats: AdminStats;
   users: AuthUser[];
+  categories: CategoryItem[];
   courses: AdminCourseItem[];
   assignments: AdminAssignmentItem[];
   schedules: ScheduleItem[];

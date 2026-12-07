@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { apiFetch } from "@/lib/api";
 import { LessonEditorModal, ModuleSectionModal } from "@/components/shared/CurriculumModals";
-import type { AdminCourseItem, AdminModuleItem, AuthUser, LessonItem, Role } from "@/types/lms";
+import type { AdminCourseItem, AdminModuleItem, AuthUser, CategoryItem, LessonItem, Role } from "@/types/lms";
 
 export function AdminUserModal({
   open,
@@ -104,6 +104,7 @@ export function AdminUserModal({
 export function AdminCourseModal({
   open,
   teachers,
+  categories,
   existing,
   onClose,
   onSaved,
@@ -111,13 +112,15 @@ export function AdminCourseModal({
 }: {
   open: boolean;
   teachers: AuthUser[];
+  categories: CategoryItem[];
   existing: AdminCourseItem | null;
   onClose: () => void;
   onSaved: (newId?: string) => Promise<void>;
   onToast: (msg: string) => void;
 }) {
+  const defaultCat = categories[0]?.name ?? "DESAIN";
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("DESAIN");
+  const [category, setCategory] = useState(defaultCat);
   const [duration, setDuration] = useState("3 Jam");
   const [teacherId, setTeacherId] = useState(teachers[0]?.id ?? 0);
   const [description, setDescription] = useState("");
@@ -126,11 +129,18 @@ export function AdminCourseModal({
   useEffect(() => {
     if (!open) return;
     setTitle(existing?.title ?? "");
-    setCategory(existing?.category ?? "DESAIN");
+    setCategory(existing?.category ?? categories[0]?.name ?? "DESAIN");
     setDuration(existing?.duration ?? "3 Jam");
     setTeacherId(existing?.teacherId ?? teachers[0]?.id ?? 0);
     setDescription(existing?.description ?? "");
-  }, [open, existing, teachers]);
+  }, [open, existing, teachers, categories]);
+
+  const categoryOptions =
+    existing && !categories.some((c) => c.name === existing.category)
+      ? [existing.category, ...categories.map((c) => c.name)]
+      : categories.length > 0
+      ? categories.map((c) => c.name)
+      : ["DESAIN", "DATA", "SOFT SKILL"];
 
   async function handleSubmit() {
     setSaving(true);
@@ -164,9 +174,11 @@ export function AdminCourseModal({
         <div className="flex flex-col gap-1">
           <label className="text-[12px] font-bold text-[#1e2c25]">Kategori</label>
           <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[13px] text-[#1e2c25]">
-            <option value="DESAIN">DESAIN</option>
-            <option value="DATA">DATA</option>
-            <option value="SOFT SKILL">SOFT SKILL</option>
+            {categoryOptions.map((catName) => (
+              <option key={catName} value={catName}>
+                {catName}
+              </option>
+            ))}
           </select>
         </div>
         <div className="flex flex-col gap-1">

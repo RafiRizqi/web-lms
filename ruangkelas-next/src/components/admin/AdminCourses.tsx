@@ -11,6 +11,7 @@ interface Props {
   selectedCourseId: string | null;
   onSelectCourse: (id: string) => void;
   onOpenCourseModal: (courseId: string | null) => void;
+  onOpenCategoryModal: () => void;
   onOpenModuleModal: (courseId: string, moduleId: string | null) => void;
   onOpenLessonModal: (moduleId: string, lessonId: string | null) => void;
   onRefresh: () => Promise<void>;
@@ -22,6 +23,7 @@ export function AdminCourses({
   selectedCourseId,
   onSelectCourse,
   onOpenCourseModal,
+  onOpenCategoryModal,
   onOpenModuleModal,
   onOpenLessonModal,
   onRefresh,
@@ -111,14 +113,23 @@ export function AdminCourses({
             Buat atau ubah kelas, tugaskan pengajar, daftarkan siswa, dan kelola modul materi.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => onOpenCourseModal(null)}
-          className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-[14px] py-[11px] rounded-[10px] inline-flex items-center gap-[8px] self-start transition-colors cursor-pointer"
-        >
-          <img src="/assets/ikon-plus.svg" width={17} height={17} className="svg-exact w-[17px] h-[17px]" alt="" />
-          <span>Buat kelas</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start shrink-0">
+          <button
+            type="button"
+            onClick={onOpenCategoryModal}
+            className="bg-[#fffdf8] border border-[#dfd9c7] hover:border-[#214a38] text-[#1e2c25] font-bold text-[13px] px-[14px] py-[11px] rounded-[10px] transition-colors cursor-pointer"
+          >
+            Kelola Kategori ({data.categories.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenCourseModal(null)}
+            className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-[14px] py-[11px] rounded-[10px] inline-flex items-center gap-[8px] transition-colors cursor-pointer"
+          >
+            <img src="/assets/ikon-plus.svg" width={17} height={17} className="svg-exact w-[17px] h-[17px]" alt="" />
+            <span>Buat kelas</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[14px]">

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { parseJsonBody } from "@/lib/auth";
-import { getCategoryVisuals } from "@/lib/format";
+import { resolveCourseCategoryVisuals } from "@/lib/category-server";
 import { requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
@@ -21,7 +21,7 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
     const description =
       String(body.description !== undefined ? body.description : existing.description).trim() ||
       existing.description;
-    const vis = getCategoryVisuals(String(body.category || existing.category));
+    const vis = await resolveCourseCategoryVisuals(String(body.category || existing.category));
 
     if (!title) return NextResponse.json({ error: "Judul kelas wajib diisi." }, { status: 400 });
     const teacher = await prisma.user.findFirst({ where: { id: teacherId, role: "guru" } });

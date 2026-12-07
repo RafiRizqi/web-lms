@@ -15,6 +15,7 @@ interface Props {
   onSelectClass: (id: string) => void;
   onCreateClass: () => void;
   onEditClass: (classId: string) => void;
+  onOpenCategoryModal: () => void;
   onCreateTask: () => void;
   onEditTask: (taskId: string) => void;
   onOpenTaskGrading: (taskId: string) => void;
@@ -30,6 +31,7 @@ export function GuruKelas({
   onSelectClass,
   onCreateClass,
   onEditClass,
+  onOpenCategoryModal,
   onCreateTask,
   onEditTask,
   onOpenTaskGrading,
@@ -66,13 +68,22 @@ export function GuruKelas({
               Kelola kelas, modul, asesmen, dan pantau progres siswa pada kelas milik Anda.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onCreateClass}
-            className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-4 py-2.5 rounded-[10px] self-start transition-colors cursor-pointer"
-          >
-            + Buat kelas pertama
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start shrink-0">
+            <button
+              type="button"
+              onClick={onOpenCategoryModal}
+              className="bg-[#fffdf8] border border-[#dfd9c7] hover:border-[#214a38] text-[#1e2c25] font-bold text-[13px] px-4 py-2.5 rounded-[10px] transition-colors cursor-pointer"
+            >
+              Kelola Kategori ({data.categories.length})
+            </button>
+            <button
+              type="button"
+              onClick={onCreateClass}
+              className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-4 py-2.5 rounded-[10px] transition-colors cursor-pointer"
+            >
+              + Buat kelas pertama
+            </button>
+          </div>
         </div>
         <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-8 text-center flex flex-col items-center gap-3">
           <p className="text-[14px] text-[#56635b]">Belum ada kelas yang Anda ajar saat ini.</p>
@@ -215,13 +226,22 @@ export function GuruKelas({
             Kelola kelas milik sendiri, susun modul &amp; tugas, koreksi pengumpulan, dan pantau progres siswa.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onCreateClass}
-          className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-4 py-2.5 rounded-[10px] self-start transition-colors cursor-pointer shrink-0"
-        >
-          + Buat kelas
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start shrink-0">
+          <button
+            type="button"
+            onClick={onOpenCategoryModal}
+            className="bg-[#fffdf8] border border-[#dfd9c7] hover:border-[#214a38] text-[#1e2c25] font-bold text-[13px] px-4 py-2.5 rounded-[10px] transition-colors cursor-pointer"
+          >
+            Kelola Kategori ({data.categories.length})
+          </button>
+          <button
+            type="button"
+            onClick={onCreateClass}
+            className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-4 py-2.5 rounded-[10px] transition-colors cursor-pointer shrink-0"
+          >
+            + Buat kelas
+          </button>
+        </div>
       </div>
 
       {/* Pemilih Kelas (Ringkas & Jelas Mana yang Aktif) */}
