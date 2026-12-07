@@ -41,6 +41,7 @@ export function GuruKelas({
 
   const classAnnouncements = data.announcements.filter((a) => a.courseId === selected.id);
   const classTasks = data.gradingQueue.filter((t) => t.courseId === selected.id);
+  const pendingGrading = classTasks.reduce((sum, t) => sum + t.pendingCount, 0);
   const classDiscussions = data.discussions.filter((d) => d.courseId === selected.id);
 
   async function handleSendAnnouncement() {
@@ -98,115 +99,167 @@ export function GuruKelas({
     }
   }
 
-  const tabs: { key: GuruClassTab; label: string; count: number }[] = [
-    { key: "modul", label: "Materi & Modul", count: selected.modules.length },
-    { key: "tugas", label: "Tugas Kelas", count: classTasks.length },
-    { key: "diskusi", label: "Forum Diskusi", count: classDiscussions.length },
-    { key: "siswa", label: "Siswa & Pengumuman", count: selected.studentCount },
+  const sectionCards: {
+    key: GuruClassTab;
+    title: string;
+    metric: string;
+    subtitle: string;
+    icon: string;
+    iconBg: string;
+    alert?: boolean;
+  }[] = [
+    {
+      key: "modul",
+      title: "Materi & Modul",
+      metric: `${selected.modules.length} modul`,
+      subtitle: "Tambah & ubah materi",
+      icon: "/assets/ikon-stat-book.svg",
+      iconBg: "bg-[#ddf1e9]",
+    },
+    {
+      key: "tugas",
+      title: "Tugas Kelas",
+      metric: pendingGrading > 0 ? `${pendingGrading} perlu dinilai` : `${classTasks.length} tugas`,
+      subtitle: "Buat & nilai tugas",
+      icon: "/assets/ikon-stat-task.svg",
+      iconBg: "bg-[#fceddd]",
+      alert: pendingGrading > 0,
+    },
+    {
+      key: "diskusi",
+      title: "Forum Diskusi",
+      metric: `${classDiscussions.length} topik`,
+      subtitle: "Jawab & moderasi",
+      icon: "/assets/ikon-class-chat.svg",
+      iconBg: "bg-[#e9eaf8]",
+    },
+    {
+      key: "siswa",
+      title: "Siswa & Info",
+      metric: `${selected.studentCount} siswa · ${selected.avgProgress}%`,
+      subtitle: "Progres & pengumuman",
+      icon: "/assets/ikon-people.svg",
+      iconBg: "bg-[#e9f2d9]",
+    },
   ];
 
   return (
-    <div className="flex flex-col gap-[20px] px-[16px] py-[20px] md:px-[28px] md:pt-[28px] md:pb-[32px] lg:px-[36px] w-full fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <p className="font-bold text-[11px] tracking-[1.1px] text-[#11614f] uppercase">MANAJEMEN KELAS</p>
-          <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#142c2b] mt-1">Kelas yang diajar</h1>
-          <p className="text-[14px] text-[#526965] mt-1">
-            Kelola modul materi, tugas, forum diskusi, siswa, dan pengumuman di setiap kelas.
-          </p>
+    <div className="flex flex-col gap-[18px] px-[16px] py-[20px] md:px-[28px] md:pt-[28px] md:pb-[32px] lg:px-[36px] w-full fade-in">
+      {/* Header Halaman */}
+      <div>
+        <p className="font-bold text-[11px] tracking-[1.1px] text-[#11614f] uppercase">RUANG MENGAJAR</p>
+        <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#142c2b] mt-1">Kelas yang diajar</h1>
+        <p className="text-[14px] text-[#526965] mt-1">
+          Pilih kelas di bawah untuk langsung melihat dan mengelola modul, tugas, forum diskusi, dan siswa.
+        </p>
+      </div>
+
+      {/* Pemilih Kelas (Ringkas & Jelas Mana yang Aktif) */}
+      {data.classes.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {data.classes.map((cls) => {
+            const active = cls.id === selected.id;
+            const clsPending = data.gradingQueue
+              .filter((t) => t.courseId === cls.id)
+              .reduce((s, t) => s + t.pendingCount, 0);
+            return (
+              <button
+                key={cls.id}
+                type="button"
+                onClick={() => onSelectClass(cls.id)}
+                className={`px-3.5 py-2.5 rounded-[12px] border text-left flex items-center gap-2.5 transition-all cursor-pointer ${
+                  active
+                    ? "bg-[#104339] border-[#104339] text-white shadow-xs"
+                    : "bg-white border-[#dde8e4] text-[#142c2b] hover:border-[#11614f]/50"
+                }`}
+              >
+                <span className="p-1.5 rounded-[7px] shrink-0" style={{ backgroundColor: cls.coverBg }}>
+                  <img src={cls.icon} width={15} height={15} className="svg-exact w-[15px] h-[15px]" alt="" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-bold text-[13px] leading-[1.2] truncate">{cls.title}</p>
+                  <p className={`text-[10px] mt-0.5 ${active ? "text-[#d7e9e3]" : "text-[#526965]"}`}>
+                    {cls.studentCount} siswa · {cls.moduleCount} modul
+                    {clsPending > 0 ? ` · ${clsPending} belum dinilai` : ""}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
         </div>
-        <div className="flex flex-wrap gap-2 self-start">
+      )}
+
+      {/* Banner Ruang Kelas Terpilih */}
+      <section className="bg-[#104339] rounded-[18px] p-[18px] md:p-[24px] text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2 py-0.5 rounded-[6px] bg-[#e3f58e] text-[#104339] font-bold text-[10px] tracking-[0.6px] uppercase">
+              {selected.category}
+            </span>
+            <span className="text-[12px] text-[#d7e9e3]">
+              {selected.studentCount} siswa · Rata-rata progres {selected.avgProgress}%
+            </span>
+          </div>
+          <h2 className="font-bold text-[22px] md:text-[26px] leading-[1.25] mt-1.5">{selected.title}</h2>
+        </div>
+
+        <div className="flex flex-wrap gap-2 shrink-0">
           <button
             type="button"
             onClick={() => onOpenModuleModal(selected.id, null)}
-            className="bg-white border border-[#dde8e4] hover:border-[#11614f] text-[#142c2b] font-bold text-[13px] px-[14px] py-[11px] rounded-[10px] transition-colors cursor-pointer"
+            className="bg-white/15 hover:bg-white/25 text-white font-bold text-[12px] px-3.5 py-2.5 rounded-[10px] transition-colors cursor-pointer"
           >
             + Tambah modul
           </button>
           <button
             type="button"
             onClick={onCreateTask}
-            className="bg-[#11614f] hover:bg-[#104339] text-white font-bold text-[13px] px-[14px] py-[11px] rounded-[10px] inline-flex items-center gap-[8px] transition-colors cursor-pointer"
+            className="bg-[#e3f58e] hover:bg-[#d7eb76] text-[#104339] font-bold text-[12px] px-3.5 py-2.5 rounded-[10px] transition-colors cursor-pointer"
           >
-            <img src="/assets/ikon-plus.svg" width={17} height={17} className="svg-exact w-[17px] h-[17px]" alt="" />
-            <span>Buat tugas</span>
+            + Buat tugas
           </button>
         </div>
-      </div>
+      </section>
 
-      {/* Pilihan Kelas */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-[14px]">
-        {data.classes.map((cls) => {
-          const active = cls.id === selected.id;
+      {/* 4 Kartu Navigasi Sekilas — Langsung Terlihat Semua Isi Kelas */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3" aria-label="Menu kelas guru">
+        {sectionCards.map((card) => {
+          const active = tab === card.key;
           return (
             <button
-              key={cls.id}
+              key={card.key}
               type="button"
-              onClick={() => onSelectClass(cls.id)}
-              className={`bg-white border rounded-[14px] p-[16px] text-left flex flex-col gap-3 transition-colors cursor-pointer ${
-                active ? "border-[#11614f] ring-1 ring-[#11614f]/20" : "border-[#dde8e4] hover:border-[#11614f]/45"
+              onClick={() => setTab(card.key)}
+              className={`rounded-[14px] p-3 md:p-3.5 text-left transition-all flex items-start gap-2.5 md:gap-3 border cursor-pointer ${
+                active
+                  ? "bg-[#ddf1e9] border-[#11614f] ring-1 ring-[#11614f]/25 shadow-xs"
+                  : "bg-white border-[#dde8e4] hover:border-[#11614f]/45"
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="p-[9px] rounded-[9px]" style={{ backgroundColor: cls.coverBg }}>
-                  <img src={cls.icon} width={17} height={17} className="svg-exact w-[17px] h-[17px]" alt="" />
-                </div>
-                <span className="font-bold text-[10px] tracking-[0.8px] uppercase" style={{ color: cls.catColor }}>
-                  {cls.category}
-                </span>
-              </div>
-              <div>
-                <h3 className="font-bold text-[15px] text-[#142c2b]">{cls.title}</h3>
-                <p className="text-[12px] text-[#526965] mt-1">
-                  {cls.studentCount} siswa · {cls.moduleCount} modul
+              <span className={`${card.iconBg} rounded-[9px] p-2 shrink-0 flex items-center justify-center`}>
+                <img src={card.icon} width={18} height={18} className="svg-exact w-[18px] h-[18px]" alt="" />
+              </span>
+              <div className="min-w-0 flex flex-col gap-0.5">
+                <p className={`font-bold text-[13px] leading-[1.25] truncate ${active ? "text-[#104339]" : "text-[#142c2b]"}`}>
+                  {card.title}
                 </p>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-[#526965] font-medium">Rata-rata progres</span>
-                  <span className="font-bold text-[#11614f]">{cls.avgProgress}%</span>
-                </div>
-                <div className="bg-[#e6efec] h-[5px] rounded-[4px] w-full overflow-hidden">
-                  <div className="bg-[#11614f] h-[5px] rounded-[4px]" style={{ width: `${cls.avgProgress}%` }} />
-                </div>
+                <p className={`font-bold text-[11px] leading-[1.25] ${card.alert ? "text-[#805023]" : "text-[#11614f]"}`}>
+                  {card.metric}
+                </p>
+                <p className="text-[10px] text-[#526965] hidden sm:block truncate">{card.subtitle}</p>
               </div>
             </button>
           );
         })}
-      </div>
-
-      {/* Tab Ruang Kelas Guru */}
-      <div className="flex flex-wrap gap-1.5">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key)}
-            className={`px-3.5 py-2 rounded-[9px] text-[12px] font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
-              tab === t.key
-                ? "bg-[#11614f] text-white"
-                : "bg-white border border-[#dde8e4] text-[#526965] hover:text-[#142c2b]"
-            }`}
-          >
-            <span>{t.label}</span>
-            <span
-              className={`px-1.5 rounded-[5px] text-[10px] ${
-                tab === t.key ? "bg-white/20 text-white" : "bg-[#f6f8f9] text-[#526965]"
-              }`}
-            >
-              {t.count}
-            </span>
-          </button>
-        ))}
-      </div>
+      </section>
 
       {/* TAB 1: MATERI & MODUL */}
       {tab === "modul" && (
         <section className="bg-white border border-[#dde8e4] rounded-[16px] p-[18px] md:p-[22px] flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#dde8e4]">
             <div>
-              <h2 className="font-bold text-[17px] text-[#142c2b]">Materi &amp; Modul — {selected.title}</h2>
-              <p className="text-[12px] text-[#526965]">Tambahkan, ubah, atau hapus modul yang langsung tampil di kelas siswa.</p>
+              <h3 className="font-bold text-[17px] text-[#142c2b]">Daftar Materi &amp; Modul</h3>
+              <p className="text-[12px] text-[#526965]">Modul di sini tampil realtime pada ruang belajar siswa.</p>
             </div>
             <button
               type="button"
@@ -219,13 +272,16 @@ export function GuruKelas({
           {selected.modules.length > 0 ? (
             selected.modules.map((m, idx) => (
               <div key={m.id} className="flex items-center justify-between gap-3 py-3 border-b border-[#dde8e4] last:border-b-0">
-                <div className="min-w-0">
-                  <p className="font-bold text-[14px] text-[#142c2b] truncate">
-                    {idx + 1}. {m.title}
-                  </p>
-                  <p className="text-[12px] text-[#526965] truncate">
-                    {m.duration} · {m.summary}
-                  </p>
+                <div className="flex items-start gap-3 min-w-0">
+                  <span className="w-7 h-7 rounded-[7px] bg-[#ddf1e9] text-[#11614f] font-bold text-[12px] flex items-center justify-center shrink-0">
+                    {idx + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-bold text-[14px] text-[#142c2b] truncate">{m.title}</p>
+                    <p className="text-[12px] text-[#526965] truncate">
+                      {m.duration} · {m.summary}
+                    </p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
@@ -261,9 +317,16 @@ export function GuruKelas({
                 className="bg-white border border-[#dde8e4] rounded-[14px] p-[16px] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="min-w-0">
-                  <h3 className="font-bold text-[15px] text-[#142c2b] truncate">{t.title}</h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-bold text-[15px] text-[#142c2b] truncate">{t.title}</h3>
+                    {t.pendingCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-[6px] bg-[#fceddd] text-[#805023] font-bold text-[10px]">
+                        {t.pendingCount} belum dinilai
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[12px] text-[#526965] mt-0.5">
-                    {t.submitted}/{t.total} terkumpul · {t.pendingCount} belum dinilai · Tenggat {t.dueLabel}
+                    {t.submitted}/{t.total} terkumpul · Tenggat {t.dueLabel}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -293,7 +356,7 @@ export function GuruKelas({
             ))
           ) : (
             <div className="bg-white border border-[#dde8e4] rounded-[14px] p-8 text-center text-[13px] text-[#526965]">
-              Belum ada tugas di kelas ini. Klik &quot;Buat tugas&quot; untuk menambahkan.
+              Belum ada tugas di kelas ini. Klik &quot;+ Buat tugas&quot; pada header kelas untuk menambahkan.
             </div>
           )}
         </div>
@@ -318,8 +381,8 @@ export function GuruKelas({
           <div className="lg:col-span-2 bg-white border border-[#dde8e4] rounded-[16px] p-[18px] md:p-[22px]">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#dde8e4]">
               <div>
-                <h2 className="font-bold text-[17px] text-[#142c2b]">Daftar Siswa — {selected.title}</h2>
-                <p className="text-[12px] text-[#526965]">Data progres real-time dari database</p>
+                <h3 className="font-bold text-[17px] text-[#142c2b]">Daftar Siswa</h3>
+                <p className="text-[12px] text-[#526965]">Progres belajar siswa secara realtime</p>
               </div>
               <span className="px-2.5 py-1 rounded-[7px] bg-[#ddf1e9] text-[#11614f] font-bold text-[11px]">
                 {selected.studentCount} siswa
@@ -336,7 +399,7 @@ export function GuruKelas({
                       <div className="min-w-0">
                         <p className="font-semibold text-[13px] text-[#142c2b] truncate">{st.name}</p>
                         <p className="text-[11px] text-[#526965]">
-                          {st.email} · Progres: {st.doneModules}/{st.totalModules} modul ({st.progress}%)
+                          {st.email} · {st.doneModules}/{st.totalModules} modul ({st.progress}%)
                         </p>
                       </div>
                     </div>
@@ -356,7 +419,7 @@ export function GuruKelas({
           </div>
 
           <div className="bg-white border border-[#dde8e4] rounded-[16px] p-[18px] md:p-[22px] flex flex-col gap-3">
-            <h2 className="font-bold text-[17px] text-[#142c2b]">Pengumuman Kelas</h2>
+            <h3 className="font-bold text-[17px] text-[#142c2b]">Pengumuman Kelas</h3>
             <textarea
               rows={3}
               value={annText}
