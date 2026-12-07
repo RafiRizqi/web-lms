@@ -3,13 +3,40 @@
 @layer base {
   html,
   body {
-    background-color: #f6f8f9;
-    color: #142c2b;
+    background-color: #f5f2e8;
+    color: #1e2c25;
   }
 
   img.svg-exact {
     max-width: none;
   }
+}
+
+.font-chalk-brand {
+  font-family: var(--font-chalk-brand), Georgia, serif;
+}
+
+.chalk-sidebar {
+  background-color: #1b3025;
+  background-image:
+    linear-gradient(180deg, rgba(22, 39, 30, 0.88) 0%, rgba(17, 31, 24, 0.94) 100%),
+    url("/assets/bg-chalkboard.jpg");
+  background-size: cover;
+  background-position: center;
+  border-right: 3px solid rgba(163, 126, 80, 0.48);
+}
+
+.chalk-banner {
+  background-color: #1c3529;
+  background-image:
+    linear-gradient(135deg, rgba(24, 44, 34, 0.86) 0%, rgba(18, 34, 26, 0.92) 100%),
+    url("/assets/bg-chalkboard.jpg");
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(163, 126, 80, 0.35);
+  box-shadow:
+    0 8px 24px rgba(24, 41, 32, 0.14),
+    inset 0 0 0 1px rgba(244, 242, 232, 0.08);
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -22,12 +49,12 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(82, 105, 101, 0.25);
+  background-color: rgba(86, 99, 91, 0.28);
   border-radius: 9999px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(82, 105, 101, 0.45);
+  background-color: rgba(86, 99, 91, 0.48);
 }
 
 @keyframes fadeIn {

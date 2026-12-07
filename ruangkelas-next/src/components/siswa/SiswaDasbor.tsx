@@ -43,22 +43,22 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
   return (
     <div className="flex flex-col gap-[20px] md:gap-[24px] px-[16px] py-[20px] md:px-[28px] md:pt-[28px] md:pb-[32px] lg:px-[36px] w-full fade-in">
       <div className="flex flex-col gap-[5px] leading-[1.25] w-full">
-        <p className="font-bold text-[11px] tracking-[1.1px] text-[#11614f] uppercase">{data.dateLabel}</p>
-        <h1 className="font-bold text-[30px] md:text-[38px] leading-[1.25] text-[#142c2b]">
+        <p className="font-bold text-[11px] tracking-[1.1px] text-[#214a38] uppercase">{data.dateLabel}</p>
+        <h1 className="font-bold text-[30px] md:text-[38px] leading-[1.25] text-[#1e2c25]">
           Halo, {data.user.name}!
         </h1>
-        <p className="font-normal text-[14px] md:text-[15px] leading-[1.25] text-[#526965]">
+        <p className="font-normal text-[14px] md:text-[15px] leading-[1.25] text-[#56635b]">
           Ini ringkasan kelas dan tugasmu minggu ini.
         </p>
       </div>
 
       {heroCourse && (
-        <section className="bg-[#104339] rounded-[20px] p-[20px] md:p-[26px] lg:px-[32px] lg:py-[26px] flex items-center gap-[18px] lg:gap-[30px] w-full overflow-hidden">
+        <section className="chalk-banner rounded-[20px] p-[20px] md:p-[26px] lg:px-[32px] lg:py-[26px] flex items-center gap-[18px] lg:gap-[30px] w-full overflow-hidden">
           <div className="flex-1 min-w-0 flex flex-col gap-[12px] md:gap-[13px] items-start">
             <div className="flex flex-col gap-[7px] leading-[1.25] w-full">
-              <p className="font-bold text-[11px] tracking-[1.21px] text-[#e3f58e] uppercase">LANJUT BELAJAR</p>
+              <p className="font-bold text-[11px] tracking-[1.21px] text-[#f7e49c] uppercase">LANJUT BELAJAR</p>
               <h2 className="font-bold text-[23px] md:text-[30px] leading-[1.25] text-white">{heroCourse.title}</h2>
-              <p className="font-normal text-[13px] md:text-[14px] leading-[1.25] text-[#d7e9e3]">
+              <p className="font-normal text-[13px] md:text-[14px] leading-[1.25] text-[#dce6dd]">
                 {activeMod
                   ? `Modul ${activeModIdx + 1} dari ${heroCourse.modules.length} · ${activeMod.title}`
                   : "Siap dimulai"}
@@ -66,12 +66,12 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
             </div>
             <div className="flex flex-col gap-[7px] w-full max-w-[420px]">
               <div className="flex items-center justify-between text-[12px] leading-[1.25]">
-                <span className="font-medium text-[#d7e9e3]">Progres kelas</span>
-                <span className="font-bold text-[#e3f58e]">{heroProg.percent}%</span>
+                <span className="font-medium text-[#dce6dd]">Progres kelas</span>
+                <span className="font-bold text-[#f7e49c]">{heroProg.percent}%</span>
               </div>
-              <div className="bg-[#42756a] h-[6px] rounded-[4px] w-full overflow-hidden">
+              <div className="bg-[#3c5b4b] h-[6px] rounded-[4px] w-full overflow-hidden">
                 <div
-                  className="bg-[#e3f58e] h-[6px] rounded-[4px] transition-all duration-300"
+                  className="bg-[#f7e49c] h-[6px] rounded-[4px] transition-all duration-300"
                   style={{ width: `${heroProg.percent}%` }}
                 />
               </div>
@@ -79,7 +79,7 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
             <button
               type="button"
               onClick={() => onOpenCourse(heroCourse.id)}
-              className="bg-[#e3f58e] hover:bg-[#d7eb76] text-[#104339] font-bold text-[13px] leading-[1.25] px-[14px] py-[11px] rounded-[10px] inline-flex items-center gap-[10px] transition-colors cursor-pointer"
+              className="bg-[#f7e49c] hover:bg-[#ecd47e] text-[#1c3529] font-bold text-[13px] leading-[1.25] px-[14px] py-[11px] rounded-[10px] inline-flex items-center gap-[10px] transition-colors cursor-pointer"
             >
               <span>{heroProg.done === 0 ? "Mulai belajar" : "Lanjutkan materi"}</span>
               <img src="/assets/ikon-arrow-cta.svg" width={17} height={17} className="svg-exact w-[17px] h-[17px]" alt="" />
@@ -106,56 +106,56 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
         <button
           type="button"
           onClick={() => onOpenKelasTab("aktif")}
-          className="bg-white border border-[#dde8e4] rounded-[14px] px-[9px] py-[10px] min-h-[113px] flex flex-col items-start gap-[5px] md:min-h-0 md:flex-row md:items-center md:gap-[13px] md:px-[15px] md:py-[14px] hover:border-[#11614f]/45 transition-colors text-left cursor-pointer"
+          className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] px-[9px] py-[10px] min-h-[113px] flex flex-col items-start gap-[5px] md:min-h-0 md:flex-row md:items-center md:gap-[13px] md:px-[15px] md:py-[14px] hover:border-[#214a38]/45 transition-colors text-left cursor-pointer"
         >
-          <span className="bg-[#ddf1e9] rounded-[9px] p-[6px] md:p-[10px] flex items-center justify-center shrink-0">
+          <span className="bg-[#e5efe7] rounded-[9px] p-[6px] md:p-[10px] flex items-center justify-center shrink-0">
             <img src="/assets/ikon-stat-book.svg" width={20} height={20} className="svg-exact hidden md:block w-[20px] h-[20px]" alt="" />
             <img src="/assets/ikon-stat-book-mobile.svg" width={16} height={16} className="svg-exact block md:hidden w-[16px] h-[16px]" alt="" />
           </span>
           <div className="flex flex-col gap-[2px] leading-[1.25] min-w-0">
-            <span className="font-bold text-[20px] md:text-[23px] text-[#142c2b]">{activeCourses}</span>
-            <span className="font-medium text-[10px] md:text-[13px] text-[#526965]">Kelas aktif</span>
+            <span className="font-bold text-[20px] md:text-[23px] text-[#1e2c25]">{activeCourses}</span>
+            <span className="font-medium text-[10px] md:text-[13px] text-[#56635b]">Kelas aktif</span>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onOpenKelasTab("selesai")}
-          className="bg-white border border-[#dde8e4] rounded-[14px] px-[9px] py-[10px] min-h-[113px] flex flex-col items-start gap-[5px] md:min-h-0 md:flex-row md:items-center md:gap-[13px] md:px-[15px] md:py-[14px] hover:border-[#11614f]/45 transition-colors text-left cursor-pointer"
+          className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] px-[9px] py-[10px] min-h-[113px] flex flex-col items-start gap-[5px] md:min-h-0 md:flex-row md:items-center md:gap-[13px] md:px-[15px] md:py-[14px] hover:border-[#214a38]/45 transition-colors text-left cursor-pointer"
         >
-          <span className="bg-[#e9f2d9] rounded-[9px] p-[6px] md:p-[10px] flex items-center justify-center shrink-0">
+          <span className="bg-[#eaf0dc] rounded-[9px] p-[6px] md:p-[10px] flex items-center justify-center shrink-0">
             <img src="/assets/ikon-stat-check.svg" width={20} height={20} className="svg-exact hidden md:block w-[20px] h-[20px]" alt="" />
             <img src="/assets/ikon-stat-check-mobile.svg" width={16} height={16} className="svg-exact block md:hidden w-[16px] h-[16px]" alt="" />
           </span>
           <div className="flex flex-col gap-[2px] leading-[1.25] min-w-0">
-            <span className="font-bold text-[20px] md:text-[23px] text-[#142c2b]">{completedCourses}</span>
-            <span className="font-medium text-[10px] md:text-[13px] text-[#526965]">Kelas selesai</span>
+            <span className="font-bold text-[20px] md:text-[23px] text-[#1e2c25]">{completedCourses}</span>
+            <span className="font-medium text-[10px] md:text-[13px] text-[#56635b]">Kelas selesai</span>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate("tugas")}
-          className="bg-white border border-[#dde8e4] rounded-[14px] px-[9px] py-[10px] min-h-[113px] flex flex-col items-start gap-[5px] md:min-h-0 md:flex-row md:items-center md:gap-[13px] md:px-[15px] md:py-[14px] hover:border-[#11614f]/45 transition-colors text-left cursor-pointer"
+          className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] px-[9px] py-[10px] min-h-[113px] flex flex-col items-start gap-[5px] md:min-h-0 md:flex-row md:items-center md:gap-[13px] md:px-[15px] md:py-[14px] hover:border-[#214a38]/45 transition-colors text-left cursor-pointer"
         >
-          <span className="bg-[#fceddd] rounded-[9px] p-[6px] md:p-[10px] flex items-center justify-center shrink-0">
+          <span className="bg-[#faecd6] rounded-[9px] p-[6px] md:p-[10px] flex items-center justify-center shrink-0">
             <img src="/assets/ikon-stat-task.svg" width={20} height={20} className="svg-exact hidden md:block w-[20px] h-[20px]" alt="" />
             <img src="/assets/ikon-stat-task-mobile.svg" width={16} height={16} className="svg-exact block md:hidden w-[16px] h-[16px]" alt="" />
           </span>
           <div className="flex flex-col gap-[2px] leading-[1.25] min-w-0">
-            <span className="font-bold text-[20px] md:text-[23px] text-[#142c2b]">{upcomingTasks}</span>
-            <span className="font-medium text-[10px] md:text-[13px] text-[#526965]">Tugas mendatang</span>
+            <span className="font-bold text-[20px] md:text-[23px] text-[#1e2c25]">{upcomingTasks}</span>
+            <span className="font-medium text-[10px] md:text-[13px] text-[#56635b]">Tugas mendatang</span>
           </div>
         </button>
       </section>
 
       {data.announcements.length > 0 && (
-        <div className="bg-white border border-[#dde8e4] rounded-[14px] p-4 flex flex-col gap-2">
-          <p className="font-bold text-[11px] tracking-[0.8px] uppercase text-[#11614f]">Pengumuman dari Guru</p>
+        <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-4 flex flex-col gap-2">
+          <p className="font-bold text-[11px] tracking-[0.8px] uppercase text-[#214a38]">Pengumuman dari Guru</p>
           {data.announcements.slice(0, 2).map((a) => (
-            <div key={a.id} className="p-3 rounded-[10px] bg-[#f7faf9] border border-[#dde8e4]">
-              <p className="text-[13px] font-semibold text-[#142c2b]">{a.message}</p>
-              <p className="text-[11px] text-[#526965] mt-1">
+            <div key={a.id} className="p-3 rounded-[10px] bg-[#f3efe2] border border-[#dfd9c7]">
+              <p className="text-[13px] font-semibold text-[#1e2c25]">{a.message}</p>
+              <p className="text-[11px] text-[#56635b] mt-1">
                 {a.authorName} · {a.courseTitle} · {a.createdAt}
               </p>
             </div>
@@ -167,13 +167,13 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
         <div className="flex-1 min-w-0 w-full flex flex-col gap-[14px]">
           <div className="flex items-center justify-between gap-[8px] w-full">
             <div className="flex flex-col gap-[4px] leading-[1.25] min-w-0">
-              <h2 className="font-bold text-[20px] md:text-[23px] text-[#142c2b]">Kelas saya</h2>
-              <p className="font-normal text-[12px] md:text-[13px] text-[#526965]">Kelas yang Anda ikuti saat ini.</p>
+              <h2 className="font-bold text-[20px] md:text-[23px] text-[#1e2c25]">Kelas saya</h2>
+              <p className="font-normal text-[12px] md:text-[13px] text-[#56635b]">Kelas yang Anda ikuti saat ini.</p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate("kelas")}
-              className="inline-flex items-center gap-[4px] shrink-0 font-bold text-[12px] leading-[1.25] text-[#11614f] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-[4px] shrink-0 font-bold text-[12px] leading-[1.25] text-[#214a38] hover:underline cursor-pointer"
             >
               <span>Semua kelas</span>
               <img src="/assets/ikon-arrow-link.svg" width={15} height={15} className="svg-exact w-[15px] h-[15px]" alt="" />
@@ -188,7 +188,7 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
                   key={c.id}
                   type="button"
                   onClick={() => onOpenCourse(c.id)}
-                  className="bg-white border border-[#dde8e4] rounded-[14px] overflow-hidden flex flex-col text-left hover:border-[#11614f]/50 transition-colors cursor-pointer"
+                  className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] overflow-hidden flex flex-col text-left hover:border-[#214a38]/50 transition-colors cursor-pointer"
                 >
                   <div className="w-full flex items-center justify-center overflow-hidden" style={{ backgroundColor: c.coverBg }}>
                     <img src={c.motifDesktop} width={83} height={70} className="svg-exact w-[83px] h-[70px]" alt="" />
@@ -198,19 +198,19 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
                       <p className="font-bold text-[10px] tracking-[0.8px] leading-[1.25] uppercase" style={{ color: c.catColor }}>
                         {c.category}
                       </p>
-                      <p className="font-bold text-[15px] leading-[1.25] text-[#142c2b] min-h-[38px]">{c.title}</p>
+                      <p className="font-bold text-[15px] leading-[1.25] text-[#1e2c25] min-h-[38px]">{c.title}</p>
                     </div>
                     <div className="flex items-center justify-between text-[11px] leading-[1.25] w-full">
-                      <span className="font-medium text-[#526965]">
+                      <span className="font-medium text-[#56635b]">
                         {prog.done}/{prog.total} modul
                       </span>
-                      <span className="font-bold text-[#11614f]">{prog.percent}%</span>
+                      <span className="font-bold text-[#214a38]">{prog.percent}%</span>
                     </div>
-                    <div className="bg-[#e6efec] h-[5px] rounded-[4px] w-full overflow-hidden">
-                      <div className="bg-[#11614f] h-[5px] rounded-[4px] transition-all duration-300" style={{ width: `${prog.percent}%` }} />
+                    <div className="bg-[#e6e1d3] h-[5px] rounded-[4px] w-full overflow-hidden">
+                      <div className="bg-[#214a38] h-[5px] rounded-[4px] transition-all duration-300" style={{ width: `${prog.percent}%` }} />
                     </div>
                     <div className="flex items-center gap-[5px] mt-auto pt-[1px]">
-                      <span className="font-bold text-[12px] leading-[1.25] text-[#11614f]">Buka kelas</span>
+                      <span className="font-bold text-[12px] leading-[1.25] text-[#214a38]">Buka kelas</span>
                       <img src="/assets/ikon-chevron.svg" width={15} height={15} className="svg-exact w-[15px] h-[15px]" alt="" />
                     </div>
                   </div>
@@ -227,7 +227,7 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
                   key={c.id}
                   type="button"
                   onClick={() => onOpenCourse(c.id)}
-                  className="bg-white border border-[#dde8e4] rounded-[14px] p-[12px] flex items-center gap-[12px] w-full text-left hover:border-[#11614f]/50 transition-colors cursor-pointer"
+                  className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-[12px] flex items-center gap-[12px] w-full text-left hover:border-[#214a38]/50 transition-colors cursor-pointer"
                 >
                   <div className="w-[56px] h-[64px] rounded-[9px] shrink-0 flex items-center justify-center overflow-hidden" style={{ backgroundColor: c.coverBg }}>
                     <img src={c.motifMobile} width={41} height={34} className="svg-exact w-[41px] h-[34px]" alt="" />
@@ -237,16 +237,16 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
                       <p className="font-bold text-[10px] tracking-[0.8px] leading-[1.25] uppercase" style={{ color: c.catColor }}>
                         {c.category}
                       </p>
-                      <p className="font-bold text-[13px] leading-[1.25] text-[#142c2b] truncate">{c.title}</p>
+                      <p className="font-bold text-[13px] leading-[1.25] text-[#1e2c25] truncate">{c.title}</p>
                     </div>
                     <div className="flex items-center justify-between text-[11px] leading-[1.25]">
-                      <span className="font-medium text-[#526965]">
+                      <span className="font-medium text-[#56635b]">
                         {prog.done}/{prog.total} modul
                       </span>
-                      <span className="font-bold text-[#11614f]">{prog.percent}%</span>
+                      <span className="font-bold text-[#214a38]">{prog.percent}%</span>
                     </div>
-                    <div className="bg-[#e6efec] h-[5px] rounded-[4px] w-full overflow-hidden">
-                      <div className="bg-[#11614f] h-[5px] rounded-[4px]" style={{ width: `${prog.percent}%` }} />
+                    <div className="bg-[#e6e1d3] h-[5px] rounded-[4px] w-full overflow-hidden">
+                      <div className="bg-[#214a38] h-[5px] rounded-[4px]" style={{ width: `${prog.percent}%` }} />
                     </div>
                   </div>
                   <img src="/assets/ikon-chevron.svg" width={15} height={15} className="svg-exact w-[15px] h-[15px] shrink-0" alt="" />
@@ -258,28 +258,28 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
 
         <div className="w-full xl:w-[340px] shrink-0 flex flex-col gap-[14px]">
           <div className="flex flex-col gap-[4px] leading-[1.25] w-full">
-            <h2 className="font-bold text-[20px] md:text-[23px] text-[#142c2b]">Agenda belajar</h2>
-            <p className="font-normal text-[12px] md:text-[13px] text-[#526965]">Jangan lewatkan tenggat dan kelas.</p>
+            <h2 className="font-bold text-[20px] md:text-[23px] text-[#1e2c25]">Agenda belajar</h2>
+            <p className="font-normal text-[12px] md:text-[13px] text-[#56635b]">Jangan lewatkan tenggat dan kelas.</p>
           </div>
-          <div className="bg-white border border-[#dde8e4] rounded-[14px] px-[14px] py-[2px] w-full flex flex-col">
+          <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] px-[14px] py-[2px] w-full flex flex-col">
             {data.schedules.length > 0 ? (
               data.schedules.slice(0, 3).map((item, idx) => {
                 const toneCls = getToneClasses(item.tone);
                 return (
                   <div key={item.id}>
-                    {idx > 0 && <div className="bg-[#dde8e4] h-px w-full" />}
+                    {idx > 0 && <div className="bg-[#dfd9c7] h-px w-full" />}
                     <button
                       type="button"
                       onClick={() => onNavigate("jadwal")}
-                      className="flex items-center gap-[10px] py-[12px] w-full text-left hover:bg-[#f7faf9]/70 transition-colors rounded-[8px] cursor-pointer"
+                      className="flex items-center gap-[10px] py-[12px] w-full text-left hover:bg-[#f3efe2]/70 transition-colors rounded-[8px] cursor-pointer"
                     >
                       <div className={`${toneCls} w-[40px] shrink-0 rounded-[8px] px-[7px] py-[6px] flex flex-col items-center gap-px font-bold leading-[1.25]`}>
                         <span className="text-[15px]">{item.day}</span>
                         <span className="text-[8px]">{item.month}</span>
                       </div>
                       <div className="flex-1 min-w-0 flex flex-col gap-[4px] leading-[1.25]">
-                        <p className="font-bold text-[13px] text-[#142c2b] truncate">{item.title}</p>
-                        <p className="font-medium text-[11px] text-[#526965] truncate">{item.timeLabel}</p>
+                        <p className="font-bold text-[13px] text-[#1e2c25] truncate">{item.title}</p>
+                        <p className="font-medium text-[11px] text-[#56635b] truncate">{item.timeLabel}</p>
                       </div>
                       <span className={`${toneCls} px-[7px] py-[5px] rounded-[6px] font-semibold text-[10px] leading-[1.25] shrink-0`}>
                         {item.type}
@@ -289,12 +289,12 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
                 );
               })
             ) : (
-              <p className="py-4 text-[12px] text-[#526965]">Belum ada agenda belajar terdekat.</p>
+              <p className="py-4 text-[12px] text-[#56635b]">Belum ada agenda belajar terdekat.</p>
             )}
             <button
               type="button"
               onClick={() => onNavigate("jadwal")}
-              className="flex items-center gap-[7px] py-[12px] text-left font-bold text-[12px] leading-[1.25] text-[#11614f] hover:underline cursor-pointer"
+              className="flex items-center gap-[7px] py-[12px] text-left font-bold text-[12px] leading-[1.25] text-[#214a38] hover:underline cursor-pointer"
             >
               <span>Lihat jadwal lengkap</span>
               <img src="/assets/ikon-arrow-link.svg" width={15} height={15} className="svg-exact w-[15px] h-[15px]" alt="" />

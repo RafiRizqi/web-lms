@@ -51,7 +51,7 @@ export function SiswaMateri({
   }, [mod?.id]);
 
   if (!course) {
-    return <div className="p-8 text-center text-[#526965]">Belum ada kelas tersedia.</div>;
+    return <div className="p-8 text-center text-[#56635b]">Belum ada kelas tersedia.</div>;
   }
 
   const prog = getCourseProgress(course);
@@ -134,7 +134,7 @@ export function SiswaMateri({
       metric: `${prog.done}/${prog.total} selesai`,
       subtitle: "Baca materi & catatan",
       icon: "/assets/ikon-stat-book.svg",
-      iconBg: "bg-[#ddf1e9]",
+      iconBg: "bg-[#e5efe7]",
     },
     {
       key: "tugas",
@@ -142,7 +142,7 @@ export function SiswaMateri({
       metric: pendingTasksCount > 0 ? `${pendingTasksCount} belum dikumpul` : `${courseTasks.length} tugas`,
       subtitle: "Kerjakan & lihat nilai",
       icon: "/assets/ikon-stat-task.svg",
-      iconBg: "bg-[#fceddd]",
+      iconBg: "bg-[#faecd6]",
       alert: pendingTasksCount > 0,
     },
     {
@@ -151,7 +151,7 @@ export function SiswaMateri({
       metric: `${courseDiscussions.length} topik`,
       subtitle: "Tanya jawab realtime",
       icon: "/assets/ikon-class-chat.svg",
-      iconBg: "bg-[#e9eaf8]",
+      iconBg: "bg-[#eaecf5]",
     },
     {
       key: "info",
@@ -159,7 +159,7 @@ export function SiswaMateri({
       metric: `${courseAnnouncements.length} info`,
       subtitle: "Info & detail kelas",
       icon: "/assets/ikon-bell.svg",
-      iconBg: "bg-[#e9f2d9]",
+      iconBg: "bg-[#eaf0dc]",
     },
   ];
 
@@ -169,20 +169,20 @@ export function SiswaMateri({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-2 text-[13px] font-bold text-[#11614f] hover:underline self-start cursor-pointer"
+        className="inline-flex items-center gap-2 text-[13px] font-bold text-[#214a38] hover:underline self-start cursor-pointer"
       >
         ← Kembali ke daftar Kelas saya
       </button>
 
       {/* Banner Ringkas Ruang Kelas */}
-      <section className="bg-[#104339] rounded-[18px] p-[18px] md:p-[24px] text-white flex flex-col gap-4">
+      <section className="chalk-banner rounded-[18px] p-[18px] md:p-[24px] text-white flex flex-col gap-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2 py-0.5 rounded-[6px] bg-[#e3f58e] text-[#104339] font-bold text-[10px] tracking-[0.6px] uppercase">
+              <span className="px-2 py-0.5 rounded-[6px] bg-[#f7e49c] text-[#1c3529] font-bold text-[10px] tracking-[0.6px] uppercase">
                 {course.category}
               </span>
-              <span className="text-[12px] text-[#d7e9e3]">
+              <span className="text-[12px] text-[#dce6dd]">
                 Pengajar: <strong className="text-white">{course.instructor}</strong> · {course.duration}
               </span>
             </div>
@@ -190,11 +190,11 @@ export function SiswaMateri({
           </div>
           <div className="w-full md:w-[220px] shrink-0 flex flex-col gap-1.5 bg-white/10 rounded-[12px] p-3">
             <div className="flex items-center justify-between text-[12px]">
-              <span className="text-[#d7e9e3]">Progres modul</span>
-              <span className="font-bold text-[#e3f58e]">{prog.percent}%</span>
+              <span className="text-[#dce6dd]">Progres modul</span>
+              <span className="font-bold text-[#f7e49c]">{prog.percent}%</span>
             </div>
-            <div className="bg-[#42756a] h-[6px] rounded-[4px] w-full overflow-hidden">
-              <div className="bg-[#e3f58e] h-[6px] rounded-[4px] transition-all duration-300" style={{ width: `${prog.percent}%` }} />
+            <div className="bg-[#3c5b4b] h-[6px] rounded-[4px] w-full overflow-hidden">
+              <div className="bg-[#f7e49c] h-[6px] rounded-[4px] transition-all duration-300" style={{ width: `${prog.percent}%` }} />
             </div>
           </div>
         </div>
@@ -211,25 +211,25 @@ export function SiswaMateri({
               onClick={() => setTab(card.key)}
               className={`rounded-[14px] p-3 md:p-3.5 text-left transition-all flex items-start gap-2.5 md:gap-3 border cursor-pointer ${
                 active
-                  ? "bg-[#ddf1e9] border-[#11614f] ring-1 ring-[#11614f]/25 shadow-xs"
-                  : "bg-white border-[#dde8e4] hover:border-[#11614f]/45"
+                  ? "bg-[#e5efe7] border-[#214a38] ring-1 ring-[#214a38]/25 shadow-xs"
+                  : "bg-[#fffdf8] border-[#dfd9c7] hover:border-[#214a38]/45"
               }`}
             >
               <span className={`${card.iconBg} rounded-[9px] p-2 shrink-0 flex items-center justify-center`}>
                 <img src={card.icon} width={18} height={18} className="svg-exact w-[18px] h-[18px]" alt="" />
               </span>
               <div className="min-w-0 flex flex-col gap-0.5">
-                <p className={`font-bold text-[13px] leading-[1.25] truncate ${active ? "text-[#104339]" : "text-[#142c2b]"}`}>
+                <p className={`font-bold text-[13px] leading-[1.25] truncate ${active ? "text-[#1c3529]" : "text-[#1e2c25]"}`}>
                   {card.title}
                 </p>
                 <p
                   className={`font-bold text-[11px] leading-[1.25] ${
-                    card.alert ? "text-[#805023]" : active ? "text-[#11614f]" : "text-[#11614f]"
+                    card.alert ? "text-[#8a541e]" : active ? "text-[#214a38]" : "text-[#214a38]"
                   }`}
                 >
                   {card.metric}
                 </p>
-                <p className="text-[10px] text-[#526965] hidden sm:block truncate">{card.subtitle}</p>
+                <p className="text-[10px] text-[#56635b] hidden sm:block truncate">{card.subtitle}</p>
               </div>
             </button>
           );
@@ -240,10 +240,10 @@ export function SiswaMateri({
       {tab === "materi" &&
         (mod ? (
           <div className="flex flex-col xl:flex-row gap-[20px] items-start w-full">
-            <aside className="w-full xl:w-[310px] shrink-0 bg-white border border-[#dde8e4] rounded-[16px] p-[16px] flex flex-col gap-[12px] xl:order-2">
+            <aside className="w-full xl:w-[310px] shrink-0 bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[16px] flex flex-col gap-[12px] xl:order-2">
               <div className="flex items-center justify-between text-[12px]">
-                <span className="font-bold text-[#142c2b]">Daftar Modul ({course.modules.length})</span>
-                <span className="font-bold text-[#11614f]">
+                <span className="font-bold text-[#1e2c25]">Daftar Modul ({course.modules.length})</span>
+                <span className="font-bold text-[#214a38]">
                   {prog.done}/{prog.total} selesai
                 </span>
               </div>
@@ -258,22 +258,22 @@ export function SiswaMateri({
                       onClick={() => onSelectModule(course.id, m.id)}
                       className={`w-full text-left p-[11px] rounded-[10px] border transition-colors flex items-start gap-[10px] cursor-pointer ${
                         active
-                          ? "bg-[#ddf1e9] border-[#11614f]/40 text-[#142c2b]"
-                          : "bg-white border-[#dde8e4] hover:bg-[#f7faf9] text-[#526965]"
+                          ? "bg-[#e5efe7] border-[#214a38]/40 text-[#1e2c25]"
+                          : "bg-[#fffdf8] border-[#dfd9c7] hover:bg-[#f3efe2] text-[#56635b]"
                       }`}
                     >
                       <span
                         className={`w-[22px] h-[22px] rounded-[6px] shrink-0 flex items-center justify-center text-[11px] font-bold ${
-                          done ? "bg-[#11614f] text-white" : active ? "bg-white text-[#11614f]" : "bg-[#f6f8f9] text-[#526965]"
+                          done ? "bg-[#214a38] text-white" : active ? "bg-[#fffdf8] text-[#214a38]" : "bg-[#f5f2e8] text-[#56635b]"
                         }`}
                       >
                         {done ? "✓" : idx + 1}
                       </span>
                       <div className="flex-1 min-w-0">
-                        <p className={`font-semibold text-[13px] leading-[1.3] ${active ? "text-[#104339]" : "text-[#142c2b]"}`}>
+                        <p className={`font-semibold text-[13px] leading-[1.3] ${active ? "text-[#1c3529]" : "text-[#1e2c25]"}`}>
                           {m.title}
                         </p>
-                        <p className="text-[11px] text-[#526965] mt-0.5">{m.duration}</p>
+                        <p className="text-[11px] text-[#56635b] mt-0.5">{m.duration}</p>
                       </div>
                     </button>
                   );
@@ -281,30 +281,30 @@ export function SiswaMateri({
               </div>
             </aside>
 
-            <article className="flex-1 min-w-0 w-full bg-white border border-[#dde8e4] rounded-[16px] overflow-hidden xl:order-1">
-              <div className="px-[20px] py-[18px] md:px-[24px] border-b border-[#dde8e4] bg-[#f7faf9]">
-                <p className="font-bold text-[11px] tracking-[1px] text-[#11614f] uppercase">
+            <article className="flex-1 min-w-0 w-full bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] overflow-hidden xl:order-1">
+              <div className="px-[20px] py-[18px] md:px-[24px] border-b border-[#dfd9c7] bg-[#f3efe2]">
+                <p className="font-bold text-[11px] tracking-[1px] text-[#214a38] uppercase">
                   MODUL {modIdx + 1} DARI {course.modules.length} · {mod.duration}
                 </p>
-                <h2 className="font-bold text-[20px] md:text-[24px] leading-[1.25] text-[#142c2b] mt-1">{mod.title}</h2>
-                <p className="text-[13px] text-[#526965] mt-1">{mod.summary}</p>
+                <h2 className="font-bold text-[20px] md:text-[24px] leading-[1.25] text-[#1e2c25] mt-1">{mod.title}</h2>
+                <p className="text-[13px] text-[#56635b] mt-1">{mod.summary}</p>
               </div>
 
               <div className="p-[20px] md:p-[24px] flex flex-col gap-5">
                 <div className="flex flex-col gap-3.5">
                   {mod.paragraphs.map((p, i) => (
-                    <p key={i} className="text-[14px] leading-[1.65] text-[#142c2b]">
+                    <p key={i} className="text-[14px] leading-[1.65] text-[#1e2c25]">
                       {p}
                     </p>
                   ))}
                 </div>
 
-                <div className="bg-[#f7faf9] border border-[#dde8e4] rounded-[12px] p-4">
-                  <p className="font-bold text-[12px] tracking-[0.6px] uppercase text-[#11614f] mb-2.5">Poin Penting</p>
+                <div className="bg-[#f3efe2] border border-[#dfd9c7] rounded-[12px] p-4">
+                  <p className="font-bold text-[12px] tracking-[0.6px] uppercase text-[#214a38] mb-2.5">Poin Penting</p>
                   <ul className="flex flex-col gap-2">
                     {mod.points.map((pt, i) => (
-                      <li key={i} className="flex items-start gap-2.5 text-[13px] leading-[1.5] text-[#142c2b]">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#11614f] mt-2 shrink-0" />
+                      <li key={i} className="flex items-start gap-2.5 text-[13px] leading-[1.5] text-[#1e2c25]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#214a38] mt-2 shrink-0" />
                         <span>{pt}</span>
                       </li>
                     ))}
@@ -312,17 +312,17 @@ export function SiswaMateri({
                 </div>
 
                 {mod.tip && (
-                  <div className="bg-[#ddf1e9]/60 border border-[#11614f]/20 rounded-[12px] p-4 text-[13px] leading-[1.5] text-[#104339] font-medium">
+                  <div className="bg-[#e5efe7]/60 border border-[#214a38]/20 rounded-[12px] p-4 text-[13px] leading-[1.5] text-[#1c3529] font-medium">
                     {mod.tip}
                   </div>
                 )}
 
-                <div className="pt-4 border-t border-[#dde8e4] flex flex-wrap items-center justify-between gap-3">
+                <div className="pt-4 border-t border-[#dfd9c7] flex flex-wrap items-center justify-between gap-3">
                   <button
                     type="button"
                     disabled={modIdx === 0}
                     onClick={() => onSelectModule(course.id, course.modules[modIdx - 1].id)}
-                    className="px-4 py-2.5 rounded-[10px] border border-[#dde8e4] bg-white hover:bg-[#f7faf9] text-[13px] font-semibold text-[#142c2b] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    className="px-4 py-2.5 rounded-[10px] border border-[#dfd9c7] bg-[#fffdf8] hover:bg-[#f3efe2] text-[13px] font-semibold text-[#1e2c25] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     ← Sebelumnya
                   </button>
@@ -331,8 +331,8 @@ export function SiswaMateri({
                     onClick={handleToggleComplete}
                     className={`px-4 py-2.5 rounded-[10px] font-bold text-[13px] transition-colors cursor-pointer ${
                       course.completedModuleIds.includes(mod.id)
-                        ? "bg-[#ddf1e9] text-[#11614f] border border-[#11614f]/30 hover:bg-[#cfeadf]"
-                        : "bg-[#11614f] text-white hover:bg-[#104339]"
+                        ? "bg-[#e5efe7] text-[#214a38] border border-[#214a38]/30 hover:bg-[#d5e5d8]"
+                        : "bg-[#214a38] text-white hover:bg-[#1c3529]"
                     }`}
                   >
                     {course.completedModuleIds.includes(mod.id) ? "✓ Modul selesai (Batalkan)" : "Tandai modul selesai"}
@@ -341,20 +341,20 @@ export function SiswaMateri({
                     type="button"
                     disabled={modIdx === course.modules.length - 1}
                     onClick={() => onSelectModule(course.id, course.modules[modIdx + 1].id)}
-                    className="px-4 py-2.5 rounded-[10px] border border-[#dde8e4] bg-white hover:bg-[#f7faf9] text-[13px] font-semibold text-[#142c2b] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    className="px-4 py-2.5 rounded-[10px] border border-[#dfd9c7] bg-[#fffdf8] hover:bg-[#f3efe2] text-[13px] font-semibold text-[#1e2c25] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     Selanjutnya →
                   </button>
                 </div>
 
-                <div className="pt-4 border-t border-[#dde8e4] flex flex-col gap-2">
+                <div className="pt-4 border-t border-[#dfd9c7] flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <label htmlFor="lesson-note-input" className="font-bold text-[13px] text-[#142c2b]">
+                    <label htmlFor="lesson-note-input" className="font-bold text-[13px] text-[#1e2c25]">
                       Catatan Pribadi
                     </label>
                     <span
                       className={`text-[11px] font-medium ${
-                        saveStatus === "saved" ? "text-[#11614f] font-semibold" : "text-[#526965]"
+                        saveStatus === "saved" ? "text-[#214a38] font-semibold" : "text-[#56635b]"
                       }`}
                     >
                       {saveStatus === "saving"
@@ -372,14 +372,14 @@ export function SiswaMateri({
                     value={noteMap[mod.id] ?? ""}
                     onChange={(e) => handleNoteChange(mod.id, e.target.value)}
                     placeholder="Tulis ringkasan atau pertanyaanmu untuk modul ini..."
-                    className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] p-3 text-[13px] text-[#142c2b] placeholder-[#526965] focus:outline-none focus:border-[#11614f]"
+                    className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] p-3 text-[13px] text-[#1e2c25] placeholder-[#56635b] focus:outline-none focus:border-[#214a38]"
                   />
                 </div>
               </div>
             </article>
           </div>
         ) : (
-          <div className="bg-white border border-[#dde8e4] rounded-[14px] p-8 text-center text-[13px] text-[#526965]">
+          <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-8 text-center text-[13px] text-[#56635b]">
             Belum ada modul materi di kelas ini. Guru akan menambahkan modul segera.
           </div>
         ))}
@@ -388,30 +388,30 @@ export function SiswaMateri({
       {tab === "tugas" && (
         <div className="flex flex-col gap-4">
           {activeTask && (
-            <section className="bg-white border border-[#11614f]/40 rounded-[16px] p-[20px] flex flex-col gap-4">
+            <section className="bg-[#fffdf8] border border-[#214a38]/40 rounded-[16px] p-[20px] flex flex-col gap-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="inline-block bg-[#ddf1e9] text-[#11614f] text-[10px] font-bold px-2 py-1 rounded-[6px]">
+                  <span className="inline-block bg-[#e5efe7] text-[#214a38] text-[10px] font-bold px-2 py-1 rounded-[6px]">
                     PENGUMPULAN TUGAS
                   </span>
-                  <h2 className="font-bold text-[18px] text-[#142c2b] mt-1">{activeTask.title}</h2>
-                  <p className="text-[12px] text-[#526965]">Tenggat: {activeTask.dueLabel}</p>
+                  <h2 className="font-bold text-[18px] text-[#1e2c25] mt-1">{activeTask.title}</h2>
+                  <p className="text-[12px] text-[#56635b]">Tenggat: {activeTask.dueLabel}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setOpenTaskId(null)}
-                  className="text-[12px] font-bold text-[#526965] hover:text-[#142c2b] cursor-pointer"
+                  className="text-[12px] font-bold text-[#56635b] hover:text-[#1e2c25] cursor-pointer"
                 >
                   Tutup
                 </button>
               </div>
-              <p className="text-[13px] leading-[1.6] text-[#142c2b]">{activeTask.description}</p>
+              <p className="text-[13px] leading-[1.6] text-[#1e2c25]">{activeTask.description}</p>
               {activeTask.submission && activeTask.submission.score !== null && (
-                <div className="bg-[#104339] text-white rounded-[12px] p-4 flex flex-col gap-1">
-                  <p className="text-[11px] font-bold tracking-[1px] text-[#e3f58e] uppercase">HASIL PENILAIAN GURU</p>
+                <div className="bg-[#1c3529] text-white rounded-[12px] p-4 flex flex-col gap-1">
+                  <p className="text-[11px] font-bold tracking-[1px] text-[#f7e49c] uppercase">HASIL PENILAIAN GURU</p>
                   <p className="text-[20px] font-bold">Nilai: {activeTask.submission.score} / 100</p>
                   {activeTask.submission.feedback && (
-                    <p className="text-[13px] text-[#d7e9e3] mt-1">Catatan guru: {activeTask.submission.feedback}</p>
+                    <p className="text-[13px] text-[#dce6dd] mt-1">Catatan guru: {activeTask.submission.feedback}</p>
                   )}
                 </div>
               )}
@@ -420,17 +420,17 @@ export function SiswaMateri({
                 value={answerDraft}
                 onChange={(e) => setAnswerDraft(e.target.value)}
                 placeholder="Tulis jawaban tugasmu di sini..."
-                className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] p-3 text-[13px] text-[#142c2b] focus:outline-none focus:border-[#11614f]"
+                className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] p-3 text-[13px] text-[#1e2c25] focus:outline-none focus:border-[#214a38]"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12px] text-[#526965]">
+                <span className="text-[12px] text-[#56635b]">
                   {activeTask.submission ? `Dikumpulkan: ${activeTask.submission.submittedAt}` : "Belum dikumpulkan"}
                 </span>
                 <button
                   type="button"
                   disabled={submittingTask}
                   onClick={handleSubmitCourseTask}
-                  className="bg-[#11614f] hover:bg-[#104339] disabled:opacity-50 text-white font-bold text-[13px] px-5 py-2.5 rounded-[10px] cursor-pointer"
+                  className="bg-[#214a38] hover:bg-[#1c3529] disabled:opacity-50 text-white font-bold text-[13px] px-5 py-2.5 rounded-[10px] cursor-pointer"
                 >
                   {activeTask.submission ? "Perbarui Jawaban" : "Kumpulkan Tugas"}
                 </button>
@@ -445,18 +445,18 @@ export function SiswaMateri({
               return (
                 <div
                   key={task.id}
-                  className="bg-white border border-[#dde8e4] rounded-[14px] p-[16px] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-[16px] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="min-w-0 flex flex-col gap-1">
                     <div className="flex items-center gap-2">
-                      <span className="bg-[#ddf1e9] text-[#11614f] px-2 py-0.5 rounded-[6px] font-semibold text-[10px]">
+                      <span className="bg-[#e5efe7] text-[#214a38] px-2 py-0.5 rounded-[6px] font-semibold text-[10px]">
                         {task.type}
                       </span>
-                      <span className="text-[11px] text-[#526965]">Tenggat: {task.dueLabel}</span>
+                      <span className="text-[11px] text-[#56635b]">Tenggat: {task.dueLabel}</span>
                     </div>
-                    <h3 className="font-bold text-[15px] text-[#142c2b]">{task.title}</h3>
-                    <p className="text-[12px] text-[#526965]">{task.description}</p>
-                    <p className={`text-[11px] font-semibold ${isGraded ? "text-[#11614f]" : sub ? "text-[#805023]" : "text-[#805023]"}`}>
+                    <h3 className="font-bold text-[15px] text-[#1e2c25]">{task.title}</h3>
+                    <p className="text-[12px] text-[#56635b]">{task.description}</p>
+                    <p className={`text-[11px] font-semibold ${isGraded ? "text-[#214a38]" : sub ? "text-[#8a541e]" : "text-[#8a541e]"}`}>
                       {isGraded ? `Nilai: ${sub.score}/100` : sub ? "Terkumpul · Menunggu penilaian guru" : "Belum dikumpulkan"}
                     </p>
                   </div>
@@ -467,7 +467,7 @@ export function SiswaMateri({
                       setAnswerDraft(sub?.answer ?? "");
                     }}
                     className={`px-4 py-2.5 rounded-[10px] font-bold text-[12px] shrink-0 cursor-pointer ${
-                      sub ? "bg-[#ddf1e9] text-[#11614f] hover:bg-[#cde9de]" : "bg-[#11614f] text-white hover:bg-[#104339]"
+                      sub ? "bg-[#e5efe7] text-[#214a38] hover:bg-[#d5e5d8]" : "bg-[#214a38] text-white hover:bg-[#1c3529]"
                     }`}
                   >
                     {sub ? "Lihat Jawaban" : "Kerjakan & Kumpulkan"}
@@ -476,7 +476,7 @@ export function SiswaMateri({
               );
             })
           ) : (
-            <div className="bg-white border border-[#dde8e4] rounded-[14px] p-8 text-center text-[13px] text-[#526965]">
+            <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-8 text-center text-[13px] text-[#56635b]">
               Belum ada tugas pada kelas ini.
             </div>
           )}
@@ -499,35 +499,35 @@ export function SiswaMateri({
       {/* TAB 4: PENGUMUMAN & INFO */}
       {tab === "info" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-          <section className="bg-white border border-[#dde8e4] rounded-[16px] p-[20px] flex flex-col gap-3">
-            <h2 className="font-bold text-[16px] text-[#142c2b]">Tentang Kelas</h2>
-            <p className="text-[13px] leading-[1.6] text-[#526965]">{course.description}</p>
-            <div className="pt-2 border-t border-[#dde8e4] text-[12px] text-[#526965] flex flex-col gap-1">
+          <section className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[20px] flex flex-col gap-3">
+            <h2 className="font-bold text-[16px] text-[#1e2c25]">Tentang Kelas</h2>
+            <p className="text-[13px] leading-[1.6] text-[#56635b]">{course.description}</p>
+            <div className="pt-2 border-t border-[#dfd9c7] text-[12px] text-[#56635b] flex flex-col gap-1">
               <p>
-                <strong className="text-[#142c2b]">Pengajar:</strong> {course.instructor}
+                <strong className="text-[#1e2c25]">Pengajar:</strong> {course.instructor}
               </p>
               <p>
-                <strong className="text-[#142c2b]">Kategori:</strong> {course.category}
+                <strong className="text-[#1e2c25]">Kategori:</strong> {course.category}
               </p>
               <p>
-                <strong className="text-[#142c2b]">Estimasi Durasi:</strong> {course.duration}
+                <strong className="text-[#1e2c25]">Estimasi Durasi:</strong> {course.duration}
               </p>
             </div>
           </section>
 
-          <section className="bg-white border border-[#dde8e4] rounded-[16px] p-[20px] flex flex-col gap-3">
-            <h2 className="font-bold text-[16px] text-[#142c2b]">Pengumuman Kelas ({courseAnnouncements.length})</h2>
+          <section className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[20px] flex flex-col gap-3">
+            <h2 className="font-bold text-[16px] text-[#1e2c25]">Pengumuman Kelas ({courseAnnouncements.length})</h2>
             {courseAnnouncements.length > 0 ? (
               courseAnnouncements.map((a) => (
-                <div key={a.id} className="p-3 rounded-[10px] bg-[#f7faf9] border border-[#dde8e4]">
-                  <p className="text-[13px] font-medium text-[#142c2b]">{a.message}</p>
-                  <p className="text-[11px] text-[#526965] mt-1">
+                <div key={a.id} className="p-3 rounded-[10px] bg-[#f3efe2] border border-[#dfd9c7]">
+                  <p className="text-[13px] font-medium text-[#1e2c25]">{a.message}</p>
+                  <p className="text-[11px] text-[#56635b] mt-1">
                     {a.authorName} · {a.createdAt}
                   </p>
                 </div>
               ))
             ) : (
-              <p className="text-[13px] text-[#526965]">Belum ada pengumuman dari guru untuk kelas ini.</p>
+              <p className="text-[13px] text-[#56635b]">Belum ada pengumuman dari guru untuk kelas ini.</p>
             )}
           </section>
         </div>

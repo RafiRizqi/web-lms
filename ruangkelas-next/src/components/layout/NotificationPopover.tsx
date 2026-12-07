@@ -87,9 +87,9 @@ interface Props {
 export function NotificationPopover({ items, onSelect }: Props) {
   return (
     <>
-      <div className="px-4 py-3 border-b border-[#dde8e4] flex items-center justify-between bg-white">
-        <span className="font-bold text-[14px] text-[#142c2b]">Notifikasi</span>
-        <span className="text-[11px] font-semibold text-[#526965]">{items.length} info</span>
+      <div className="px-4 py-3 border-b border-[#dfd9c7] flex items-center justify-between bg-[#fffdf8]">
+        <span className="font-bold text-[14px] text-[#1e2c25]">Notifikasi</span>
+        <span className="text-[11px] font-semibold text-[#56635b]">{items.length} info</span>
       </div>
       <div className="max-h-[340px] overflow-y-auto custom-scrollbar">
         {items.length > 0 ? (
@@ -98,15 +98,15 @@ export function NotificationPopover({ items, onSelect }: Props) {
               key={idx}
               type="button"
               onClick={() => onSelect(n)}
-              className="w-full text-left p-3.5 border-b border-[#dde8e4] last:border-b-0 bg-white hover:bg-[#f7faf9] transition-colors block cursor-pointer"
+              className="w-full text-left p-3.5 border-b border-[#dfd9c7] last:border-b-0 bg-[#fffdf8] hover:bg-[#f3efe2] transition-colors block cursor-pointer"
             >
-              <p className="font-bold text-[13px] text-[#142c2b]">{n.title}</p>
-              <p className="text-[12px] text-[#526965] mt-0.5">{n.detail}</p>
-              <p className="text-[11px] text-[#526965]/80 mt-1">{n.time}</p>
+              <p className="font-bold text-[13px] text-[#1e2c25]">{n.title}</p>
+              <p className="text-[12px] text-[#56635b] mt-0.5">{n.detail}</p>
+              <p className="text-[11px] text-[#56635b]/80 mt-1">{n.time}</p>
             </button>
           ))
         ) : (
-          <div className="p-4 text-[12px] text-[#526965]">Belum ada pemberitahuan baru.</div>
+          <div className="p-4 text-[12px] text-[#56635b]">Belum ada pemberitahuan baru.</div>
         )}
       </div>
     </>

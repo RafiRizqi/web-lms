@@ -40,8 +40,8 @@ export function getCategoryVisuals(category: string) {
   if (cat === "DATA") {
     return {
       category: "DATA",
-      coverBg: "#e9eaf8",
-      catColor: "#493e91",
+      coverBg: "#eaecf5",
+      catColor: "#3f467a",
       motifDesktop: "/assets/motif-data.svg",
       motifMobile: "/assets/motif-data-mobile.svg",
       icon: "/assets/ikon-class-data.svg",
@@ -50,8 +50,8 @@ export function getCategoryVisuals(category: string) {
   if (cat === "SOFT SKILL") {
     return {
       category: "SOFT SKILL",
-      coverBg: "#f9edd8",
-      catColor: "#805023",
+      coverBg: "#f7e8cf",
+      catColor: "#8a541e",
       motifDesktop: "/assets/motif-softskill.svg",
       motifMobile: "/assets/motif-softskill-mobile.svg",
       icon: "/assets/ikon-class-chat.svg",
@@ -59,8 +59,8 @@ export function getCategoryVisuals(category: string) {
   }
   return {
     category: "DESAIN",
-    coverBg: "#ddf1e9",
-    catColor: "#11614f",
+    coverBg: "#e5efe7",
+    catColor: "#214a38",
     motifDesktop: "/assets/motif-desain.svg",
     motifMobile: "/assets/motif-desain-mobile.svg",
     icon: "/assets/ikon-class-design.svg",
@@ -79,7 +79,7 @@ export function getTaskVisuals(category: string) {
 }
 
 export function getToneClasses(tone: string): string {
-  if (tone === "amber") return "bg-[#fceddd] text-[#805023]";
-  if (tone === "indigo") return "bg-[#e9eaf8] text-[#493e91]";
-  return "bg-[#ddf1e9] text-[#11614f]";
+  if (tone === "amber") return "bg-[#faecd6] text-[#8a541e]";
+  if (tone === "indigo") return "bg-[#eaecf5] text-[#3f467a]";
+  return "bg-[#e5efe7] text-[#214a38]";
 }

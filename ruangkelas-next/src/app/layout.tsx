@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Fredericka_the_Great, Inter } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-inter",
+});
+
+const fredericka = Fredericka_the_Great({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-chalk-brand",
 });
 
 export const metadata: Metadata = {
@@ -15,8 +21,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" className={inter.variable}>
-      <body className="font-sans bg-[#f6f8f9] text-[#142c2b] min-h-screen antialiased">
+    <html lang="id" className={`${inter.variable} ${fredericka.variable}`}>
+      <body className="font-sans bg-[#f5f2e8] text-[#1e2c25] min-h-screen antialiased">
         {children}
       </body>
     </html>

@@ -72,7 +72,7 @@ export function SearchBar({
             label: u.fullName,
             sub: u.email,
             badge: u.role.toUpperCase(),
-            badgeCls: "text-[#11614f]",
+            badgeCls: "text-[#214a38]",
             onClick: () => {
               onOpenChange(false);
               onSelectAdminUser(u.id);
@@ -87,7 +87,7 @@ export function SearchBar({
             key: `c-${c.id}`,
             label: c.title,
             badge: "Kelas",
-            badgeCls: "text-[#11614f]",
+            badgeCls: "text-[#214a38]",
             onClick: () => {
               onOpenChange(false);
               onSelectAdminCourse(c.id);
@@ -102,7 +102,7 @@ export function SearchBar({
             key: `gc-${c.id}`,
             label: c.title,
             badge: "Kelas",
-            badgeCls: "text-[#11614f]",
+            badgeCls: "text-[#214a38]",
             onClick: () => {
               onOpenChange(false);
               onSelectGuruClass(c.id);
@@ -116,7 +116,7 @@ export function SearchBar({
             key: `gt-${t.id}`,
             label: t.title,
             badge: "Penilaian",
-            badgeCls: "text-[#805023]",
+            badgeCls: "text-[#8a541e]",
             onClick: () => {
               onOpenChange(false);
               onSelectGuruTask(t.id);
@@ -131,7 +131,7 @@ export function SearchBar({
             key: `sc-${c.id}`,
             label: c.title,
             badge: "Kelas",
-            badgeCls: "text-[#11614f]",
+            badgeCls: "text-[#214a38]",
             onClick: () => {
               onOpenChange(false);
               onSelectSiswaCourse(c.id);
@@ -146,7 +146,7 @@ export function SearchBar({
               label: m.title,
               sub: c.title,
               badge: "Modul",
-              badgeCls: "text-[#526965]",
+              badgeCls: "text-[#56635b]",
               onClick: () => {
                 onOpenChange(false);
                 onSelectSiswaModule(c.id, m.id);
@@ -160,7 +160,7 @@ export function SearchBar({
 
   return (
     <div ref={wrapRef} className="relative">
-      <div className="bg-[#f7faf9] border border-[#dde8e4] rounded-[10px] px-[13px] py-[9px] w-[232px] flex items-center gap-[8px] focus-within:border-[#11614f] transition-colors">
+      <div className="bg-[#f3efe2] border border-[#dfd9c7] rounded-[10px] px-[13px] py-[9px] w-[232px] flex items-center gap-[8px] focus-within:border-[#214a38] transition-colors">
         <img src="/assets/ikon-search-sm.svg" width={17} height={17} className="svg-exact w-[17px] h-[17px] shrink-0" alt="" />
         <input
           type="text"
@@ -173,31 +173,31 @@ export function SearchBar({
             if (query.trim()) onOpenChange(true);
           }}
           placeholder={placeholder}
-          className="bg-transparent w-full text-[13px] leading-[1.25] text-[#142c2b] placeholder-[#526965] focus:outline-none"
+          className="bg-transparent w-full text-[13px] leading-[1.25] text-[#1e2c25] placeholder-[#56635b] focus:outline-none"
         />
       </div>
 
       {open && q && (
-        <div className="absolute right-0 mt-2 w-[320px] bg-white border border-[#dde8e4] rounded-[14px] shadow-lg overflow-hidden z-40">
+        <div className="absolute right-0 mt-2 w-[320px] bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] shadow-lg overflow-hidden z-40">
           {hits.length > 0 ? (
-            <div className="max-h-[300px] overflow-y-auto divide-y divide-[#dde8e4]">
+            <div className="max-h-[300px] overflow-y-auto divide-y divide-[#dfd9c7]">
               {hits.map((h) => (
                 <button
                   key={h.key}
                   type="button"
                   onClick={h.onClick}
-                  className="w-full text-left px-4 py-3 hover:bg-[#f7faf9] flex items-center justify-between gap-2 cursor-pointer"
+                  className="w-full text-left px-4 py-3 hover:bg-[#f3efe2] flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <div className="min-w-0">
-                    <p className="text-[13px] font-bold text-[#142c2b] truncate">{h.label}</p>
-                    {h.sub && <p className="text-[11px] text-[#526965] truncate">{h.sub}</p>}
+                    <p className="text-[13px] font-bold text-[#1e2c25] truncate">{h.label}</p>
+                    {h.sub && <p className="text-[11px] text-[#56635b] truncate">{h.sub}</p>}
                   </div>
                   <span className={`text-[11px] font-semibold shrink-0 ${h.badgeCls}`}>{h.badge}</span>
                 </button>
               ))}
             </div>
           ) : (
-            <div className="p-4 text-[12px] text-[#526965]">
+            <div className="p-4 text-[12px] text-[#56635b]">
               Tidak ditemukan hasil untuk &quot;<strong>{query}</strong>&quot;.
             </div>
           )}

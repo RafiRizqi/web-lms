@@ -22,9 +22,9 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
     <Modal open={open} eyebrow="DUKUNGAN PENGGUNA" title="Pusat bantuan" onClose={onClose}>
       <div className="flex flex-col gap-3">
         {HELP_TOPICS.map((item, idx) => (
-          <div key={idx} className="p-4 rounded-[12px] border border-[#dde8e4] bg-[#f7faf9]">
-            <p className="font-bold text-[14px] text-[#142c2b]">{item.q}</p>
-            <p className="text-[13px] leading-[1.55] text-[#526965] mt-1">{item.a}</p>
+          <div key={idx} className="p-4 rounded-[12px] border border-[#dfd9c7] bg-[#f3efe2]">
+            <p className="font-bold text-[14px] text-[#1e2c25]">{item.q}</p>
+            <p className="text-[13px] leading-[1.55] text-[#56635b] mt-1">{item.a}</p>
           </div>
         ))}
       </div>

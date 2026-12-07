@@ -36,7 +36,7 @@ export function GuruKelas({
 
   const selected = data.classes.find((c) => c.id === selectedClassId) ?? data.classes[0] ?? null;
   if (!selected) {
-    return <div className="p-8 text-center text-[#526965]">Belum ada kelas yang diajar.</div>;
+    return <div className="p-8 text-center text-[#56635b]">Belum ada kelas yang diajar.</div>;
   }
 
   const classAnnouncements = data.announcements.filter((a) => a.courseId === selected.id);
@@ -114,7 +114,7 @@ export function GuruKelas({
       metric: `${selected.modules.length} modul`,
       subtitle: "Tambah & ubah materi",
       icon: "/assets/ikon-stat-book.svg",
-      iconBg: "bg-[#ddf1e9]",
+      iconBg: "bg-[#e5efe7]",
     },
     {
       key: "tugas",
@@ -122,7 +122,7 @@ export function GuruKelas({
       metric: pendingGrading > 0 ? `${pendingGrading} perlu dinilai` : `${classTasks.length} tugas`,
       subtitle: "Buat & nilai tugas",
       icon: "/assets/ikon-stat-task.svg",
-      iconBg: "bg-[#fceddd]",
+      iconBg: "bg-[#faecd6]",
       alert: pendingGrading > 0,
     },
     {
@@ -131,7 +131,7 @@ export function GuruKelas({
       metric: `${classDiscussions.length} topik`,
       subtitle: "Jawab & moderasi",
       icon: "/assets/ikon-class-chat.svg",
-      iconBg: "bg-[#e9eaf8]",
+      iconBg: "bg-[#eaecf5]",
     },
     {
       key: "siswa",
@@ -139,7 +139,7 @@ export function GuruKelas({
       metric: `${selected.studentCount} siswa · ${selected.avgProgress}%`,
       subtitle: "Progres & pengumuman",
       icon: "/assets/ikon-people.svg",
-      iconBg: "bg-[#e9f2d9]",
+      iconBg: "bg-[#eaf0dc]",
     },
   ];
 
@@ -147,9 +147,9 @@ export function GuruKelas({
     <div className="flex flex-col gap-[18px] px-[16px] py-[20px] md:px-[28px] md:pt-[28px] md:pb-[32px] lg:px-[36px] w-full fade-in">
       {/* Header Halaman */}
       <div>
-        <p className="font-bold text-[11px] tracking-[1.1px] text-[#11614f] uppercase">RUANG MENGAJAR</p>
-        <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#142c2b] mt-1">Kelas yang diajar</h1>
-        <p className="text-[14px] text-[#526965] mt-1">
+        <p className="font-bold text-[11px] tracking-[1.1px] text-[#214a38] uppercase">RUANG MENGAJAR</p>
+        <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#1e2c25] mt-1">Kelas yang diajar</h1>
+        <p className="text-[14px] text-[#56635b] mt-1">
           Pilih kelas di bawah untuk langsung melihat dan mengelola modul, tugas, forum diskusi, dan siswa.
         </p>
       </div>
@@ -169,8 +169,8 @@ export function GuruKelas({
                 onClick={() => onSelectClass(cls.id)}
                 className={`px-3.5 py-2.5 rounded-[12px] border text-left flex items-center gap-2.5 transition-all cursor-pointer ${
                   active
-                    ? "bg-[#104339] border-[#104339] text-white shadow-xs"
-                    : "bg-white border-[#dde8e4] text-[#142c2b] hover:border-[#11614f]/50"
+                    ? "bg-[#1c3529] border-[#1c3529] text-white shadow-xs"
+                    : "bg-[#fffdf8] border-[#dfd9c7] text-[#1e2c25] hover:border-[#214a38]/50"
                 }`}
               >
                 <span className="p-1.5 rounded-[7px] shrink-0" style={{ backgroundColor: cls.coverBg }}>
@@ -178,7 +178,7 @@ export function GuruKelas({
                 </span>
                 <div className="min-w-0">
                   <p className="font-bold text-[13px] leading-[1.2] truncate">{cls.title}</p>
-                  <p className={`text-[10px] mt-0.5 ${active ? "text-[#d7e9e3]" : "text-[#526965]"}`}>
+                  <p className={`text-[10px] mt-0.5 ${active ? "text-[#dce6dd]" : "text-[#56635b]"}`}>
                     {cls.studentCount} siswa · {cls.moduleCount} modul
                     {clsPending > 0 ? ` · ${clsPending} belum dinilai` : ""}
                   </p>
@@ -190,13 +190,13 @@ export function GuruKelas({
       )}
 
       {/* Banner Ruang Kelas Terpilih */}
-      <section className="bg-[#104339] rounded-[18px] p-[18px] md:p-[24px] text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <section className="chalk-banner rounded-[18px] p-[18px] md:p-[24px] text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2 py-0.5 rounded-[6px] bg-[#e3f58e] text-[#104339] font-bold text-[10px] tracking-[0.6px] uppercase">
+            <span className="px-2 py-0.5 rounded-[6px] bg-[#f7e49c] text-[#1c3529] font-bold text-[10px] tracking-[0.6px] uppercase">
               {selected.category}
             </span>
-            <span className="text-[12px] text-[#d7e9e3]">
+            <span className="text-[12px] text-[#dce6dd]">
               {selected.studentCount} siswa · Rata-rata progres {selected.avgProgress}%
             </span>
           </div>
@@ -214,7 +214,7 @@ export function GuruKelas({
           <button
             type="button"
             onClick={onCreateTask}
-            className="bg-[#e3f58e] hover:bg-[#d7eb76] text-[#104339] font-bold text-[12px] px-3.5 py-2.5 rounded-[10px] transition-colors cursor-pointer"
+            className="bg-[#f7e49c] hover:bg-[#ecd47e] text-[#1c3529] font-bold text-[12px] px-3.5 py-2.5 rounded-[10px] transition-colors cursor-pointer"
           >
             + Buat tugas
           </button>
@@ -232,21 +232,21 @@ export function GuruKelas({
               onClick={() => setTab(card.key)}
               className={`rounded-[14px] p-3 md:p-3.5 text-left transition-all flex items-start gap-2.5 md:gap-3 border cursor-pointer ${
                 active
-                  ? "bg-[#ddf1e9] border-[#11614f] ring-1 ring-[#11614f]/25 shadow-xs"
-                  : "bg-white border-[#dde8e4] hover:border-[#11614f]/45"
+                  ? "bg-[#e5efe7] border-[#214a38] ring-1 ring-[#214a38]/25 shadow-xs"
+                  : "bg-[#fffdf8] border-[#dfd9c7] hover:border-[#214a38]/45"
               }`}
             >
               <span className={`${card.iconBg} rounded-[9px] p-2 shrink-0 flex items-center justify-center`}>
                 <img src={card.icon} width={18} height={18} className="svg-exact w-[18px] h-[18px]" alt="" />
               </span>
               <div className="min-w-0 flex flex-col gap-0.5">
-                <p className={`font-bold text-[13px] leading-[1.25] truncate ${active ? "text-[#104339]" : "text-[#142c2b]"}`}>
+                <p className={`font-bold text-[13px] leading-[1.25] truncate ${active ? "text-[#1c3529]" : "text-[#1e2c25]"}`}>
                   {card.title}
                 </p>
-                <p className={`font-bold text-[11px] leading-[1.25] ${card.alert ? "text-[#805023]" : "text-[#11614f]"}`}>
+                <p className={`font-bold text-[11px] leading-[1.25] ${card.alert ? "text-[#8a541e]" : "text-[#214a38]"}`}>
                   {card.metric}
                 </p>
-                <p className="text-[10px] text-[#526965] hidden sm:block truncate">{card.subtitle}</p>
+                <p className="text-[10px] text-[#56635b] hidden sm:block truncate">{card.subtitle}</p>
               </div>
             </button>
           );
@@ -255,30 +255,30 @@ export function GuruKelas({
 
       {/* TAB 1: MATERI & MODUL */}
       {tab === "modul" && (
-        <section className="bg-white border border-[#dde8e4] rounded-[16px] p-[18px] md:p-[22px] flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#dde8e4]">
+        <section className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[18px] md:p-[22px] flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#dfd9c7]">
             <div>
-              <h3 className="font-bold text-[17px] text-[#142c2b]">Daftar Materi &amp; Modul</h3>
-              <p className="text-[12px] text-[#526965]">Modul di sini tampil realtime pada ruang belajar siswa.</p>
+              <h3 className="font-bold text-[17px] text-[#1e2c25]">Daftar Materi &amp; Modul</h3>
+              <p className="text-[12px] text-[#56635b]">Modul di sini tampil realtime pada ruang belajar siswa.</p>
             </div>
             <button
               type="button"
               onClick={() => onOpenModuleModal(selected.id, null)}
-              className="px-3.5 py-2 rounded-[9px] bg-[#11614f] hover:bg-[#104339] text-white font-bold text-[12px] cursor-pointer"
+              className="px-3.5 py-2 rounded-[9px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[12px] cursor-pointer"
             >
               + Tambah Modul
             </button>
           </div>
           {selected.modules.length > 0 ? (
             selected.modules.map((m, idx) => (
-              <div key={m.id} className="flex items-center justify-between gap-3 py-3 border-b border-[#dde8e4] last:border-b-0">
+              <div key={m.id} className="flex items-center justify-between gap-3 py-3 border-b border-[#dfd9c7] last:border-b-0">
                 <div className="flex items-start gap-3 min-w-0">
-                  <span className="w-7 h-7 rounded-[7px] bg-[#ddf1e9] text-[#11614f] font-bold text-[12px] flex items-center justify-center shrink-0">
+                  <span className="w-7 h-7 rounded-[7px] bg-[#e5efe7] text-[#214a38] font-bold text-[12px] flex items-center justify-center shrink-0">
                     {idx + 1}
                   </span>
                   <div className="min-w-0">
-                    <p className="font-bold text-[14px] text-[#142c2b] truncate">{m.title}</p>
-                    <p className="text-[12px] text-[#526965] truncate">
+                    <p className="font-bold text-[14px] text-[#1e2c25] truncate">{m.title}</p>
+                    <p className="text-[12px] text-[#56635b] truncate">
                       {m.duration} · {m.summary}
                     </p>
                   </div>
@@ -287,7 +287,7 @@ export function GuruKelas({
                   <button
                     type="button"
                     onClick={() => onOpenModuleModal(selected.id, m.id)}
-                    className="px-3 py-1.5 rounded-[8px] border border-[#dde8e4] hover:bg-[#f7faf9] text-[#142c2b] font-bold text-[11px] cursor-pointer"
+                    className="px-3 py-1.5 rounded-[8px] border border-[#dfd9c7] hover:bg-[#f3efe2] text-[#1e2c25] font-bold text-[11px] cursor-pointer"
                   >
                     Edit
                   </button>
@@ -302,7 +302,7 @@ export function GuruKelas({
               </div>
             ))
           ) : (
-            <p className="py-4 text-[13px] text-[#526965]">Belum ada modul di kelas ini. Klik &quot;+ Tambah Modul&quot; untuk memulai.</p>
+            <p className="py-4 text-[13px] text-[#56635b]">Belum ada modul di kelas ini. Klik &quot;+ Tambah Modul&quot; untuk memulai.</p>
           )}
         </section>
       )}
@@ -314,18 +314,18 @@ export function GuruKelas({
             classTasks.map((t) => (
               <div
                 key={t.id}
-                className="bg-white border border-[#dde8e4] rounded-[14px] p-[16px] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-[16px] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-bold text-[15px] text-[#142c2b] truncate">{t.title}</h3>
+                    <h3 className="font-bold text-[15px] text-[#1e2c25] truncate">{t.title}</h3>
                     {t.pendingCount > 0 && (
-                      <span className="px-2 py-0.5 rounded-[6px] bg-[#fceddd] text-[#805023] font-bold text-[10px]">
+                      <span className="px-2 py-0.5 rounded-[6px] bg-[#faecd6] text-[#8a541e] font-bold text-[10px]">
                         {t.pendingCount} belum dinilai
                       </span>
                     )}
                   </div>
-                  <p className="text-[12px] text-[#526965] mt-0.5">
+                  <p className="text-[12px] text-[#56635b] mt-0.5">
                     {t.submitted}/{t.total} terkumpul · Tenggat {t.dueLabel}
                   </p>
                 </div>
@@ -333,14 +333,14 @@ export function GuruKelas({
                   <button
                     type="button"
                     onClick={() => onOpenTaskGrading(t.id)}
-                    className="px-3.5 py-2 rounded-[9px] bg-[#ddf1e9] hover:bg-[#cde9de] text-[#11614f] font-bold text-[12px] cursor-pointer"
+                    className="px-3.5 py-2 rounded-[9px] bg-[#e5efe7] hover:bg-[#d5e5d8] text-[#214a38] font-bold text-[12px] cursor-pointer"
                   >
                     Nilai
                   </button>
                   <button
                     type="button"
                     onClick={() => onEditTask(t.id)}
-                    className="px-3 py-2 rounded-[9px] border border-[#dde8e4] hover:bg-[#f7faf9] text-[#142c2b] font-bold text-[12px] cursor-pointer"
+                    className="px-3 py-2 rounded-[9px] border border-[#dfd9c7] hover:bg-[#f3efe2] text-[#1e2c25] font-bold text-[12px] cursor-pointer"
                   >
                     Edit
                   </button>
@@ -355,7 +355,7 @@ export function GuruKelas({
               </div>
             ))
           ) : (
-            <div className="bg-white border border-[#dde8e4] rounded-[14px] p-8 text-center text-[13px] text-[#526965]">
+            <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-8 text-center text-[13px] text-[#56635b]">
               Belum ada tugas di kelas ini. Klik &quot;+ Buat tugas&quot; pada header kelas untuk menambahkan.
             </div>
           )}
@@ -378,34 +378,34 @@ export function GuruKelas({
       {/* TAB 4: SISWA & PENGUMUMAN */}
       {tab === "siswa" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-[18px] items-start">
-          <div className="lg:col-span-2 bg-white border border-[#dde8e4] rounded-[16px] p-[18px] md:p-[22px]">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#dde8e4]">
+          <div className="lg:col-span-2 bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[18px] md:p-[22px]">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#dfd9c7]">
               <div>
-                <h3 className="font-bold text-[17px] text-[#142c2b]">Daftar Siswa</h3>
-                <p className="text-[12px] text-[#526965]">Progres belajar siswa secara realtime</p>
+                <h3 className="font-bold text-[17px] text-[#1e2c25]">Daftar Siswa</h3>
+                <p className="text-[12px] text-[#56635b]">Progres belajar siswa secara realtime</p>
               </div>
-              <span className="px-2.5 py-1 rounded-[7px] bg-[#ddf1e9] text-[#11614f] font-bold text-[11px]">
+              <span className="px-2.5 py-1 rounded-[7px] bg-[#e5efe7] text-[#214a38] font-bold text-[11px]">
                 {selected.studentCount} siswa
               </span>
             </div>
             <div className="mt-1">
               {selected.roster.length > 0 ? (
                 selected.roster.map((st) => (
-                  <div key={st.id} className="flex items-center justify-between gap-3 py-3 border-b border-[#dde8e4] last:border-b-0">
+                  <div key={st.id} className="flex items-center justify-between gap-3 py-3 border-b border-[#dfd9c7] last:border-b-0">
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-8 h-8 rounded-[8px] bg-[#f5faf8] border border-[#dde8e4] text-[#11614f] font-bold text-[12px] flex items-center justify-center shrink-0">
+                      <span className="w-8 h-8 rounded-[8px] bg-[#f3efe2] border border-[#dfd9c7] text-[#214a38] font-bold text-[12px] flex items-center justify-center shrink-0">
                         {st.name.charAt(0)}
                       </span>
                       <div className="min-w-0">
-                        <p className="font-semibold text-[13px] text-[#142c2b] truncate">{st.name}</p>
-                        <p className="text-[11px] text-[#526965]">
+                        <p className="font-semibold text-[13px] text-[#1e2c25] truncate">{st.name}</p>
+                        <p className="text-[11px] text-[#56635b]">
                           {st.email} · {st.doneModules}/{st.totalModules} modul ({st.progress}%)
                         </p>
                       </div>
                     </div>
                     <span
                       className={`px-2.5 py-1 rounded-[6px] text-[10px] font-bold shrink-0 ${
-                        st.status === "Selesai" ? "bg-[#ddf1e9] text-[#11614f]" : "bg-[#e9eaf8] text-[#493e91]"
+                        st.status === "Selesai" ? "bg-[#e5efe7] text-[#214a38]" : "bg-[#eaecf5] text-[#3f467a]"
                       }`}
                     >
                       {st.status}
@@ -413,38 +413,38 @@ export function GuruKelas({
                   </div>
                 ))
               ) : (
-                <p className="py-4 text-[12px] text-[#526965]">Belum ada siswa terdaftar di kelas ini.</p>
+                <p className="py-4 text-[12px] text-[#56635b]">Belum ada siswa terdaftar di kelas ini.</p>
               )}
             </div>
           </div>
 
-          <div className="bg-white border border-[#dde8e4] rounded-[16px] p-[18px] md:p-[22px] flex flex-col gap-3">
-            <h3 className="font-bold text-[17px] text-[#142c2b]">Pengumuman Kelas</h3>
+          <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[18px] md:p-[22px] flex flex-col gap-3">
+            <h3 className="font-bold text-[17px] text-[#1e2c25]">Pengumuman Kelas</h3>
             <textarea
               rows={3}
               value={annText}
               onChange={(e) => setAnnText(e.target.value)}
               placeholder={`Tulis pengumuman untuk siswa ${selected.title}...`}
-              className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] p-3 text-[13px] text-[#142c2b] focus:outline-none focus:border-[#11614f]"
+              className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] p-3 text-[13px] text-[#1e2c25] focus:outline-none focus:border-[#214a38]"
             />
             <button
               type="button"
               disabled={sending}
               onClick={handleSendAnnouncement}
-              className="w-full py-2.5 rounded-[10px] bg-[#11614f] hover:bg-[#104339] disabled:opacity-50 text-white font-bold text-[13px] transition-colors cursor-pointer"
+              className="w-full py-2.5 rounded-[10px] bg-[#214a38] hover:bg-[#1c3529] disabled:opacity-50 text-white font-bold text-[13px] transition-colors cursor-pointer"
             >
               Kirim Pengumuman
             </button>
-            <div className="pt-2 border-t border-[#dde8e4] flex flex-col gap-2">
+            <div className="pt-2 border-t border-[#dfd9c7] flex flex-col gap-2">
               {classAnnouncements.length > 0 ? (
                 classAnnouncements.map((a) => (
                   <div
                     key={a.id}
-                    className="p-3 rounded-[10px] bg-[#f7faf9] border border-[#dde8e4] text-[12px] flex items-start justify-between gap-2"
+                    className="p-3 rounded-[10px] bg-[#f3efe2] border border-[#dfd9c7] text-[12px] flex items-start justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <p className="text-[#142c2b] font-medium">{a.message}</p>
-                      <p className="text-[10px] text-[#526965] mt-1">Dikirim {a.createdAt}</p>
+                      <p className="text-[#1e2c25] font-medium">{a.message}</p>
+                      <p className="text-[10px] text-[#56635b] mt-1">Dikirim {a.createdAt}</p>
                     </div>
                     <button
                       type="button"
@@ -456,7 +456,7 @@ export function GuruKelas({
                   </div>
                 ))
               ) : (
-                <p className="text-[12px] text-[#526965]">Belum ada pengumuman untuk kelas ini.</p>
+                <p className="text-[12px] text-[#56635b]">Belum ada pengumuman untuk kelas ini.</p>
               )}
             </div>
           </div>

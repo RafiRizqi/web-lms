@@ -68,22 +68,22 @@ export function GuruTaskModal({
   return (
     <Modal open={open} eyebrow={existing ? "UBAH TUGAS" : "PENUGASAN BARU"} title={existing ? "Edit tugas" : "Buat tugas"} onClose={onClose}>
       <div className="flex flex-col gap-1.5">
-        <label className="text-[12px] font-bold text-[#142c2b]">Judul Tugas</label>
+        <label className="text-[12px] font-bold text-[#1e2c25]">Judul Tugas</label>
         <input
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Contoh: Studi Kasus Grid Responsif"
-          className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3.5 py-2.5 text-[13px] text-[#142c2b] focus:outline-none focus:border-[#11614f]"
+          className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3.5 py-2.5 text-[13px] text-[#1e2c25] focus:outline-none focus:border-[#214a38]"
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <label className="text-[12px] font-bold text-[#142c2b]">Pilih Kelas</label>
+        <label className="text-[12px] font-bold text-[#1e2c25]">Pilih Kelas</label>
         <select
           disabled={Boolean(existing)}
           value={courseId}
           onChange={(e) => setCourseId(e.target.value)}
-          className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3.5 py-2.5 text-[13px] text-[#142c2b] disabled:opacity-60 focus:outline-none focus:border-[#11614f]"
+          className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3.5 py-2.5 text-[13px] text-[#1e2c25] disabled:opacity-60 focus:outline-none focus:border-[#214a38]"
         >
           {classes.map((c) => (
             <option key={c.id} value={c.id}>
@@ -93,29 +93,29 @@ export function GuruTaskModal({
         </select>
       </div>
       <div className="flex flex-col gap-1.5">
-        <label className="text-[12px] font-bold text-[#142c2b]">Instruksi Tugas</label>
+        <label className="text-[12px] font-bold text-[#1e2c25]">Instruksi Tugas</label>
         <textarea
           rows={2}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Tuliskan instruksi singkat untuk siswa..."
-          className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3.5 py-2 text-[13px] text-[#142c2b] focus:outline-none focus:border-[#11614f]"
+          className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3.5 py-2 text-[13px] text-[#1e2c25] focus:outline-none focus:border-[#214a38]"
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <label className="text-[12px] font-bold text-[#142c2b]">Tenggat Pengumpulan</label>
+        <label className="text-[12px] font-bold text-[#1e2c25]">Tenggat Pengumpulan</label>
         <input
           type="text"
           value={dueLabel}
           onChange={(e) => setDueLabel(e.target.value)}
-          className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3.5 py-2.5 text-[13px] text-[#142c2b] focus:outline-none focus:border-[#11614f]"
+          className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3.5 py-2.5 text-[13px] text-[#1e2c25] focus:outline-none focus:border-[#214a38]"
         />
       </div>
       <div className="flex justify-end gap-2 pt-2">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2.5 rounded-[10px] border border-[#dde8e4] text-[13px] font-bold text-[#526965] hover:bg-[#f7faf9] cursor-pointer"
+          className="px-4 py-2.5 rounded-[10px] border border-[#dfd9c7] text-[13px] font-bold text-[#56635b] hover:bg-[#f3efe2] cursor-pointer"
         >
           Batal
         </button>
@@ -123,7 +123,7 @@ export function GuruTaskModal({
           type="button"
           disabled={saving}
           onClick={handleSubmit}
-          className="px-5 py-2.5 rounded-[10px] bg-[#11614f] hover:bg-[#104339] disabled:opacity-50 text-white text-[13px] font-bold transition-colors cursor-pointer"
+          className="px-5 py-2.5 rounded-[10px] bg-[#214a38] hover:bg-[#1c3529] disabled:opacity-50 text-white text-[13px] font-bold transition-colors cursor-pointer"
         >
           {existing ? "Simpan Perubahan" : "Terbitkan Tugas"}
         </button>
@@ -183,44 +183,44 @@ export function GuruScheduleModal({
   return (
     <Modal open={open} eyebrow="AGENDA BARU" title="Tambah jadwal" onClose={onClose}>
       <div className="flex flex-col gap-1.5">
-        <label className="text-[12px] font-bold text-[#142c2b]">Nama Sesi</label>
+        <label className="text-[12px] font-bold text-[#1e2c25]">Nama Sesi</label>
         <input
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Contoh: Diskusi Hierarki Visual"
-          className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3.5 py-2.5 text-[13px] text-[#142c2b] focus:outline-none focus:border-[#11614f]"
+          className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3.5 py-2.5 text-[13px] text-[#1e2c25] focus:outline-none focus:border-[#214a38]"
         />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1.5">
-          <label className="text-[12px] font-bold text-[#142c2b]">Tanggal</label>
+          <label className="text-[12px] font-bold text-[#1e2c25]">Tanggal</label>
           <input
             type="text"
             maxLength={2}
             value={day}
             onChange={(e) => setDay(e.target.value)}
-            className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3.5 py-2.5 text-[13px] text-[#142c2b]"
+            className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3.5 py-2.5 text-[13px] text-[#1e2c25]"
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="text-[12px] font-bold text-[#142c2b]">Bulan</label>
+          <label className="text-[12px] font-bold text-[#1e2c25]">Bulan</label>
           <input
             type="text"
             maxLength={3}
             value={month}
             onChange={(e) => setMonth(e.target.value)}
-            className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3.5 py-2.5 text-[13px] text-[#142c2b]"
+            className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3.5 py-2.5 text-[13px] text-[#1e2c25]"
           />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1.5">
-          <label className="text-[12px] font-bold text-[#142c2b]">Jenis Sesi</label>
+          <label className="text-[12px] font-bold text-[#1e2c25]">Jenis Sesi</label>
           <select
             value={type}
             onChange={(e) => setType(e.target.value)}
-            className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3.5 py-2.5 text-[13px] text-[#142c2b]"
+            className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3.5 py-2.5 text-[13px] text-[#1e2c25]"
           >
             <option value="Klinik">Klinik</option>
             <option value="Diskusi">Diskusi</option>
@@ -228,11 +228,11 @@ export function GuruScheduleModal({
           </select>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="text-[12px] font-bold text-[#142c2b]">Kelas</label>
+          <label className="text-[12px] font-bold text-[#1e2c25]">Kelas</label>
           <select
             value={courseId}
             onChange={(e) => setCourseId(e.target.value)}
-            className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3.5 py-2.5 text-[13px] text-[#142c2b]"
+            className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3.5 py-2.5 text-[13px] text-[#1e2c25]"
           >
             {classes.map((c) => (
               <option key={c.id} value={c.id}>
@@ -243,19 +243,19 @@ export function GuruScheduleModal({
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
-        <label className="text-[12px] font-bold text-[#142c2b]">Waktu</label>
+        <label className="text-[12px] font-bold text-[#1e2c25]">Waktu</label>
         <input
           type="text"
           value={timeLabel}
           onChange={(e) => setTimeLabel(e.target.value)}
-          className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3.5 py-2.5 text-[13px] text-[#142c2b]"
+          className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3.5 py-2.5 text-[13px] text-[#1e2c25]"
         />
       </div>
       <div className="flex justify-end gap-2 pt-2">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2.5 rounded-[10px] border border-[#dde8e4] text-[13px] font-bold text-[#526965] hover:bg-[#f7faf9] cursor-pointer"
+          className="px-4 py-2.5 rounded-[10px] border border-[#dfd9c7] text-[13px] font-bold text-[#56635b] hover:bg-[#f3efe2] cursor-pointer"
         >
           Batal
         </button>
@@ -263,7 +263,7 @@ export function GuruScheduleModal({
           type="button"
           disabled={saving}
           onClick={handleSubmit}
-          className="px-5 py-2.5 rounded-[10px] bg-[#11614f] hover:bg-[#104339] disabled:opacity-50 text-white text-[13px] font-bold transition-colors cursor-pointer"
+          className="px-5 py-2.5 rounded-[10px] bg-[#214a38] hover:bg-[#1c3529] disabled:opacity-50 text-white text-[13px] font-bold transition-colors cursor-pointer"
         >
           Simpan Jadwal
         </button>
@@ -346,33 +346,33 @@ export function GuruModuleModal({
     <Modal open={open} eyebrow={existing ? "UBAH MODUL" : "MODUL BARU"} title={existing ? "Edit Modul Materi" : "Tambah Modul Materi"} onClose={onClose}>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="sm:col-span-2 flex flex-col gap-1">
-          <label className="text-[12px] font-bold text-[#142c2b]">Judul Modul</label>
-          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Misal: Uji Keterpakaian Antarmuka" className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3 py-2 text-[13px] text-[#142c2b]" />
+          <label className="text-[12px] font-bold text-[#1e2c25]">Judul Modul</label>
+          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Misal: Uji Keterpakaian Antarmuka" className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[13px] text-[#1e2c25]" />
         </div>
         <div className="flex flex-col gap-1">
-          <label className="text-[12px] font-bold text-[#142c2b]">Durasi</label>
-          <input type="text" value={duration} onChange={(e) => setDuration(e.target.value)} className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3 py-2 text-[13px] text-[#142c2b]" />
+          <label className="text-[12px] font-bold text-[#1e2c25]">Durasi</label>
+          <input type="text" value={duration} onChange={(e) => setDuration(e.target.value)} className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[13px] text-[#1e2c25]" />
         </div>
       </div>
       <div className="flex flex-col gap-1">
-        <label className="text-[12px] font-bold text-[#142c2b]">Ringkasan Singkat</label>
-        <input type="text" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Apa yang akan dipelajari siswa?" className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3 py-2 text-[13px] text-[#142c2b]" />
+        <label className="text-[12px] font-bold text-[#1e2c25]">Ringkasan Singkat</label>
+        <input type="text" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Apa yang akan dipelajari siswa?" className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[13px] text-[#1e2c25]" />
       </div>
       <div className="flex flex-col gap-1">
-        <label className="text-[12px] font-bold text-[#142c2b]">Isi Materi (tiap baris menjadi paragraf)</label>
-        <textarea rows={4} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Tulis penjelasan materi modul..." className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3 py-2 text-[13px] text-[#142c2b]" />
+        <label className="text-[12px] font-bold text-[#1e2c25]">Isi Materi (tiap baris menjadi paragraf)</label>
+        <textarea rows={4} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Tulis penjelasan materi modul..." className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[13px] text-[#1e2c25]" />
       </div>
       <div className="flex flex-col gap-1">
-        <label className="text-[12px] font-bold text-[#142c2b]">Poin Penting (1 poin per baris, opsional)</label>
-        <textarea rows={2} value={points} onChange={(e) => setPoints(e.target.value)} placeholder="Poin ringkas untuk siswa..." className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3 py-2 text-[13px] text-[#142c2b]" />
+        <label className="text-[12px] font-bold text-[#1e2c25]">Poin Penting (1 poin per baris, opsional)</label>
+        <textarea rows={2} value={points} onChange={(e) => setPoints(e.target.value)} placeholder="Poin ringkas untuk siswa..." className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[13px] text-[#1e2c25]" />
       </div>
       <div className="flex flex-col gap-1">
-        <label className="text-[12px] font-bold text-[#142c2b]">Tip Praktis (Opsional)</label>
-        <input type="text" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="Tip belajar singkat..." className="w-full rounded-[10px] border border-[#dde8e4] bg-[#f7faf9] px-3 py-2 text-[13px] text-[#142c2b]" />
+        <label className="text-[12px] font-bold text-[#1e2c25]">Tip Praktis (Opsional)</label>
+        <input type="text" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="Tip belajar singkat..." className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[13px] text-[#1e2c25]" />
       </div>
       <div className="flex justify-end gap-2 pt-2">
-        <button type="button" onClick={onClose} className="px-4 py-2 rounded-[10px] border border-[#dde8e4] text-[13px] font-bold text-[#526965] cursor-pointer">Batal</button>
-        <button type="button" disabled={saving} onClick={handleSubmit} className="px-5 py-2 rounded-[10px] bg-[#11614f] hover:bg-[#104339] disabled:opacity-50 text-white text-[13px] font-bold cursor-pointer">Simpan Modul</button>
+        <button type="button" onClick={onClose} className="px-4 py-2 rounded-[10px] border border-[#dfd9c7] text-[13px] font-bold text-[#56635b] cursor-pointer">Batal</button>
+        <button type="button" disabled={saving} onClick={handleSubmit} className="px-5 py-2 rounded-[10px] bg-[#214a38] hover:bg-[#1c3529] disabled:opacity-50 text-white text-[13px] font-bold cursor-pointer">Simpan Modul</button>
       </div>
     </Modal>
   );

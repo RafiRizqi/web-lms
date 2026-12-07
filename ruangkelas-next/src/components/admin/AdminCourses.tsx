@@ -90,16 +90,16 @@ export function AdminCourses({
     <div className="flex flex-col gap-[20px] px-[16px] py-[20px] md:px-[28px] md:pt-[28px] md:pb-[32px] lg:px-[36px] w-full fade-in">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="font-bold text-[11px] tracking-[1.1px] text-[#11614f] uppercase">MANAJEMEN KELAS</p>
-          <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#142c2b] mt-1">Kelola Kelas &amp; Modul</h1>
-          <p className="text-[14px] text-[#526965] mt-1">
+          <p className="font-bold text-[11px] tracking-[1.1px] text-[#214a38] uppercase">MANAJEMEN KELAS</p>
+          <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#1e2c25] mt-1">Kelola Kelas &amp; Modul</h1>
+          <p className="text-[14px] text-[#56635b] mt-1">
             Buat atau ubah kelas, tugaskan pengajar, daftarkan siswa, dan kelola modul materi.
           </p>
         </div>
         <button
           type="button"
           onClick={() => onOpenCourseModal(null)}
-          className="bg-[#11614f] hover:bg-[#104339] text-white font-bold text-[13px] px-[14px] py-[11px] rounded-[10px] inline-flex items-center gap-[8px] self-start transition-colors cursor-pointer"
+          className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-[14px] py-[11px] rounded-[10px] inline-flex items-center gap-[8px] self-start transition-colors cursor-pointer"
         >
           <img src="/assets/ikon-plus.svg" width={17} height={17} className="svg-exact w-[17px] h-[17px]" alt="" />
           <span>Buat kelas</span>
@@ -113,8 +113,8 @@ export function AdminCourses({
             return (
               <div
                 key={c.id}
-                className={`bg-white border rounded-[14px] p-[16px] flex flex-col gap-3 transition-colors ${
-                  active ? "border-[#11614f] ring-1 ring-[#11614f]/20" : "border-[#dde8e4]"
+                className={`bg-[#fffdf8] border rounded-[14px] p-[16px] flex flex-col gap-3 transition-colors ${
+                  active ? "border-[#214a38] ring-1 ring-[#214a38]/20" : "border-[#dfd9c7]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -126,24 +126,24 @@ export function AdminCourses({
                   </span>
                 </div>
                 <button type="button" onClick={() => onSelectCourse(c.id)} className="text-left cursor-pointer">
-                  <h3 className="font-bold text-[15px] text-[#142c2b] hover:text-[#11614f]">{c.title}</h3>
-                  <p className="text-[12px] text-[#526965] mt-1">Pengajar: {c.teacherName}</p>
-                  <p className="text-[11px] text-[#526965] mt-0.5">
+                  <h3 className="font-bold text-[15px] text-[#1e2c25] hover:text-[#214a38]">{c.title}</h3>
+                  <p className="text-[12px] text-[#56635b] mt-1">Pengajar: {c.teacherName}</p>
+                  <p className="text-[11px] text-[#56635b] mt-0.5">
                     {c.studentCount} siswa · {c.moduleCount} modul · {c.duration}
                   </p>
                 </button>
-                <div className="flex items-center gap-2 pt-2 border-t border-[#dde8e4] mt-auto">
+                <div className="flex items-center gap-2 pt-2 border-t border-[#dfd9c7] mt-auto">
                   <button
                     type="button"
                     onClick={() => onSelectCourse(c.id)}
-                    className="flex-1 py-1.5 rounded-[8px] bg-[#ddf1e9] hover:bg-[#cde9de] text-[#11614f] font-bold text-[11px] cursor-pointer"
+                    className="flex-1 py-1.5 rounded-[8px] bg-[#e5efe7] hover:bg-[#d5e5d8] text-[#214a38] font-bold text-[11px] cursor-pointer"
                   >
                     Kelola
                   </button>
                   <button
                     type="button"
                     onClick={() => onOpenCourseModal(c.id)}
-                    className="px-3 py-1.5 rounded-[8px] border border-[#dde8e4] hover:bg-[#f7faf9] text-[#142c2b] font-bold text-[11px] cursor-pointer"
+                    className="px-3 py-1.5 rounded-[8px] border border-[#dfd9c7] hover:bg-[#f3efe2] text-[#1e2c25] font-bold text-[11px] cursor-pointer"
                   >
                     Edit
                   </button>
@@ -159,7 +159,7 @@ export function AdminCourses({
             );
           })
         ) : (
-          <div className="col-span-full bg-white border border-[#dde8e4] rounded-[14px] p-8 text-center text-[13px] text-[#526965]">
+          <div className="col-span-full bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-8 text-center text-[13px] text-[#56635b]">
             Belum ada kelas. Klik &quot;Buat kelas&quot; untuk membuat kelas pertama.
           </div>
         )}
@@ -167,23 +167,23 @@ export function AdminCourses({
 
       {selected && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-[18px] items-start">
-          <section className="bg-white border border-[#dde8e4] rounded-[16px] p-[18px] md:p-[22px] flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#dde8e4]">
+          <section className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[18px] md:p-[22px] flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#dfd9c7]">
               <div>
-                <h2 className="font-bold text-[16px] text-[#142c2b]">Peserta — {selected.title}</h2>
-                <p className="text-[12px] text-[#526965]">Atur siswa yang dapat mengakses kelas ini.</p>
+                <h2 className="font-bold text-[16px] text-[#1e2c25]">Peserta — {selected.title}</h2>
+                <p className="text-[12px] text-[#56635b]">Atur siswa yang dapat mengakses kelas ini.</p>
               </div>
-              <span className="px-2.5 py-1 rounded-[7px] bg-[#ddf1e9] text-[#11614f] font-bold text-[11px]">
+              <span className="px-2.5 py-1 rounded-[7px] bg-[#e5efe7] text-[#214a38] font-bold text-[11px]">
                 {enrolledStudents.length} siswa
               </span>
             </div>
             <div>
               {enrolledStudents.length > 0 ? (
                 enrolledStudents.map((st) => (
-                  <div key={st.id} className="flex items-center justify-between gap-2 py-2.5 border-b border-[#dde8e4] last:border-b-0">
+                  <div key={st.id} className="flex items-center justify-between gap-2 py-2.5 border-b border-[#dfd9c7] last:border-b-0">
                     <div className="min-w-0">
-                      <p className="font-semibold text-[13px] text-[#142c2b] truncate">{st.fullName}</p>
-                      <p className="text-[11px] text-[#526965] truncate">{st.email}</p>
+                      <p className="font-semibold text-[13px] text-[#1e2c25] truncate">{st.fullName}</p>
+                      <p className="text-[11px] text-[#56635b] truncate">{st.email}</p>
                     </div>
                     <button
                       type="button"
@@ -195,7 +195,7 @@ export function AdminCourses({
                   </div>
                 ))
               ) : (
-                <p className="text-[12px] text-[#526965] py-2">Belum ada siswa terdaftar di kelas ini.</p>
+                <p className="text-[12px] text-[#56635b] py-2">Belum ada siswa terdaftar di kelas ini.</p>
               )}
             </div>
             {availableStudents.length > 0 ? (
@@ -203,7 +203,7 @@ export function AdminCourses({
                 <select
                   value={String(chosenStudentId)}
                   onChange={(e) => setStudentToAdd(e.target.value)}
-                  className="flex-1 min-w-0 rounded-[9px] border border-[#dde8e4] bg-[#f7faf9] px-3 py-2 text-[12px] text-[#142c2b]"
+                  className="flex-1 min-w-0 rounded-[9px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[12px] text-[#1e2c25]"
                 >
                   {availableStudents.map((st) => (
                     <option key={st.id} value={st.id}>
@@ -214,28 +214,28 @@ export function AdminCourses({
                 <button
                   type="button"
                   onClick={handleEnroll}
-                  className="px-3.5 py-2 rounded-[9px] bg-[#11614f] hover:bg-[#104339] text-white font-bold text-[12px] shrink-0 cursor-pointer"
+                  className="px-3.5 py-2 rounded-[9px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[12px] shrink-0 cursor-pointer"
                 >
                   Daftarkan
                 </button>
               </div>
             ) : (
-              <p className="text-[11px] text-[#526965] pt-2">
+              <p className="text-[11px] text-[#56635b] pt-2">
                 Seluruh akun siswa sudah terdaftar di kelas ini (tambah akun siswa baru di menu Pengguna jika perlu).
               </p>
             )}
           </section>
 
-          <section className="bg-white border border-[#dde8e4] rounded-[16px] p-[18px] md:p-[22px] flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#dde8e4]">
+          <section className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[18px] md:p-[22px] flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#dfd9c7]">
               <div>
-                <h2 className="font-bold text-[16px] text-[#142c2b]">Modul — {selected.title}</h2>
-                <p className="text-[12px] text-[#526965]">Tambah, ubah, atau hapus modul materi kelas.</p>
+                <h2 className="font-bold text-[16px] text-[#1e2c25]">Modul — {selected.title}</h2>
+                <p className="text-[12px] text-[#56635b]">Tambah, ubah, atau hapus modul materi kelas.</p>
               </div>
               <button
                 type="button"
                 onClick={() => onOpenModuleModal(selected.id, null)}
-                className="px-3 py-1.5 rounded-[8px] bg-[#11614f] hover:bg-[#104339] text-white font-bold text-[11px] shrink-0 cursor-pointer"
+                className="px-3 py-1.5 rounded-[8px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[11px] shrink-0 cursor-pointer"
               >
                 + Modul
               </button>
@@ -243,12 +243,12 @@ export function AdminCourses({
             <div>
               {selected.modules.length > 0 ? (
                 selected.modules.map((m, idx) => (
-                  <div key={m.id} className="flex items-center justify-between gap-2 py-2.5 border-b border-[#dde8e4] last:border-b-0">
+                  <div key={m.id} className="flex items-center justify-between gap-2 py-2.5 border-b border-[#dfd9c7] last:border-b-0">
                     <div className="min-w-0">
-                      <p className="font-semibold text-[13px] text-[#142c2b] truncate">
+                      <p className="font-semibold text-[13px] text-[#1e2c25] truncate">
                         {idx + 1}. {m.title}
                       </p>
-                      <p className="text-[11px] text-[#526965] truncate">
+                      <p className="text-[11px] text-[#56635b] truncate">
                         {m.duration} · {m.summary}
                       </p>
                     </div>
@@ -256,7 +256,7 @@ export function AdminCourses({
                       <button
                         type="button"
                         onClick={() => onOpenModuleModal(selected.id, m.id)}
-                        className="px-2.5 py-1 rounded-[7px] border border-[#dde8e4] hover:bg-[#f7faf9] text-[#142c2b] font-bold text-[11px] cursor-pointer"
+                        className="px-2.5 py-1 rounded-[7px] border border-[#dfd9c7] hover:bg-[#f3efe2] text-[#1e2c25] font-bold text-[11px] cursor-pointer"
                       >
                         Edit
                       </button>
@@ -271,7 +271,7 @@ export function AdminCourses({
                   </div>
                 ))
               ) : (
-                <p className="text-[12px] text-[#526965] py-2">Belum ada modul di kelas ini.</p>
+                <p className="text-[12px] text-[#56635b] py-2">Belum ada modul di kelas ini.</p>
               )}
             </div>
           </section>

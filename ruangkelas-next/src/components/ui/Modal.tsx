@@ -24,22 +24,22 @@ export function Modal({ open, eyebrow, title, onClose, children }: ModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#142c2b]/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#14241c]/50 backdrop-blur-[1.5px] flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[540px] bg-white border border-[#dde8e4] rounded-[20px] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col fade-in"
+        className="w-full max-w-[540px] bg-[#fffdf8] border border-[#dfd9c7] rounded-[18px] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col fade-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-4 border-b border-[#dde8e4] flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-[#1c3529] border-b border-[#a37e50]/35 flex items-center justify-between shrink-0">
           <div>
-            <p className="font-bold text-[11px] tracking-[1px] text-[#11614f] uppercase">{eyebrow}</p>
-            <h2 className="font-bold text-[20px] text-[#142c2b]">{title}</h2>
+            <p className="font-bold text-[11px] tracking-[1px] text-[#f7e49c] uppercase">{eyebrow}</p>
+            <h2 className="font-bold text-[20px] text-[#f4f2e8]">{title}</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1.5 rounded-[8px] border border-[#dde8e4] text-[12px] font-bold text-[#526965] hover:bg-[#f7faf9] cursor-pointer"
+            className="px-3 py-1.5 rounded-[8px] border border-[#f4f2e8]/25 bg-white/8 text-[12px] font-bold text-[#f4f2e8] hover:bg-white/15 cursor-pointer transition-colors"
           >
             Tutup
           </button>

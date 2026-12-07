@@ -25,12 +25,79 @@ import { AdminAktivitas } from "@/components/admin/AdminAktivitas";
 import { AdminCourseModal, AdminModuleModal, AdminUserModal } from "@/components/admin/AdminModals";
 import type { ActiveView, AdminBootstrap, BootstrapPayload, GuruBootstrap, SiswaBootstrap } from "@/types/lms";
 
-const NAV_ITEMS: { key: Exclude<ActiveView, "materi">; icon: string }[] = [
-  { key: "dasbor", icon: "/assets/ikon-home.svg" },
-  { key: "kelas", icon: "/assets/ikon-book-nav.svg" },
-  { key: "tugas", icon: "/assets/ikon-clipboard.svg" },
-  { key: "jadwal", icon: "/assets/ikon-calendar.svg" },
+const NAV_ITEMS: { key: Exclude<ActiveView, "materi"> }[] = [
+  { key: "dasbor" },
+  { key: "kelas" },
+  { key: "tugas" },
+  { key: "jadwal" },
 ];
+
+function NavIcon({ name }: { name: Exclude<ActiveView, "materi"> }) {
+  if (name === "dasbor") {
+    return (
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] shrink-0" aria-hidden="true">
+        <path
+          d="M2.5 8.75L10 2.5L17.5 8.75V17.5H12.5V12.5H7.5V17.5H2.5V8.75Z"
+          stroke="currentColor"
+          strokeWidth="1.65"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  if (name === "kelas") {
+    return (
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] shrink-0" aria-hidden="true">
+        <path
+          d="M10 16.25C12.5 14.667 15 14.667 17.5 15.5V4.167C15.833 3.333 12.5 3.333 10 5.833C7.5 3.333 4.167 3.333 2.5 4.167V15.5C5 14.667 7.5 14.667 10 16.25ZM10 5.833V16.25"
+          stroke="currentColor"
+          strokeWidth="1.65"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  if (name === "tugas") {
+    return (
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] shrink-0" aria-hidden="true">
+        <path
+          d="M7.5 3.333H5.833A1.667 1.667 0 0 0 4.167 5v11.667A1.667 1.667 0 0 0 5.833 18.333h8.334a1.667 1.667 0 0 0 1.666-1.666V5a1.667 1.667 0 0 0-1.666-1.667H12.5M7.5 3.333A1.667 1.667 0 0 1 9.167 1.667h1.666A1.667 1.667 0 0 1 12.5 3.333M7.5 3.333a1.667 1.667 0 0 0 1.667 1.667h1.666A1.667 1.667 0 0 0 12.5 3.333M7.5 10h5M7.5 13.333h3.333"
+          stroke="currentColor"
+          strokeWidth="1.65"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] shrink-0" aria-hidden="true">
+      <path
+        d="M6.667 1.667V4.167M13.333 1.667V4.167M2.5 7.5H17.5M4.167 3.333H15.833A1.667 1.667 0 0 1 17.5 5v10.833A1.667 1.667 0 0 1 15.833 17.5H4.167A1.667 1.667 0 0 1 2.5 15.833V5A1.667 1.667 0 0 1 4.167 3.333Z"
+        stroke="currentColor"
+        strokeWidth="1.65"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function HelpIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] shrink-0" aria-hidden="true">
+      <path
+        d="M7.917 7.083A2.084 2.084 0 0 1 12.083 7.917c0 1.583-2.083 1.75-2.083 3.083m0 2.75h.008M18.333 10a8.333 8.333 0 1 1-16.666 0 8.333 8.333 0 0 1 16.666 0Z"
+        stroke="currentColor"
+        strokeWidth="1.65"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload }) {
   const router = useRouter();
@@ -215,30 +282,30 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
 
   const roleBadgeLabel = isAdmin ? "Admin" : isGuru ? "Guru" : "Siswa";
   const roleBadgeCls = isAdmin
-    ? "bg-[#104339] text-[#e3f58e]"
+    ? "bg-[#1c3529] text-[#f7e49c]"
     : isGuru
-    ? "bg-[#ddf1e9] text-[#11614f]"
-    : "bg-[#e9eaf8] text-[#493e91]";
+    ? "bg-[#e5efe7] text-[#214a38]"
+    : "bg-[#eaecf5] text-[#3f467a]";
 
   const notifications = getNotifications(data);
   const activeSiswaCourse = "notes" in data ? data.courses.find((c) => c.id === activeCourseId) ?? data.courses[0] : null;
 
   return (
-    <div className="min-h-screen flex items-start w-full bg-[#f6f8f9] overflow-x-hidden">
+    <div className="min-h-screen flex items-start w-full bg-[#f5f2e8] overflow-x-hidden">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:justify-between w-[224px] shrink-0 bg-white border-r border-[#dde8e4] px-[16px] py-[24px] sticky top-0 h-screen custom-scrollbar overflow-y-auto">
+      <aside className="hidden lg:flex lg:flex-col lg:justify-between w-[224px] shrink-0 chalk-sidebar text-[#f4f2e8] px-[16px] py-[24px] sticky top-0 h-screen custom-scrollbar overflow-y-auto">
         <div className="flex flex-col gap-[30px] w-full">
           <div className="px-[6px]">
             <button type="button" onClick={() => navigateTo("dasbor")} className="flex items-center gap-[10px] w-full text-left cursor-pointer">
-              <span className="bg-[#11614f] rounded-[10px] p-[7px] flex items-center justify-center shrink-0">
+              <span className="border border-[#f7e49c]/60 bg-[#f7e49c]/12 rounded-[10px] p-[7px] flex items-center justify-center shrink-0">
                 <img src="/assets/ikon-book-brand.svg" width={19} height={19} className="svg-exact w-[19px] h-[19px]" alt="" />
               </span>
-              <span className="font-bold text-[19px] leading-[1.25] text-[#142c2b] whitespace-nowrap">Ruangkelas</span>
+              <span className="font-chalk-brand text-[21px] leading-[1.2] text-[#f4f2e8] tracking-wide whitespace-nowrap">Ruangkelas</span>
             </button>
           </div>
 
           <nav className="flex flex-col gap-[8px] w-full" aria-label="Menu utama">
-            <p className="font-semibold text-[10px] tracking-[1px] leading-[1.25] text-[#526965] uppercase px-[6px] mb-[2px]">
+            <p className="font-semibold text-[10px] tracking-[1px] leading-[1.25] text-[#f7e49c]/85 uppercase px-[6px] mb-[2px]">
               {isAdmin ? "PANEL ADMIN" : isGuru ? "RUANG MENGAJAR" : "RUANG BELAJAR"}
             </p>
             {NAV_ITEMS.map((item) => {
@@ -249,10 +316,12 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                   type="button"
                   onClick={() => navigateTo(item.key)}
                   className={`w-full flex items-center gap-[12px] p-[12px] rounded-[10px] text-[14px] leading-[1.25] transition-colors text-left cursor-pointer ${
-                    active ? "bg-[#ddf1e9] text-[#11614f] font-semibold" : "text-[#526965] font-medium hover:bg-[#f6f8f9]"
+                    active
+                      ? "bg-[#f7e49c]/16 text-[#f7e49c] border border-dashed border-[#f7e49c]/50 font-semibold"
+                      : "text-[#dde5dc]/85 border border-transparent font-medium hover:bg-white/8 hover:text-[#f4f2e8]"
                   }`}
                 >
-                  <img src={item.icon} width={20} height={20} className="svg-exact w-[20px] h-[20px] shrink-0" alt="" />
+                  <NavIcon name={item.key} />
                   <span>{navLabels[item.key]}</span>
                 </button>
               );
@@ -264,15 +333,15 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
           <button
             type="button"
             onClick={() => setHelpOpen(true)}
-            className="w-full flex items-center gap-[10px] p-[12px] rounded-[10px] border border-[#dde8e4] bg-white hover:bg-[#f7faf9] transition-colors text-left cursor-pointer"
+            className="w-full flex items-center gap-[10px] p-[12px] rounded-[10px] border border-[#f4f2e8]/18 bg-white/5 hover:bg-white/10 text-[#ecebe2] transition-colors text-left cursor-pointer"
           >
-            <img src="/assets/ikon-help.svg" width={20} height={20} className="svg-exact w-[20px] h-[20px] shrink-0" alt="" />
-            <span className="font-medium text-[13px] leading-[1.25] text-[#142c2b]">Pusat bantuan</span>
+            <HelpIcon />
+            <span className="font-medium text-[13px] leading-[1.25]">Pusat bantuan</span>
           </button>
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-[10px] p-[12px] rounded-[10px] border border-[#dde8e4] bg-white hover:bg-rose-50 hover:border-rose-200 transition-colors text-left text-rose-700 cursor-pointer"
+            className="w-full flex items-center gap-[10px] p-[12px] rounded-[10px] border border-[#f7b8b8]/25 bg-[#4a1c1c]/25 hover:bg-[#5e2323]/45 hover:border-[#f7b8b8]/45 transition-colors text-left text-[#ffd2d2] cursor-pointer"
           >
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] shrink-0" aria-hidden="true">
               <path
@@ -290,11 +359,11 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
 
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col pb-[88px] md:pb-0">
-        <header className="bg-white border-b border-[#dde8e4] sticky top-0 z-20 w-full">
+        <header className="bg-[#fffdf8]/95 backdrop-blur-sm border-b border-[#dfd9c7] sticky top-0 z-20 w-full">
           {/* Desktop Topbar */}
           <div className="hidden lg:flex items-center justify-between gap-[12px] px-[36px] py-[16px]">
             <div className="min-w-0 flex items-center gap-[18px]">
-              <p className="font-medium text-[14px] leading-[1.25] text-[#526965] truncate">
+              <p className="font-medium text-[14px] leading-[1.25] text-[#56635b] truncate">
                 {isAdmin ? (
                   <>Ruang admin &nbsp;/&nbsp; {navLabels[effectiveTab as Exclude<ActiveView, "materi">]}</>
                 ) : isGuru ? (
@@ -302,10 +371,10 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                 ) : activeView === "materi" ? (
                   <>
                     Ruang belajar &nbsp;/&nbsp;{" "}
-                    <button type="button" onClick={() => navigateTo("kelas")} className="hover:text-[#11614f] cursor-pointer">
+                    <button type="button" onClick={() => navigateTo("kelas")} className="hover:text-[#214a38] cursor-pointer">
                       Kelas saya
                     </button>{" "}
-                    &nbsp;/&nbsp; <span className="text-[#142c2b]">{activeSiswaCourse?.title ?? "Materi"}</span>
+                    &nbsp;/&nbsp; <span className="text-[#1e2c25]">{activeSiswaCourse?.title ?? "Materi"}</span>
                   </>
                 ) : (
                   <>Ruang belajar &nbsp;/&nbsp; {navLabels[effectiveTab as Exclude<ActiveView, "materi">]}</>
@@ -316,7 +385,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
               </span>
               <span
                 title={realtimeLive ? "Sinkronisasi realtime aktif" : "Menghubungkan ulang..."}
-                className="inline-flex items-center gap-[5px] px-[8px] py-[4px] rounded-full border border-[#dde8e4] bg-[#f7faf9] text-[10px] font-semibold text-[#526965] shrink-0"
+                className="inline-flex items-center gap-[5px] px-[8px] py-[4px] rounded-full border border-[#dfd9c7] bg-[#f3efe2] text-[10px] font-semibold text-[#56635b] shrink-0"
               >
                 <span
                   className={`w-[6px] h-[6px] rounded-full ${
@@ -355,11 +424,11 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                 type="button"
                 aria-label="Notifikasi"
                 onClick={() => setPopover((p) => (p === "notifications" ? null : "notifications"))}
-                className="relative bg-white border border-[#dde8e4] rounded-[12px] p-[10px] hover:bg-[#f7faf9] transition-colors cursor-pointer"
+                className="relative bg-[#fffdf8] border border-[#dfd9c7] rounded-[12px] p-[10px] hover:bg-[#f3efe2] transition-colors cursor-pointer"
               >
                 <img src="/assets/ikon-bell.svg" width={18} height={18} className="svg-exact w-[18px] h-[18px]" alt="" />
                 {notifications.length > 0 && (
-                  <span className="absolute top-[8px] right-[8px] w-[7px] h-[7px] rounded-full bg-[#11614f]" />
+                  <span className="absolute top-[8px] right-[8px] w-[7px] h-[7px] rounded-full bg-[#214a38]" />
                 )}
               </button>
 
@@ -367,7 +436,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                 type="button"
                 aria-label="Akun"
                 onClick={() => setPopover((p) => (p === "account" ? null : "account"))}
-                className="bg-white border border-[#dde8e4] rounded-[12px] p-[10px] hover:bg-[#f7faf9] transition-colors cursor-pointer"
+                className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[12px] p-[10px] hover:bg-[#f3efe2] transition-colors cursor-pointer"
               >
                 <img src="/assets/ikon-user.svg" width={18} height={18} className="svg-exact w-[18px] h-[18px]" alt="" />
               </button>
@@ -375,7 +444,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
               <button
                 type="button"
                 onClick={handleLogout}
-                className="bg-white border border-[#dde8e4] rounded-[12px] px-[12px] py-[9px] hover:bg-rose-50 hover:border-rose-200 text-rose-700 font-bold text-[12px] flex items-center gap-[6px] transition-colors cursor-pointer"
+                className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[12px] px-[12px] py-[9px] hover:bg-rose-50 hover:border-rose-200 text-rose-700 font-bold text-[12px] flex items-center gap-[6px] transition-colors cursor-pointer"
               >
                 <svg width="16" height="16" viewBox="0 0 20 20" fill="none" className="w-[16px] h-[16px] shrink-0" aria-hidden="true">
                   <path
@@ -396,10 +465,10 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
             <div className="flex items-center gap-[14px] min-w-0">
               <div className="flex items-center gap-[6px] md:gap-[9px] min-w-0">
                 <button type="button" onClick={() => navigateTo("dasbor")} className="flex items-center gap-[7px] md:gap-[9px] shrink-0 text-left cursor-pointer">
-                  <span className="bg-[#11614f] rounded-[9px] p-[6px] md:p-[7px] flex items-center justify-center shrink-0">
+                  <span className="bg-[#1c3529] border border-[#a37e50]/40 rounded-[9px] p-[6px] md:p-[7px] flex items-center justify-center shrink-0">
                     <img src="/assets/ikon-book-brand.svg" width={18} height={18} className="svg-exact w-[18px] h-[18px]" alt="" />
                   </span>
-                  <span className="font-bold text-[17px] md:text-[19px] leading-[1.25] text-[#142c2b] whitespace-nowrap">Ruangkelas</span>
+                  <span className="font-chalk-brand text-[19px] md:text-[21px] leading-[1.2] text-[#1e2c25] whitespace-nowrap">Ruangkelas</span>
                 </button>
                 <span className={`inline-flex items-center gap-[5px] px-[7px] py-[4px] rounded-[6px] font-bold text-[10px] md:text-[11px] leading-[1.25] shrink-0 ${roleBadgeCls}`}>
                   <span
@@ -420,7 +489,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                       type="button"
                       onClick={() => navigateTo(item.key)}
                       className={`px-[10px] py-[8px] rounded-[8px] text-[13px] leading-[1.25] whitespace-nowrap cursor-pointer ${
-                        active ? "bg-[#ddf1e9] text-[#11614f] font-semibold" : "text-[#526965] font-medium hover:bg-[#f6f8f9]"
+                        active ? "bg-[#e5efe7] text-[#214a38] font-semibold" : "text-[#56635b] font-medium hover:bg-[#f3efe2]"
                       }`}
                     >
                       {navLabels[item.key]}
@@ -435,7 +504,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                 type="button"
                 aria-label="Cari"
                 onClick={() => setMobileSearchOpen((v) => !v)}
-                className="bg-white border border-[#dde8e4] rounded-[10px] sm:rounded-[12px] p-[8px] sm:p-[10px] hover:bg-[#f7faf9] transition-colors cursor-pointer"
+                className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[10px] sm:rounded-[12px] p-[8px] sm:p-[10px] hover:bg-[#f3efe2] transition-colors cursor-pointer"
               >
                 <img src="/assets/ikon-search-btn.svg" width={18} height={18} className="svg-exact w-[18px] h-[18px]" alt="" />
               </button>
@@ -443,18 +512,18 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                 type="button"
                 aria-label="Notifikasi"
                 onClick={() => setPopover((p) => (p === "notifications" ? null : "notifications"))}
-                className="relative bg-white border border-[#dde8e4] rounded-[10px] sm:rounded-[12px] p-[8px] sm:p-[10px] hover:bg-[#f7faf9] transition-colors cursor-pointer"
+                className="relative bg-[#fffdf8] border border-[#dfd9c7] rounded-[10px] sm:rounded-[12px] p-[8px] sm:p-[10px] hover:bg-[#f3efe2] transition-colors cursor-pointer"
               >
                 <img src="/assets/ikon-bell.svg" width={18} height={18} className="svg-exact w-[18px] h-[18px]" alt="" />
                 {notifications.length > 0 && (
-                  <span className="absolute top-[7px] right-[7px] w-[7px] h-[7px] rounded-full bg-[#11614f]" />
+                  <span className="absolute top-[7px] right-[7px] w-[7px] h-[7px] rounded-full bg-[#214a38]" />
                 )}
               </button>
               <button
                 type="button"
                 aria-label="Akun"
                 onClick={() => setPopover((p) => (p === "account" ? null : "account"))}
-                className="bg-white border border-[#dde8e4] rounded-[10px] sm:rounded-[12px] p-[8px] sm:p-[10px] hover:bg-[#f7faf9] transition-colors cursor-pointer"
+                className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[10px] sm:rounded-[12px] p-[8px] sm:p-[10px] hover:bg-[#f3efe2] transition-colors cursor-pointer"
               >
                 <img src="/assets/ikon-user.svg" width={18} height={18} className="svg-exact w-[18px] h-[18px]" alt="" />
               </button>
@@ -462,7 +531,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                 type="button"
                 aria-label="Keluar"
                 onClick={handleLogout}
-                className="hidden sm:flex bg-white border border-[#dde8e4] rounded-[12px] p-[10px] hover:bg-rose-50 hover:border-rose-200 text-rose-700 transition-colors cursor-pointer"
+                className="hidden sm:flex bg-[#fffdf8] border border-[#dfd9c7] rounded-[12px] p-[10px] hover:bg-rose-50 hover:border-rose-200 text-rose-700 transition-colors cursor-pointer"
               >
                 <svg width="18" height="18" viewBox="0 0 20 20" fill="none" className="w-[18px] h-[18px]" aria-hidden="true">
                   <path
@@ -705,7 +774,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
       </div>
 
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#dde8e4] px-[12px] pt-[8px] pb-[max(10px,env(safe-area-inset-bottom))] flex gap-[4px]" aria-label="Navigasi bawah">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#fffdf8] border-t border-[#dfd9c7] px-[12px] pt-[8px] pb-[max(10px,env(safe-area-inset-bottom))] flex gap-[4px]" aria-label="Navigasi bawah">
         {NAV_ITEMS.map((item) => {
           const active = effectiveTab === item.key;
           return (
@@ -714,10 +783,10 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
               type="button"
               onClick={() => navigateTo(item.key)}
               className={`flex-1 min-w-0 flex flex-col items-center gap-[4px] px-[2px] py-[7px] rounded-[12px] text-[10px] leading-[1.25] cursor-pointer ${
-                active ? "bg-[#ddf1e9] text-[#11614f] font-bold" : "text-[#526965] font-medium"
+                active ? "bg-[#e5efe7] text-[#214a38] font-bold" : "text-[#56635b] font-medium"
               }`}
             >
-              <img src={item.icon} width={20} height={20} className="svg-exact w-[20px] h-[20px]" alt="" />
+              <NavIcon name={item.key} />
               <span>{navLabels[item.key]}</span>
             </button>
           );
@@ -729,7 +798,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
         <div className="fixed inset-0 z-50" onClick={() => setPopover(null)}>
           <div
             onClick={(e) => e.stopPropagation()}
-            className="absolute right-[16px] md:right-[28px] lg:right-[36px] top-[68px] w-[calc(100vw-32px)] max-w-[340px] bg-white border border-[#dde8e4] rounded-[14px] shadow-xl overflow-hidden fade-in"
+            className="absolute right-[16px] md:right-[28px] lg:right-[36px] top-[68px] w-[calc(100vw-32px)] max-w-[340px] bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] shadow-xl overflow-hidden fade-in"
           >
             {popover === "notifications" ? (
               <NotificationPopover items={notifications} onSelect={handleNotifSelect} />
