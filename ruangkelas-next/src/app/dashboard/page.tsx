@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/lib/auth";
-import { buildBootstrapPayload } from "@/lib/bootstrap";
-import { LmsWorkspace } from "@/components/layout/LmsWorkspace";
+import { getRoleHomePath } from "@/lib/rbac-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +9,5 @@ export default async function DashboardPage() {
   if (!session) {
     redirect("/login");
   }
-  const initialData = await buildBootstrapPayload(session.user);
-  return <LmsWorkspace initialData={initialData} />;
+  redirect(getRoleHomePath(session.user.role));
 }

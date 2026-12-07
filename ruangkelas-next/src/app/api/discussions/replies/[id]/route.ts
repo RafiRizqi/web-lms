@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentSession } from "@/lib/auth";
+import { hasPermission, requireAuth } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
 export async function DELETE(_req: Request, context: { params: Promise<{ id: string }> }) {
-  const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const { id } = await context.params;
   const reply = await prisma.discussionReply.findUnique({
@@ -15,9 +16,9 @@ export async function DELETE(_req: Request, context: { params: Promise<{ id: str
   if (!reply) return NextResponse.json({ error: "Balasan tidak ditemukan." }, { status: 404 });
 
   const canDelete =
-    session.user.role === "admin" ||
+    hasPermission(session.user.role, "courses:moderate_all") ||
     reply.authorId === session.user.id ||
-    (session.user.role === "guru" && reply.post.course.teacherId === session.user.id);
+    (hasPermission(session.user.role, "discussions:moderate_own") && reply.post.course.teacherId === session.user.id);
   if (!canDelete) {
     return NextResponse.json({ error: "Anda tidak berhak menghapus balasan ini." }, { status: 403 });
   }

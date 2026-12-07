@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { ROLE_METADATA } from "@/lib/rbac-policy";
 import type { AuthUser } from "@/types/lms";
 
 interface Props {
@@ -78,6 +79,9 @@ export function AccountPopover({ user, onRefresh, onOpenHelp, onLogout, onClose,
           <p className="font-bold text-[14px] text-[#1e2c25] truncate">{user.fullName}</p>
           <p className="text-[12px] text-[#56635b] truncate">{user.title}</p>
           <p className="text-[11px] text-[#56635b] truncate">{user.email}</p>
+          <span className="inline-block mt-1 px-2 py-0.5 rounded-[6px] bg-[#e5efe7] text-[#214a38] font-bold text-[10px]">
+            Akses: {ROLE_METADATA[user.role].scope}
+          </span>
         </div>
       </div>
 

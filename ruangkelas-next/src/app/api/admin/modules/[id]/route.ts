@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentSession, parseJsonBody } from "@/lib/auth";
+import { parseJsonBody } from "@/lib/auth";
 import { normalizeDripMode, parseUnlockAt } from "@/lib/drip";
+import { requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
 export async function PUT(req: Request, context: { params: Promise<{ id: string }> }) {
-  const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
-  if (session.user.role !== "admin") return NextResponse.json({ error: "Khusus peran admin." }, { status: 403 });
+  const auth = await requirePermission("courses:moderate_all");
+  if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
   const existing = await prisma.module.findUnique({ where: { id } });
@@ -44,9 +44,8 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
 }
 
 export async function DELETE(_req: Request, context: { params: Promise<{ id: string }> }) {
-  const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
-  if (session.user.role !== "admin") return NextResponse.json({ error: "Khusus peran admin." }, { status: 403 });
+  const auth = await requirePermission("courses:moderate_all");
+  if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
   await prisma.module.delete({ where: { id } }).catch(() => null);

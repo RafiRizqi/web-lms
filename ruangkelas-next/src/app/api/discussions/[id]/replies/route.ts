@@ -1,29 +1,25 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentSession, parseJsonBody } from "@/lib/auth";
+import { parseJsonBody } from "@/lib/auth";
 import { formatNowId } from "@/lib/format";
+import { assertCanAccessCourse, requireAuth } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
-  const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const { id: postId } = await context.params;
   const post = await prisma.discussionPost.findUnique({
     where: { id: postId },
-    include: { course: { select: { id: true, teacherId: true } } },
+    include: { course: { select: { id: true } } },
   });
   if (!post) return NextResponse.json({ error: "Diskusi tidak ditemukan." }, { status: 404 });
 
-  let allowed = session.user.role === "admin" || (session.user.role === "guru" && post.course.teacherId === session.user.id);
-  if (!allowed && session.user.role === "siswa") {
-    const enr = await prisma.enrollment.findUnique({
-      where: { courseId_studentId: { courseId: post.course.id, studentId: session.user.id } },
-    });
-    allowed = Boolean(enr);
-  }
-  if (!allowed) return NextResponse.json({ error: "Anda tidak memiliki akses ke kelas ini." }, { status: 403 });
+  const access = await assertCanAccessCourse(session.user, post.course.id);
+  if (!access.ok) return access.response;
 
   try {
     const body = await parseJsonBody(req);

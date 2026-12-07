@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isValidRole } from "@/lib/rbac-policy";
 import type { AuthUser, Role } from "@/types/lms";
 
 export const SESSION_COOKIE_NAME = "rk_session";
@@ -72,6 +73,7 @@ export async function getCurrentSession(): Promise<SessionContext | null> {
     await prisma.session.delete({ where: { token } }).catch(() => {});
     return null;
   }
+  if (!isValidRole(session.user.role)) return null;
 
   return {
     token,

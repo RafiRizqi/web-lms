@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { CONTENT_TYPE_META } from "@/lib/drip";
+import { ASSESSMENT_KIND_META } from "@/lib/assessment";
 import { formatSecondsMmSs } from "@/lib/format";
 import { CourseDiscussionTab } from "@/components/shared/CourseDiscussionTab";
 import { LessonContentRenderer } from "@/components/shared/LessonContentRenderer";
+import { StudentAssessmentRunner } from "@/components/shared/StudentAssessmentRunner";
 import { getCourseProgress } from "./SiswaDasbor";
 import type { SiswaBootstrap, SiswaLesson, SiswaModule } from "@/types/lms";
 
@@ -55,8 +57,6 @@ export function SiswaMateri({
   const markedActiveRef = useRef<Record<string, boolean>>({});
 
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
-  const [answerDraft, setAnswerDraft] = useState("");
-  const [submittingTask, setSubmittingTask] = useState(false);
 
   useEffect(() => {
     setNoteMap(data.notes);
@@ -194,33 +194,6 @@ export function SiswaMateri({
         if (activeLessonIdRef.current === lessonId) setSaveStatus("error");
       }
     }, 350);
-  }
-
-  async function handleSubmitCourseTask() {
-    if (!activeTask) return;
-    const trimmed = answerDraft.trim();
-    if (!trimmed) {
-      onToast("Tuliskan jawabanmu terlebih dahulu.");
-      return;
-    }
-    if (activeTask.submission && activeTask.submission.score !== null) {
-      if (!confirm("Tugas ini sudah dinilai. Memperbarui jawaban akan menghapus nilai sebelumnya. Lanjutkan?")) {
-        return;
-      }
-    }
-    setSubmittingTask(true);
-    try {
-      await apiFetch(`/api/student/assignments/${encodeURIComponent(activeTask.id)}/submit`, {
-        method: "POST",
-        body: JSON.stringify({ answer: trimmed }),
-      });
-      await onRefresh();
-      onToast("Tugas berhasil dikirim!");
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : "Gagal mengirim tugas.");
-    } finally {
-      setSubmittingTask(false);
-    }
   }
 
   const sectionCards: {
@@ -659,51 +632,20 @@ export function SiswaMateri({
       {tab === "tugas" && (
         <div className="flex flex-col gap-4">
           {activeTask && (
-            <section className="bg-[#fffdf8] border border-[#214a38]/40 rounded-[16px] p-[20px] flex flex-col gap-4">
-              <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[#dfd9c7]">
-                <div>
-                  <p className="font-bold text-[11px] tracking-[0.8px] text-[#214a38] uppercase">
-                    {activeTask.courseTitle} · Tenggat {activeTask.dueLabel}
-                  </p>
-                  <h3 className="font-bold text-[19px] text-[#1e2c25] mt-1">{activeTask.title}</h3>
-                  <p className="text-[13px] text-[#56635b] mt-1">{activeTask.description}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setOpenTaskId(null)}
-                  className="px-3 py-1.5 rounded-[8px] border border-[#dfd9c7] text-[12px] font-bold text-[#56635b] hover:bg-[#f3efe2] cursor-pointer"
-                >
-                  Tutup
-                </button>
-              </div>
-              {activeTask.submission?.score !== null && activeTask.submission && (
-                <div className="p-3.5 rounded-[12px] bg-[#e5efe7] border border-[#214a38]/25 text-[13px] text-[#1c3529]">
-                  <strong>Nilai: {activeTask.submission.score}/100</strong>
-                  {activeTask.submission.feedback && <p className="mt-1">{activeTask.submission.feedback}</p>}
-                </div>
-              )}
-              <textarea
-                rows={4}
-                value={answerDraft}
-                onChange={(e) => setAnswerDraft(e.target.value)}
-                placeholder="Tuliskan jawaban atau tautan hasil tugasmu di sini..."
-                className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] p-3 text-[13px] text-[#1e2c25] focus:outline-none focus:border-[#214a38]"
-              />
-              <button
-                type="button"
-                disabled={submittingTask}
-                onClick={handleSubmitCourseTask}
-                className="self-start px-5 py-2.5 rounded-[10px] bg-[#214a38] hover:bg-[#1c3529] disabled:opacity-50 text-white font-bold text-[13px] cursor-pointer"
-              >
-                {activeTask.submission ? "Perbarui Jawaban" : "Kirim Tugas"}
-              </button>
-            </section>
+            <StudentAssessmentRunner
+              task={activeTask}
+              onClose={() => setOpenTaskId(null)}
+              onRefresh={onRefresh}
+              onToast={onToast}
+            />
           )}
 
           {courseTasks.length > 0 ? (
             courseTasks.map((task) => {
               const sub = task.submission;
               const isGraded = Boolean(sub && sub.score !== null);
+              const kindMeta = ASSESSMENT_KIND_META[task.assessmentKind];
+              const isPassed = sub?.isPassed === true;
               return (
                 <div
                   key={task.id}
@@ -711,23 +653,42 @@ export function SiswaMateri({
                 >
                   <div className="flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-[6px] bg-[#e5efe7] text-[#214a38] font-bold text-[10px]">
-                        {task.type}
+                      <span className={`px-2 py-0.5 rounded-[6px] font-bold text-[10px] ${kindMeta.badgeCls}`}>
+                        {kindMeta.shortLabel}
                       </span>
+                      <span className="px-2 py-0.5 rounded-[6px] bg-[#f3efe2] border border-[#dfd9c7] text-[#56635b] font-bold text-[10px]">
+                        KKM {task.passingGrade}
+                      </span>
+                      {task.assessmentKind === "quiz_mc" && task.questions.length > 0 && (
+                        <span className="text-[11px] font-semibold text-[#56635b]">
+                          {task.questions.length} soal
+                        </span>
+                      )}
                       <span className="text-[11px] font-medium text-[#56635b]">Tenggat {task.dueLabel}</span>
                     </div>
                     <h3 className="font-bold text-[15px] text-[#1e2c25]">{task.title}</h3>
                     <p className="text-[12px] text-[#56635b]">{task.description}</p>
-                    <p className={`text-[11px] font-semibold ${isGraded ? "text-[#214a38]" : "text-[#8a541e]"}`}>
-                      {isGraded ? `Nilai: ${sub!.score}/100` : sub ? "Terkumpul · Menunggu penilaian guru" : "Belum dikumpulkan"}
+                    <p
+                      className={`text-[11px] font-semibold ${
+                        isGraded
+                          ? isPassed
+                            ? "text-[#214a38]"
+                            : "text-[#8b2f24]"
+                          : "text-[#8a541e]"
+                      }`}
+                    >
+                      {isGraded
+                        ? `Nilai: ${sub!.score}/100 · ${isPassed ? "✓ Lulus" : "Belum Lulus"}`
+                        : sub
+                        ? sub.hasFile && sub.fileName
+                          ? `File terkumpul (${sub.fileName}) · Menunggu penilaian guru`
+                          : "Terkumpul · Menunggu penilaian guru"
+                        : "Belum dikumpulkan"}
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      setOpenTaskId(task.id);
-                      setAnswerDraft(sub?.answer ?? "");
-                    }}
+                    onClick={() => setOpenTaskId(task.id)}
                     className={`px-4 py-2.5 rounded-[10px] font-bold text-[12px] shrink-0 transition-colors cursor-pointer ${
                       sub
                         ? "bg-[#e5efe7] text-[#214a38] hover:bg-[#d5e5d8]"

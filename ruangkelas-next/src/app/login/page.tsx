@@ -17,11 +17,11 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      await apiFetch("/api/auth/login", {
+      const res = await apiFetch<{ ok: boolean; redirectTo?: string }>("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({ email: email.trim(), password }),
       });
-      router.push("/dashboard");
+      router.push(res.redirectTo || "/dashboard");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal masuk.");

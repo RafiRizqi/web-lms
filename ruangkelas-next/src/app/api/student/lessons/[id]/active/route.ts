@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentSession } from "@/lib/auth";
+import { requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 import { verifyStudentLessonAccess } from "@/lib/student-lesson";
 
 export async function POST(_req: Request, context: { params: Promise<{ id: string }> }) {
-  const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
-  if (session.user.role !== "siswa") return NextResponse.json({ error: "Khusus peran siswa." }, { status: 403 });
+  const auth = await requirePermission("progress:track_own");
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const { id: lessonId } = await context.params;
   const access = await verifyStudentLessonAccess(session.user.id, lessonId);

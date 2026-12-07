@@ -8,10 +8,11 @@ interface Props {
   onNavigate: (view: ActiveView) => void;
   onOpenClass: (classId: string) => void;
   onOpenTask: (taskId: string) => void;
+  onCreateClass: () => void;
   onCreateTask: () => void;
 }
 
-export function GuruDasbor({ data, onNavigate, onOpenClass, onOpenTask, onCreateTask }: Props) {
+export function GuruDasbor({ data, onNavigate, onOpenClass, onOpenTask, onCreateClass, onCreateTask }: Props) {
   let totalPending = 0;
   let tasksWithPending = 0;
   for (const t of data.gradingQueue) {
@@ -34,14 +35,23 @@ export function GuruDasbor({ data, onNavigate, onOpenClass, onOpenTask, onCreate
             Kelola kelas, nilai tugas, dan pantau jadwal mengajar.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onCreateTask}
-          className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] leading-[1.25] px-[14px] py-[12px] rounded-[10px] inline-flex items-center gap-[8px] shrink-0 self-start md:self-auto transition-colors cursor-pointer"
-        >
-          <img src="/assets/ikon-plus.svg" width={17} height={17} className="svg-exact w-[17px] h-[17px]" alt="" />
-          <span>Buat tugas</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start md:self-auto">
+          <button
+            type="button"
+            onClick={onCreateClass}
+            className="bg-[#fffdf8] border border-[#dfd9c7] hover:border-[#214a38] text-[#1e2c25] font-bold text-[13px] leading-[1.25] px-[14px] py-[12px] rounded-[10px] inline-flex items-center gap-[6px] transition-colors cursor-pointer"
+          >
+            <span>+ Buat kelas</span>
+          </button>
+          <button
+            type="button"
+            onClick={onCreateTask}
+            className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] leading-[1.25] px-[14px] py-[12px] rounded-[10px] inline-flex items-center gap-[8px] transition-colors cursor-pointer"
+          >
+            <img src="/assets/ikon-plus.svg" width={17} height={17} className="svg-exact w-[17px] h-[17px]" alt="" />
+            <span>Buat tugas</span>
+          </button>
+        </div>
       </div>
 
       <section className="chalk-banner rounded-[20px] p-[20px] md:p-[26px] lg:px-[32px] lg:py-[26px] flex items-center gap-[18px] w-full overflow-hidden">
@@ -247,25 +257,38 @@ export function GuruDasbor({ data, onNavigate, onOpenClass, onOpenTask, onCreate
               </p>
             </div>
             <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] overflow-hidden flex flex-col w-full">
-              {data.classes.map((cls, idx) => (
-                <div key={cls.id}>
-                  {idx > 0 && <div className="bg-[#dfd9c7] h-px w-full" />}
+              {data.classes.length > 0 ? (
+                data.classes.map((cls, idx) => (
+                  <div key={cls.id}>
+                    {idx > 0 && <div className="bg-[#dfd9c7] h-px w-full" />}
+                    <button
+                      type="button"
+                      onClick={() => onOpenClass(cls.id)}
+                      className="flex items-center gap-[10px] px-[14px] py-[11px] w-full text-left hover:bg-[#f3efe2] transition-colors cursor-pointer"
+                    >
+                      <div className="p-[9px] rounded-[9px] shrink-0 flex items-center justify-center" style={{ backgroundColor: cls.coverBg }}>
+                        <img src={cls.icon} width={17} height={17} className="svg-exact w-[17px] h-[17px]" alt="" />
+                      </div>
+                      <div className="flex-1 min-w-0 flex flex-col gap-[4px] leading-[1.25]">
+                        <p className="font-bold text-[13px] text-[#1e2c25] truncate">{cls.title}</p>
+                        <p className="font-medium text-[11px] text-[#56635b]">{cls.studentCount} siswa</p>
+                      </div>
+                      <img src="/assets/ikon-chevron-guru.svg" width={16} height={16} className="svg-exact w-[16px] h-[16px] shrink-0" alt="" />
+                    </button>
+                  </div>
+                ))
+              ) : (
+                <div className="p-4 flex flex-col items-start gap-2.5">
+                  <p className="text-[12px] text-[#56635b]">Belum ada kelas yang Anda buat/ajar.</p>
                   <button
                     type="button"
-                    onClick={() => onOpenClass(cls.id)}
-                    className="flex items-center gap-[10px] px-[14px] py-[11px] w-full text-left hover:bg-[#f3efe2] transition-colors cursor-pointer"
+                    onClick={onCreateClass}
+                    className="px-3 py-1.5 rounded-[8px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[11px] cursor-pointer"
                   >
-                    <div className="p-[9px] rounded-[9px] shrink-0 flex items-center justify-center" style={{ backgroundColor: cls.coverBg }}>
-                      <img src={cls.icon} width={17} height={17} className="svg-exact w-[17px] h-[17px]" alt="" />
-                    </div>
-                    <div className="flex-1 min-w-0 flex flex-col gap-[4px] leading-[1.25]">
-                      <p className="font-bold text-[13px] text-[#1e2c25] truncate">{cls.title}</p>
-                      <p className="font-medium text-[11px] text-[#56635b]">{cls.studentCount} siswa</p>
-                    </div>
-                    <img src="/assets/ikon-chevron-guru.svg" width={16} height={16} className="svg-exact w-[16px] h-[16px] shrink-0" alt="" />
+                    + Buat kelas baru
                   </button>
                 </div>
-              ))}
+              )}
               <div className="bg-[#dfd9c7] h-px w-full" />
               <div className="px-[14px] py-[14px] md:px-[18px] md:py-[15px] w-full">
                 <button

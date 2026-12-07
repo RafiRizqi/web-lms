@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentSession, parseJsonBody } from "@/lib/auth";
+import { parseJsonBody } from "@/lib/auth";
+import { hasPermission, requireAuth } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
 export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
-  const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const { id } = await context.params;
   const post = await prisma.discussionPost.findUnique({
@@ -15,8 +17,8 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
   if (!post) return NextResponse.json({ error: "Diskusi tidak ditemukan." }, { status: 404 });
 
   const isModerator =
-    session.user.role === "admin" ||
-    (session.user.role === "guru" && post.course.teacherId === session.user.id);
+    hasPermission(session.user.role, "courses:moderate_all") ||
+    (hasPermission(session.user.role, "discussions:moderate_own") && post.course.teacherId === session.user.id);
   if (!isModerator) {
     return NextResponse.json({ error: "Hanya guru kelas atau admin yang dapat memoderasi diskusi." }, { status: 403 });
   }
@@ -36,8 +38,9 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
 }
 
 export async function DELETE(_req: Request, context: { params: Promise<{ id: string }> }) {
-  const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const { id } = await context.params;
   const post = await prisma.discussionPost.findUnique({
@@ -47,9 +50,9 @@ export async function DELETE(_req: Request, context: { params: Promise<{ id: str
   if (!post) return NextResponse.json({ error: "Diskusi tidak ditemukan." }, { status: 404 });
 
   const canDelete =
-    session.user.role === "admin" ||
+    hasPermission(session.user.role, "courses:moderate_all") ||
     post.authorId === session.user.id ||
-    (session.user.role === "guru" && post.course.teacherId === session.user.id);
+    (hasPermission(session.user.role, "discussions:moderate_own") && post.course.teacherId === session.user.id);
   if (!canDelete) {
     return NextResponse.json({ error: "Anda tidak berhak menghapus diskusi ini." }, { status: 403 });
   }

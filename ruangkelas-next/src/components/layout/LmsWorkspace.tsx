@@ -17,7 +17,13 @@ import { GuruDasbor } from "@/components/guru/GuruDasbor";
 import { GuruKelas } from "@/components/guru/GuruKelas";
 import { GuruPenilaian } from "@/components/guru/GuruPenilaian";
 import { GuruJadwal } from "@/components/guru/GuruJadwal";
-import { GuruLessonModal, GuruModuleModal, GuruScheduleModal, GuruTaskModal } from "@/components/guru/GuruModals";
+import {
+  GuruCourseModal,
+  GuruLessonModal,
+  GuruModuleModal,
+  GuruScheduleModal,
+  GuruTaskModal,
+} from "@/components/guru/GuruModals";
 import { AdminDasbor } from "@/components/admin/AdminDasbor";
 import { AdminUsers } from "@/components/admin/AdminUsers";
 import { AdminCourses } from "@/components/admin/AdminCourses";
@@ -124,6 +130,10 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
     "gradingQueue" in initialData ? initialData.gradingQueue[0]?.id ?? null : null
   );
   const [guruTaskModal, setGuruTaskModal] = useState<{ open: boolean; editId: string | null }>({ open: false, editId: null });
+  const [guruCourseModal, setGuruCourseModal] = useState<{ open: boolean; courseId: string | null }>({
+    open: false,
+    courseId: null,
+  });
   const [guruScheduleModalOpen, setGuruScheduleModalOpen] = useState(false);
   const [guruModuleModal, setGuruModuleModal] = useState<{ open: boolean; courseId: string; moduleId: string | null }>({
     open: false,
@@ -684,9 +694,10 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                     setGuruTaskId(id);
                     navigateTo("tugas");
                   }}
+                  onCreateClass={() => setGuruCourseModal({ open: true, courseId: null })}
                   onCreateTask={() => {
                     if ((data as GuruBootstrap).classes.length === 0) {
-                      showToast("Anda belum ditugaskan ke kelas mana pun. Hubungi Admin.");
+                      showToast("Buat kelas terlebih dahulu di menu Kelas sebelum membuat tugas.");
                       return;
                     }
                     setGuruTaskModal({ open: true, editId: null });
@@ -698,6 +709,8 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                   data={data as GuruBootstrap}
                   selectedClassId={guruClassId}
                   onSelectClass={setGuruClassId}
+                  onCreateClass={() => setGuruCourseModal({ open: true, courseId: null })}
+                  onEditClass={(cId) => setGuruCourseModal({ open: true, courseId: cId })}
                   onCreateTask={() => setGuruTaskModal({ open: true, editId: null })}
                   onEditTask={(id) => setGuruTaskModal({ open: true, editId: id })}
                   onOpenTaskGrading={(id) => {
@@ -717,7 +730,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                   onSelectTask={setGuruTaskId}
                   onCreateTask={() => {
                     if ((data as GuruBootstrap).classes.length === 0) {
-                      showToast("Anda belum ditugaskan ke kelas mana pun. Hubungi Admin.");
+                      showToast("Buat kelas terlebih dahulu di menu Kelas sebelum membuat tugas.");
                       return;
                     }
                     setGuruTaskModal({ open: true, editId: null });
@@ -736,7 +749,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                   }}
                   onCreateSchedule={() => {
                     if ((data as GuruBootstrap).classes.length === 0) {
-                      showToast("Anda belum ditugaskan ke kelas mana pun. Hubungi Admin.");
+                      showToast("Buat kelas terlebih dahulu di menu Kelas sebelum menambah jadwal.");
                       return;
                     }
                     setGuruScheduleModalOpen(true);
@@ -846,6 +859,23 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
 
       {isGuru && (
         <>
+          <GuruCourseModal
+            open={guruCourseModal.open}
+            existing={
+              guruCourseModal.courseId
+                ? (data as GuruBootstrap).classes.find((c) => c.id === guruCourseModal.courseId) ?? null
+                : null
+            }
+            onClose={() => setGuruCourseModal({ open: false, courseId: null })}
+            onSaved={async (newId) => {
+              if (newId) {
+                setGuruClassId(newId);
+                setActiveView("kelas");
+              }
+              await refreshBootstrap();
+            }}
+            onToast={showToast}
+          />
           <GuruTaskModal
             open={guruTaskModal.open}
             classes={(data as GuruBootstrap).classes}

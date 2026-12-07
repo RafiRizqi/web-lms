@@ -1,6 +1,7 @@
+import type { AssessmentKind, AssessmentQuestion, StudentAnswerEntry } from "@/lib/assessment";
 import type { ContentType, DripMode } from "@/lib/drip";
 
-export type { ContentType, DripMode };
+export type { AssessmentKind, AssessmentQuestion, ContentType, DripMode, StudentAnswerEntry };
 
 export type Role = "admin" | "guru" | "siswa";
 
@@ -141,8 +142,13 @@ export interface SiswaCourse {
 export interface SiswaSubmission {
   id: string;
   answer: string;
+  answers: StudentAnswerEntry[];
+  fileName: string | null;
+  fileSize: number | null;
+  hasFile: boolean;
   submittedAt: string;
   score: number | null;
+  isPassed: boolean | null;
   feedback: string | null;
   gradedAt: string | null;
 }
@@ -153,6 +159,10 @@ export interface SiswaAssignment {
   courseTitle: string;
   title: string;
   type: string;
+  assessmentKind: AssessmentKind;
+  passingGrade: number;
+  allowedFileTypes: string;
+  questions: AssessmentQuestion[];
   description: string;
   dueLabel: string;
   createdAt: string;
@@ -176,8 +186,13 @@ export interface GuruRosterItem {
   name: string;
   email: string;
   doneLessons: number;
+  inProgressLessons: number;
   totalLessons: number;
   progress: number;
+  submittedTasks: number;
+  passedTasks: number;
+  totalTasks: number;
+  avgScore: number | null;
   status: "Selesai" | "Aktif";
 }
 
@@ -204,7 +219,12 @@ export interface GuruSubmissionItem {
   studentName: string;
   submittedAt: string;
   answer: string;
+  answers: StudentAnswerEntry[];
+  fileName: string | null;
+  fileSize: number | null;
+  hasFile: boolean;
   score: number | null;
+  isPassed: boolean | null;
   feedback: string;
   gradedAt: string | null;
 }
@@ -213,6 +233,10 @@ export interface GuruGradingTask {
   id: string;
   title: string;
   type: string;
+  assessmentKind: AssessmentKind;
+  passingGrade: number;
+  allowedFileTypes: string;
+  questions: AssessmentQuestion[];
   description: string;
   courseId: string;
   courseTitle: string;
@@ -223,6 +247,7 @@ export interface GuruGradingTask {
   submitted: number;
   total: number;
   pendingCount: number;
+  passedCount: number;
   submissions: GuruSubmissionItem[];
 }
 
@@ -273,12 +298,18 @@ export interface AdminAssignmentItem {
   courseTitle: string;
   title: string;
   type: string;
+  assessmentKind: AssessmentKind;
+  passingGrade: number;
   description: string;
   dueLabel: string;
   creatorName: string;
   createdAt: string;
   submissionCount: number;
   pendingCount: number;
+}
+
+export interface AdminDiscussionItem extends DiscussionPostItem {
+  courseTitle: string;
 }
 
 export interface AdminStats {
@@ -292,6 +323,7 @@ export interface AdminStats {
   totalAssignments: number;
   totalSubmissions: number;
   totalSchedules: number;
+  totalDiscussions: number;
 }
 
 export interface AdminBootstrap {
@@ -303,6 +335,7 @@ export interface AdminBootstrap {
   assignments: AdminAssignmentItem[];
   schedules: ScheduleItem[];
   announcements: AnnouncementItem[];
+  discussions: AdminDiscussionItem[];
 }
 
 export type BootstrapPayload = SiswaBootstrap | GuruBootstrap | AdminBootstrap;

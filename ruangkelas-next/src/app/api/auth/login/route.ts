@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getRoleHomePath, isValidRole } from "@/lib/rbac-policy";
 import {
   attachSessionCookie,
   clearLoginFailures,
@@ -33,11 +34,15 @@ export async function POST(req: Request) {
       recordLoginFailure(ip);
       return NextResponse.json({ error: "Email atau kata sandi salah." }, { status: 401 });
     }
+    if (!isValidRole(user.role)) {
+      return NextResponse.json({ error: "Peran akun tidak valid." }, { status: 403 });
+    }
 
     clearLoginFailures(ip);
     const token = await createSession(user.id);
     const res = NextResponse.json({
       ok: true,
+      redirectTo: getRoleHomePath(user.role),
       user: {
         id: user.id,
         email: user.email,

@@ -1,20 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentSession, parseJsonBody } from "@/lib/auth";
+import { parseJsonBody } from "@/lib/auth";
 import { normalizeContentType, normalizeDripMode, parseUnlockAt } from "@/lib/drip";
 import { safeJsonParse } from "@/lib/format";
+import { assertTeacherOwnsLesson, requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
 export async function PUT(req: Request, context: { params: Promise<{ id: string }> }) {
-  const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
-  if (session.user.role !== "guru") return NextResponse.json({ error: "Khusus peran guru." }, { status: 403 });
+  const auth = await requirePermission("curriculum:manage_own");
+  if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
-  const existing = await prisma.lesson.findFirst({
-    where: { id, course: { teacherId: session.user.id } },
-  });
-  if (!existing) return NextResponse.json({ error: "Pelajaran tidak ditemukan." }, { status: 404 });
+  const owned = await assertTeacherOwnsLesson(auth.session.user.id, id);
+  if (!owned.ok) return owned.response;
+  const existing = owned.lesson;
 
   try {
     const body = await parseJsonBody(req);
@@ -70,15 +69,12 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
 }
 
 export async function DELETE(_req: Request, context: { params: Promise<{ id: string }> }) {
-  const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
-  if (session.user.role !== "guru") return NextResponse.json({ error: "Khusus peran guru." }, { status: 403 });
+  const auth = await requirePermission("curriculum:manage_own");
+  if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
-  const existing = await prisma.lesson.findFirst({
-    where: { id, course: { teacherId: session.user.id } },
-  });
-  if (!existing) return NextResponse.json({ error: "Pelajaran tidak ditemukan." }, { status: 404 });
+  const owned = await assertTeacherOwnsLesson(auth.session.user.id, id);
+  if (!owned.ok) return owned.response;
 
   await prisma.lesson.delete({ where: { id } });
   emitRealtimeUpdate("lesson");

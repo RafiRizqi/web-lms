@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentSession, parseJsonBody } from "@/lib/auth";
+import { parseJsonBody } from "@/lib/auth";
 import { formatNowId } from "@/lib/format";
+import { assertTeacherOwnsCourse, requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
 export async function POST(req: Request) {
-  const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
-  if (session.user.role !== "guru") return NextResponse.json({ error: "Khusus peran guru." }, { status: 403 });
+  const auth = await requirePermission("announcements:manage_own");
+  if (!auth.ok) return auth.response;
 
   try {
     const body = await parseJsonBody(req);
@@ -15,11 +15,11 @@ export async function POST(req: Request) {
     const message = String(body.message || "").trim();
     if (!message) return NextResponse.json({ error: "Isi pengumuman tidak boleh kosong." }, { status: 400 });
 
-    const cls = await prisma.course.findFirst({ where: { id: courseId, teacherId: session.user.id } });
-    if (!cls) return NextResponse.json({ error: "Kelas tidak ditemukan." }, { status: 404 });
+    const owned = await assertTeacherOwnsCourse(auth.session.user.id, courseId);
+    if (!owned.ok) return owned.response;
 
     await prisma.announcement.create({
-      data: { courseId: cls.id, authorId: session.user.id, message, createdAt: formatNowId() },
+      data: { courseId: owned.course.id, authorId: auth.session.user.id, message, createdAt: formatNowId() },
     });
     emitRealtimeUpdate("announcement");
     return NextResponse.json({ ok: true }, { status: 201 });

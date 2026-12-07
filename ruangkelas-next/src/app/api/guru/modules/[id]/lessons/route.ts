@@ -1,20 +1,19 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentSession, parseJsonBody } from "@/lib/auth";
+import { parseJsonBody } from "@/lib/auth";
 import { normalizeContentType, normalizeDripMode, parseUnlockAt } from "@/lib/drip";
+import { assertTeacherOwnsModule, requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
-  const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
-  if (session.user.role !== "guru") return NextResponse.json({ error: "Khusus peran guru." }, { status: 403 });
+  const auth = await requirePermission("curriculum:manage_own");
+  if (!auth.ok) return auth.response;
 
   const { id: moduleId } = await context.params;
-  const mod = await prisma.module.findFirst({
-    where: { id: moduleId, course: { teacherId: session.user.id } },
-  });
-  if (!mod) return NextResponse.json({ error: "Modul tidak ditemukan." }, { status: 404 });
+  const owned = await assertTeacherOwnsModule(auth.session.user.id, moduleId);
+  if (!owned.ok) return owned.response;
+  const mod = owned.module;
 
   try {
     const body = await parseJsonBody(req);

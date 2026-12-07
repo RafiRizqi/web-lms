@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { ASSESSMENT_KIND_META } from "@/lib/assessment";
 import { CourseDiscussionTab } from "@/components/shared/CourseDiscussionTab";
 import { CurriculumTree } from "@/components/shared/CurriculumTree";
 import type { GuruBootstrap } from "@/types/lms";
@@ -12,6 +13,8 @@ interface Props {
   data: GuruBootstrap;
   selectedClassId: string | null;
   onSelectClass: (id: string) => void;
+  onCreateClass: () => void;
+  onEditClass: (classId: string) => void;
   onCreateTask: () => void;
   onEditTask: (taskId: string) => void;
   onOpenTaskGrading: (taskId: string) => void;
@@ -25,6 +28,8 @@ export function GuruKelas({
   data,
   selectedClassId,
   onSelectClass,
+  onCreateClass,
+  onEditClass,
   onCreateTask,
   onEditTask,
   onOpenTaskGrading,
@@ -38,8 +43,49 @@ export function GuruKelas({
   const [sending, setSending] = useState(false);
 
   const selected = data.classes.find((c) => c.id === selectedClassId) ?? data.classes[0] ?? null;
+
+  async function handleDeleteCourse(courseId: string) {
+    if (!confirm("Hapus kelas ini beserta seluruh modul, tugas, dan jadwal milik Anda?")) return;
+    try {
+      await apiFetch(`/api/guru/courses/${encodeURIComponent(courseId)}`, { method: "DELETE" });
+      await onRefresh();
+      onToast("Kelas berhasil dihapus.");
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : "Gagal menghapus kelas.");
+    }
+  }
+
   if (!selected) {
-    return <div className="p-8 text-center text-[#56635b]">Belum ada kelas yang diajar.</div>;
+    return (
+      <div className="flex flex-col gap-[18px] px-[16px] py-[20px] md:px-[28px] md:pt-[28px] md:pb-[32px] lg:px-[36px] w-full fade-in">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="font-bold text-[11px] tracking-[1.1px] text-[#214a38] uppercase">RUANG MENGAJAR</p>
+            <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#1e2c25] mt-1">Kelas yang diajar</h1>
+            <p className="text-[14px] text-[#56635b] mt-1">
+              Kelola kelas, modul, asesmen, dan pantau progres siswa pada kelas milik Anda.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onCreateClass}
+            className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-4 py-2.5 rounded-[10px] self-start transition-colors cursor-pointer"
+          >
+            + Buat kelas pertama
+          </button>
+        </div>
+        <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-8 text-center flex flex-col items-center gap-3">
+          <p className="text-[14px] text-[#56635b]">Belum ada kelas yang Anda ajar saat ini.</p>
+          <button
+            type="button"
+            onClick={onCreateClass}
+            className="px-4 py-2.5 rounded-[10px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] cursor-pointer"
+          >
+            + Buat Kelas Baru
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const classAnnouncements = data.announcements.filter((a) => a.courseId === selected.id);
@@ -48,6 +94,7 @@ export function GuruKelas({
   const classDiscussions = data.discussions.filter((d) => d.courseId === selected.id);
 
   async function handleSendAnnouncement() {
+    if (!selected) return;
     const message = annText.trim();
     if (!message) {
       onToast("Tulis isi pengumuman terlebih dahulu.");
@@ -160,12 +207,21 @@ export function GuruKelas({
   return (
     <div className="flex flex-col gap-[18px] px-[16px] py-[20px] md:px-[28px] md:pt-[28px] md:pb-[32px] lg:px-[36px] w-full fade-in">
       {/* Header Halaman */}
-      <div>
-        <p className="font-bold text-[11px] tracking-[1.1px] text-[#214a38] uppercase">RUANG MENGAJAR</p>
-        <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#1e2c25] mt-1">Kelas yang diajar</h1>
-        <p className="text-[14px] text-[#56635b] mt-1">
-          Pilih kelas di bawah untuk langsung melihat dan mengelola modul, tugas, forum diskusi, dan siswa.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p className="font-bold text-[11px] tracking-[1.1px] text-[#214a38] uppercase">RUANG MENGAJAR</p>
+          <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#1e2c25] mt-1">Kelas yang diajar</h1>
+          <p className="text-[14px] text-[#56635b] mt-1">
+            Kelola kelas milik sendiri, susun modul &amp; tugas, koreksi pengumpulan, dan pantau progres siswa.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onCreateClass}
+          className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-4 py-2.5 rounded-[10px] self-start transition-colors cursor-pointer shrink-0"
+        >
+          + Buat kelas
+        </button>
       </div>
 
       {/* Pemilih Kelas (Ringkas & Jelas Mana yang Aktif) */}
@@ -218,6 +274,20 @@ export function GuruKelas({
         </div>
 
         <div className="flex flex-wrap gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onEditClass(selected.id)}
+            className="bg-white/12 hover:bg-white/22 border border-white/25 text-white font-bold text-[12px] px-3 py-2.5 rounded-[10px] transition-colors cursor-pointer"
+          >
+            Edit kelas
+          </button>
+          <button
+            type="button"
+            onClick={() => handleDeleteCourse(selected.id)}
+            className="bg-[#5e2323]/70 hover:bg-[#7a2c2c] border border-[#f7b8b8]/35 text-[#ffd2d2] font-bold text-[12px] px-3 py-2.5 rounded-[10px] transition-colors cursor-pointer"
+          >
+            Hapus kelas
+          </button>
           <button
             type="button"
             onClick={() => onOpenModuleModal(selected.id, null)}
@@ -292,16 +362,22 @@ export function GuruKelas({
                 className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-[16px] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-bold text-[15px] text-[#1e2c25] truncate">{t.title}</h3>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`px-2 py-0.5 rounded-[5px] text-[10px] font-bold ${ASSESSMENT_KIND_META[t.assessmentKind].badgeCls}`}>
+                      {ASSESSMENT_KIND_META[t.assessmentKind].shortLabel}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-[5px] bg-[#1c3529] text-[#f7e49c] font-bold text-[10px]">
+                      KKM {t.passingGrade}
+                    </span>
                     {t.pendingCount > 0 && (
                       <span className="px-2 py-0.5 rounded-[6px] bg-[#faecd6] text-[#8a541e] font-bold text-[10px]">
                         {t.pendingCount} belum dinilai
                       </span>
                     )}
                   </div>
+                  <h3 className="font-bold text-[15px] text-[#1e2c25] truncate mt-1">{t.title}</h3>
                   <p className="text-[12px] text-[#56635b] mt-0.5">
-                    {t.submitted}/{t.total} terkumpul · Tenggat {t.dueLabel}
+                    {t.submitted}/{t.total} terkumpul · {t.passedCount} lulus · Tenggat {t.dueLabel}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -366,29 +442,59 @@ export function GuruKelas({
             <div className="mt-1">
               {selected.roster.length > 0 ? (
                 selected.roster.map((st) => (
-                  <div key={st.id} className="flex items-center justify-between gap-3 py-3 border-b border-[#dfd9c7] last:border-b-0">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-8 h-8 rounded-[8px] bg-[#f3efe2] border border-[#dfd9c7] text-[#214a38] font-bold text-[12px] flex items-center justify-center shrink-0">
-                        {st.name.charAt(0)}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="font-semibold text-[13px] text-[#1e2c25] truncate">{st.name}</p>
-                        <p className="text-[11px] text-[#56635b]">
-                          {st.email} · {st.doneLessons}/{st.totalLessons} pelajaran ({st.progress}%)
-                        </p>
+                  <div key={st.id} className="flex flex-col gap-2 py-3.5 border-b border-[#dfd9c7] last:border-b-0">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-8 h-8 rounded-[8px] bg-[#f3efe2] border border-[#dfd9c7] text-[#214a38] font-bold text-[12px] flex items-center justify-center shrink-0">
+                          {st.name.charAt(0)}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-[13px] text-[#1e2c25] truncate">{st.name}</p>
+                          <p className="text-[11px] text-[#56635b] truncate">{st.email}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-bold text-[12px] text-[#214a38]">{st.progress}%</span>
+                        <span
+                          className={`px-2.5 py-1 rounded-[6px] text-[10px] font-bold ${
+                            st.status === "Selesai" ? "bg-[#e5efe7] text-[#214a38]" : "bg-[#eaecf5] text-[#3f467a]"
+                          }`}
+                        >
+                          {st.status}
+                        </span>
                       </div>
                     </div>
-                    <span
-                      className={`px-2.5 py-1 rounded-[6px] text-[10px] font-bold shrink-0 ${
-                        st.status === "Selesai" ? "bg-[#e5efe7] text-[#214a38]" : "bg-[#eaecf5] text-[#3f467a]"
-                      }`}
-                    >
-                      {st.status}
-                    </span>
+                    <div className="w-full h-1.5 rounded-full bg-[#e8e3d3] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#214a38] transition-all"
+                        style={{ width: `${st.progress}%` }}
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#56635b]">
+                      <span>
+                        Materi: <strong className="text-[#1e2c25]">{st.doneLessons}/{st.totalLessons}</strong> selesai
+                        {st.inProgressLessons > 0 ? ` (${st.inProgressLessons} sedang dipelajari)` : ""}
+                      </span>
+                      <span>·</span>
+                      <span>
+                        Tugas: <strong className="text-[#1e2c25]">{st.submittedTasks}/{st.totalTasks}</strong> terkumpul
+                        {st.totalTasks > 0 ? ` · ${st.passedTasks} lulus KKM` : ""}
+                      </span>
+                      {st.avgScore !== null && (
+                        <>
+                          <span>·</span>
+                          <span>
+                            Rata-rata nilai: <strong className="text-[#214a38]">{st.avgScore}/100</strong>
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 ))
               ) : (
-                <p className="py-4 text-[12px] text-[#56635b]">Belum ada siswa terdaftar di kelas ini.</p>
+                <p className="py-4 text-[12px] text-[#56635b]">
+                  Belum ada siswa terdaftar di kelas ini (pendaftaran peserta dikelola oleh Admin).
+                </p>
               )}
             </div>
           </div>

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { normalizeAssessmentKind, sanitizeQuestions, type StudentAnswerEntry } from "@/lib/assessment";
 import { evaluateCourseDrip, normalizeContentType, normalizeDripMode } from "@/lib/drip";
 import { formatDateLabelId, getTaskVisuals, safeJsonParse } from "@/lib/format";
 import type {
@@ -51,7 +52,7 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
   const dateLabel = formatDateLabelId();
 
   if (user.role === "admin") {
-    const [users, courses, modules, lessons, enrollments, assignments, schedules, announcements, totalSubmissions] =
+    const [users, courses, modules, lessons, enrollments, assignments, schedules, announcements, discussions, totalSubmissions] =
       await Promise.all([
         prisma.user.findMany({ orderBy: [{ role: "asc" }, { fullName: "asc" }] }),
         prisma.course.findMany({
@@ -79,6 +80,17 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
             author: { select: { name: true } },
           },
           orderBy: { id: "desc" },
+        }),
+        prisma.discussionPost.findMany({
+          include: {
+            course: { select: { title: true } },
+            author: { select: { id: true, name: true, role: true } },
+            replies: {
+              include: { author: { select: { id: true, name: true, role: true } } },
+              orderBy: { createdAt: "asc" },
+            },
+          },
+          orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
         }),
         prisma.submission.count(),
       ]);
@@ -133,6 +145,7 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
         totalAssignments: assignments.length,
         totalSubmissions,
         totalSchedules: schedules.length,
+        totalDiscussions: discussions.length,
       },
       users: sortedUsers.map((u) => ({
         id: u.id,
@@ -171,6 +184,8 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
         courseTitle: a.course.title,
         title: a.title,
         type: a.type,
+        assessmentKind: normalizeAssessmentKind(a.assessmentKind),
+        passingGrade: a.passingGrade,
         description: a.description,
         dueLabel: a.dueLabel,
         creatorName: a.creator?.name ?? "Guru (Nonaktif)",
@@ -196,6 +211,28 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
         authorName: a.author?.name ?? "Guru (Nonaktif)",
         message: a.message,
         createdAt: a.createdAt,
+      })),
+      discussions: discussions.map((d) => ({
+        id: d.id,
+        courseId: d.courseId,
+        courseTitle: d.course.title,
+        authorId: d.authorId,
+        authorName: d.author?.name ?? "Pengguna",
+        authorRole: (d.author?.role as Role) ?? "siswa",
+        title: d.title,
+        content: d.content,
+        isPinned: d.isPinned,
+        isResolved: d.isResolved,
+        createdAt: d.createdAt,
+        replies: d.replies.map((r) => ({
+          id: r.id,
+          postId: r.postId,
+          authorId: r.authorId,
+          authorName: r.author?.name ?? "Pengguna",
+          authorRole: (r.author?.role as Role) ?? "siswa",
+          content: r.content,
+          createdAt: r.createdAt,
+        })),
       })),
     };
 
@@ -367,12 +404,27 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
       notes: notesMap,
       assignments: assignments.map((a) => {
         const sub = subsByAssign.get(a.id);
+        const kind = normalizeAssessmentKind(a.assessmentKind);
+        const parsedQuestions = sanitizeQuestions(safeJsonParse<unknown[]>(a.questionsJson, []), kind);
+        // Strip correctIndex before the student has submitted to prevent answer leakage
+        const safeQuestions = sub
+          ? parsedQuestions
+          : parsedQuestions.map(({ correctIndex: _omit, ...rest }) => rest);
+        const isPassed =
+          sub && sub.score !== null
+            ? sub.isPassed ?? sub.score >= a.passingGrade
+            : null;
+
         return {
           id: a.id,
           courseId: a.courseId,
           courseTitle: a.course.title,
           title: a.title,
           type: a.type,
+          assessmentKind: kind,
+          passingGrade: a.passingGrade,
+          allowedFileTypes: a.allowedFileTypes,
+          questions: safeQuestions,
           description: a.description,
           dueLabel: a.dueLabel,
           createdAt: a.createdAt,
@@ -380,8 +432,13 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
             ? {
                 id: sub.id,
                 answer: sub.answer,
+                answers: safeJsonParse<StudentAnswerEntry[]>(sub.answersJson, []),
+                fileName: sub.fileName,
+                fileSize: sub.fileSize,
+                hasFile: Boolean(sub.filePath),
                 submittedAt: sub.submittedAt,
                 score: sub.score,
+                isPassed,
                 feedback: sub.feedback,
                 gradedAt: sub.gradedAt,
               }
@@ -433,210 +490,276 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
     return payload;
   }
 
-  // Role: Guru
-  const teacherCourses = await prisma.course.findMany({
-    where: { teacherId: user.id },
-    include: {
-      modules: {
-        orderBy: { sortOrder: "asc" },
-        include: { lessons: { orderBy: { sortOrder: "asc" } } },
+  if (user.role === "guru") {
+    const teacherCourses = await prisma.course.findMany({
+      where: { teacherId: user.id },
+      include: {
+        modules: {
+          orderBy: { sortOrder: "asc" },
+          include: { lessons: { orderBy: { sortOrder: "asc" } } },
+        },
+        enrollments: {
+          include: { student: { select: { id: true, fullName: true, email: true } } },
+          orderBy: { student: { fullName: "asc" } },
+        },
       },
-      enrollments: {
-        include: { student: { select: { id: true, fullName: true, email: true } } },
-        orderBy: { student: { fullName: "asc" } },
-      },
-    },
-    orderBy: { title: "asc" },
-  });
+      orderBy: { title: "asc" },
+    });
 
-  const teacherCourseIds = teacherCourses.map((c) => c.id);
+    const teacherCourseIds = teacherCourses.map((c) => c.id);
 
-  const [progressGroups, assignments, schedules, announcements, discussions] = await Promise.all([
-    teacherCourseIds.length > 0
-      ? prisma.lessonProgress.groupBy({
-          by: ["courseId", "userId"],
-          where: { courseId: { in: teacherCourseIds }, status: "completed" },
-          _count: { lessonId: true },
-        })
-      : Promise.resolve([]),
-    teacherCourseIds.length > 0
-      ? prisma.assignment.findMany({
-          where: { courseId: { in: teacherCourseIds } },
-          include: {
-            course: { select: { title: true, category: true, coverBg: true } },
-            submissions: {
-              include: { student: { select: { fullName: true } } },
-              orderBy: { submittedAt: "desc" },
+    const [progressGroups, inProgressGroups, assignments, schedules, announcements, discussions] = await Promise.all([
+      teacherCourseIds.length > 0
+        ? prisma.lessonProgress.groupBy({
+            by: ["courseId", "userId"],
+            where: { courseId: { in: teacherCourseIds }, status: "completed" },
+            _count: { lessonId: true },
+          })
+        : Promise.resolve([]),
+      teacherCourseIds.length > 0
+        ? prisma.lessonProgress.groupBy({
+            by: ["courseId", "userId"],
+            where: { courseId: { in: teacherCourseIds }, status: "in_progress" },
+            _count: { lessonId: true },
+          })
+        : Promise.resolve([]),
+      teacherCourseIds.length > 0
+        ? prisma.assignment.findMany({
+            where: { courseId: { in: teacherCourseIds } },
+            include: {
+              course: { select: { title: true, category: true, coverBg: true } },
+              submissions: {
+                include: { student: { select: { fullName: true } } },
+                orderBy: { submittedAt: "desc" },
+              },
             },
-          },
-          orderBy: { createdAt: "desc" },
-        })
-      : Promise.resolve([]),
-    teacherCourseIds.length > 0
-      ? prisma.schedule.findMany({
-          where: { courseId: { in: teacherCourseIds } },
-          include: { course: { select: { title: true } } },
-          orderBy: { day: "asc" },
-        })
-      : Promise.resolve([]),
-    teacherCourseIds.length > 0
-      ? prisma.announcement.findMany({
-          where: { courseId: { in: teacherCourseIds } },
-          include: {
-            course: { select: { title: true } },
-            author: { select: { name: true } },
-          },
-          orderBy: { id: "desc" },
-        })
-      : Promise.resolve([]),
-    teacherCourseIds.length > 0
-      ? prisma.discussionPost.findMany({
-          where: { courseId: { in: teacherCourseIds } },
-          include: {
-            author: { select: { id: true, name: true, role: true } },
-            replies: {
-              include: { author: { select: { id: true, name: true, role: true } } },
-              orderBy: { createdAt: "asc" },
+            orderBy: { createdAt: "desc" },
+          })
+        : Promise.resolve([]),
+      teacherCourseIds.length > 0
+        ? prisma.schedule.findMany({
+            where: { courseId: { in: teacherCourseIds } },
+            include: { course: { select: { title: true } } },
+            orderBy: { day: "asc" },
+          })
+        : Promise.resolve([]),
+      teacherCourseIds.length > 0
+        ? prisma.announcement.findMany({
+            where: { courseId: { in: teacherCourseIds } },
+            include: {
+              course: { select: { title: true } },
+              author: { select: { name: true } },
             },
-          },
-          orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
-        })
-      : Promise.resolve([]),
-  ]);
+            orderBy: { id: "desc" },
+          })
+        : Promise.resolve([]),
+      teacherCourseIds.length > 0
+        ? prisma.discussionPost.findMany({
+            where: { courseId: { in: teacherCourseIds } },
+            include: {
+              author: { select: { id: true, name: true, role: true } },
+              replies: {
+                include: { author: { select: { id: true, name: true, role: true } } },
+                orderBy: { createdAt: "asc" },
+              },
+            },
+            orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
+          })
+        : Promise.resolve([]),
+    ]);
 
-  const progressMap = new Map<string, number>();
-  for (const g of progressGroups) {
-    progressMap.set(`${g.courseId}::${g.userId}`, g._count.lessonId);
-  }
+    const progressMap = new Map<string, number>();
+    for (const g of progressGroups) {
+      progressMap.set(`${g.courseId}::${g.userId}`, g._count.lessonId);
+    }
 
-  const enrolledSetByCourse = new Map<string, Set<number>>();
-  const classes = teacherCourses.map((c) => {
-    const enrolledSet = new Set(c.enrollments.map((e) => e.studentId));
-    enrolledSetByCourse.set(c.id, enrolledSet);
-    const totalLessons = c.modules.reduce((sum, m) => sum + m.lessons.length, 0);
+    const inProgressMap = new Map<string, number>();
+    for (const g of inProgressGroups) {
+      inProgressMap.set(`${g.courseId}::${g.userId}`, g._count.lessonId);
+    }
 
-    const roster = c.enrollments.map((e) => {
-      const doneLessons = progressMap.get(`${c.id}::${e.studentId}`) ?? 0;
-      const progress = totalLessons > 0 ? Math.round((doneLessons / totalLessons) * 100) : 0;
+    const tasksPerCourse = new Map<string, number>();
+    const studentTaskStats = new Map<
+      string,
+      { submitted: number; passed: number; scores: number[] }
+    >();
+    for (const a of assignments) {
+      tasksPerCourse.set(a.courseId, (tasksPerCourse.get(a.courseId) ?? 0) + 1);
+      for (const s of a.submissions) {
+        const key = `${a.courseId}::${s.studentId}`;
+        const cur = studentTaskStats.get(key) ?? { submitted: 0, passed: 0, scores: [] };
+        cur.submitted += 1;
+        if (s.score !== null) {
+          cur.scores.push(s.score);
+          const passed = s.isPassed ?? s.score >= a.passingGrade;
+          if (passed) cur.passed += 1;
+        }
+        studentTaskStats.set(key, cur);
+      }
+    }
+
+    const enrolledSetByCourse = new Map<string, Set<number>>();
+    const classes = teacherCourses.map((c) => {
+      const enrolledSet = new Set(c.enrollments.map((e) => e.studentId));
+      enrolledSetByCourse.set(c.id, enrolledSet);
+      const totalLessons = c.modules.reduce((sum, m) => sum + m.lessons.length, 0);
+      const totalTasks = tasksPerCourse.get(c.id) ?? 0;
+
+      const roster = c.enrollments.map((e) => {
+        const key = `${c.id}::${e.studentId}`;
+        const doneLessons = progressMap.get(key) ?? 0;
+        const inProgressLessons = inProgressMap.get(key) ?? 0;
+        const progress = totalLessons > 0 ? Math.round((doneLessons / totalLessons) * 100) : 0;
+        const taskStat = studentTaskStats.get(key);
+        const avgScore =
+          taskStat && taskStat.scores.length > 0
+            ? Math.round(taskStat.scores.reduce((sum, v) => sum + v, 0) / taskStat.scores.length)
+            : null;
+        return {
+          id: e.student.id,
+          name: e.student.fullName,
+          email: e.student.email,
+          doneLessons,
+          inProgressLessons,
+          totalLessons,
+          progress,
+          submittedTasks: taskStat?.submitted ?? 0,
+          passedTasks: taskStat?.passed ?? 0,
+          totalTasks,
+          avgScore,
+          status: (progress === 100 && totalLessons > 0 ? "Selesai" : "Aktif") as "Selesai" | "Aktif",
+        };
+      });
+
+      const avgProgress =
+        roster.length > 0 ? Math.round(roster.reduce((sum, r) => sum + r.progress, 0) / roster.length) : 0;
+
       return {
-        id: e.student.id,
-        name: e.student.fullName,
-        email: e.student.email,
-        doneLessons,
-        totalLessons,
-        progress,
-        status: (progress === 100 && totalLessons > 0 ? "Selesai" : "Aktif") as "Selesai" | "Aktif",
+        id: c.id,
+        title: c.title,
+        category: c.category,
+        coverBg: c.coverBg,
+        catColor: c.catColor,
+        icon: c.icon,
+        duration: c.duration,
+        description: c.description,
+        studentCount: roster.length,
+        avgProgress,
+        moduleCount: c.modules.length,
+        lessonCount: totalLessons,
+        modules: c.modules.map((m) => ({
+          id: m.id,
+          sortOrder: m.sortOrder,
+          title: m.title,
+          description: m.description,
+          dripMode: normalizeDripMode(m.dripMode),
+          unlockAt: m.unlockAt ? m.unlockAt.toISOString() : null,
+          requirePrevious: m.requirePrevious,
+          lessons: m.lessons.map(mapAdminLesson),
+        })),
+        roster,
       };
     });
 
-    const avgProgress =
-      roster.length > 0 ? Math.round(roster.reduce((sum, r) => sum + r.progress, 0) / roster.length) : 0;
+    const gradingQueue = assignments.map((a) => {
+      const enrolledSet = enrolledSetByCourse.get(a.courseId) ?? new Set<number>();
+      const activeSubs = a.submissions.filter((s) => enrolledSet.has(s.studentId));
+      const visuals = getTaskVisuals(a.course.category);
+      const kind = normalizeAssessmentKind(a.assessmentKind);
+      const parsedQuestions = sanitizeQuestions(safeJsonParse<unknown[]>(a.questionsJson, []), kind);
 
-    return {
-      id: c.id,
-      title: c.title,
-      category: c.category,
-      coverBg: c.coverBg,
-      catColor: c.catColor,
-      icon: c.icon,
-      duration: c.duration,
-      description: c.description,
-      studentCount: roster.length,
-      avgProgress,
-      moduleCount: c.modules.length,
-      lessonCount: totalLessons,
-      modules: c.modules.map((m) => ({
-        id: m.id,
-        sortOrder: m.sortOrder,
-        title: m.title,
-        description: m.description,
-        dripMode: normalizeDripMode(m.dripMode),
-        unlockAt: m.unlockAt ? m.unlockAt.toISOString() : null,
-        requirePrevious: m.requirePrevious,
-        lessons: m.lessons.map(mapAdminLesson),
-      })),
-      roster,
-    };
-  });
+      const mappedSubs = activeSubs.map((s) => {
+        const isPassed =
+          s.score !== null ? s.isPassed ?? s.score >= a.passingGrade : null;
+        return {
+          id: s.id,
+          studentId: s.studentId,
+          studentName: s.student.fullName,
+          submittedAt: s.submittedAt,
+          answer: s.answer,
+          answers: safeJsonParse<StudentAnswerEntry[]>(s.answersJson, []),
+          fileName: s.fileName,
+          fileSize: s.fileSize,
+          hasFile: Boolean(s.filePath),
+          score: s.score,
+          isPassed,
+          feedback: s.feedback ?? "",
+          gradedAt: s.gradedAt,
+        };
+      });
 
-  const gradingQueue = assignments.map((a) => {
-    const enrolledSet = enrolledSetByCourse.get(a.courseId) ?? new Set<number>();
-    const activeSubs = a.submissions.filter((s) => enrolledSet.has(s.studentId));
-    const visuals = getTaskVisuals(a.course.category);
+      return {
+        id: a.id,
+        title: a.title,
+        type: a.type,
+        assessmentKind: kind,
+        passingGrade: a.passingGrade,
+        allowedFileTypes: a.allowedFileTypes,
+        questions: parsedQuestions,
+        description: a.description,
+        courseId: a.courseId,
+        courseTitle: a.course.title,
+        dueLabel: a.dueLabel,
+        bg: a.course.coverBg,
+        iconDesktop: visuals.iconDesktop,
+        iconMobile: visuals.iconMobile,
+        submitted: mappedSubs.length,
+        total: enrolledSet.size,
+        pendingCount: mappedSubs.filter((s) => s.score === null).length,
+        passedCount: mappedSubs.filter((s) => s.isPassed === true).length,
+        submissions: mappedSubs,
+      };
+    });
 
-    return {
-      id: a.id,
-      title: a.title,
-      type: a.type,
-      description: a.description,
-      courseId: a.courseId,
-      courseTitle: a.course.title,
-      dueLabel: a.dueLabel,
-      bg: a.course.coverBg,
-      iconDesktop: visuals.iconDesktop,
-      iconMobile: visuals.iconMobile,
-      submitted: activeSubs.length,
-      total: enrolledSet.size,
-      pendingCount: activeSubs.filter((s) => s.score === null).length,
-      submissions: activeSubs.map((s) => ({
+    const payload: GuruBootstrap = {
+      user,
+      dateLabel,
+      classes,
+      gradingQueue,
+      schedules: schedules.map((s) => ({
         id: s.id,
-        studentId: s.studentId,
-        studentName: s.student.fullName,
-        submittedAt: s.submittedAt,
-        answer: s.answer,
-        score: s.score,
-        feedback: s.feedback ?? "",
-        gradedAt: s.gradedAt,
+        courseId: s.courseId,
+        courseTitle: s.course.title,
+        day: s.day,
+        month: s.month,
+        title: s.title,
+        timeLabel: s.timeLabel,
+        type: s.type,
+        tone: s.tone,
+      })),
+      announcements: announcements.map((a) => ({
+        id: a.id,
+        courseId: a.courseId,
+        courseTitle: a.course.title,
+        authorName: a.author?.name ?? "Guru (Nonaktif)",
+        message: a.message,
+        createdAt: a.createdAt,
+      })),
+      discussions: discussions.map((d) => ({
+        id: d.id,
+        courseId: d.courseId,
+        authorId: d.authorId,
+        authorName: d.author?.name ?? "Pengguna",
+        authorRole: (d.author?.role as Role) ?? "siswa",
+        title: d.title,
+        content: d.content,
+        isPinned: d.isPinned,
+        isResolved: d.isResolved,
+        createdAt: d.createdAt,
+        replies: d.replies.map((r) => ({
+          id: r.id,
+          postId: r.postId,
+          authorId: r.authorId,
+          authorName: r.author?.name ?? "Pengguna",
+          authorRole: (r.author?.role as Role) ?? "siswa",
+          content: r.content,
+          createdAt: r.createdAt,
+        })),
       })),
     };
-  });
 
-  const payload: GuruBootstrap = {
-    user,
-    dateLabel,
-    classes,
-    gradingQueue,
-    schedules: schedules.map((s) => ({
-      id: s.id,
-      courseId: s.courseId,
-      courseTitle: s.course.title,
-      day: s.day,
-      month: s.month,
-      title: s.title,
-      timeLabel: s.timeLabel,
-      type: s.type,
-      tone: s.tone,
-    })),
-    announcements: announcements.map((a) => ({
-      id: a.id,
-      courseId: a.courseId,
-      courseTitle: a.course.title,
-      authorName: a.author?.name ?? "Guru (Nonaktif)",
-      message: a.message,
-      createdAt: a.createdAt,
-    })),
-    discussions: discussions.map((d) => ({
-      id: d.id,
-      courseId: d.courseId,
-      authorId: d.authorId,
-      authorName: d.author?.name ?? "Pengguna",
-      authorRole: (d.author?.role as Role) ?? "siswa",
-      title: d.title,
-      content: d.content,
-      isPinned: d.isPinned,
-      isResolved: d.isResolved,
-      createdAt: d.createdAt,
-      replies: d.replies.map((r) => ({
-        id: r.id,
-        postId: r.postId,
-        authorId: r.authorId,
-        authorName: r.author?.name ?? "Pengguna",
-        authorRole: (r.author?.role as Role) ?? "siswa",
-        content: r.content,
-        createdAt: r.createdAt,
-      })),
-    })),
-  };
+    return payload;
+  }
 
-  return payload;
+  throw new Error("Peran pengguna tidak valid.");
 }

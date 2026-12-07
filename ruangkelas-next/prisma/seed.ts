@@ -291,15 +291,107 @@ export async function seedCleanDatabase(client: PrismaClient, forceReset = false
 
   await client.assignment.create({
     data: {
-      id: "tgs-wireframe-01",
+      id: "asmt-kuis-pg-01",
       courseId,
-      title: "Wireframe Halaman Beranda",
-      type: "Tugas",
+      title: "Kuis Pilihan Ganda: Dasar UI & UX",
+      type: "Kuis Pilihan Ganda",
+      assessmentKind: "quiz_mc",
+      passingGrade: 75,
+      questionsJson: JSON.stringify([
+        {
+          id: "q-pg-1",
+          prompt: "Apa fokus utama dari User Interface (UI) dalam perancangan aplikasi?",
+          options: [
+            "Kecepatan server database",
+            "Tampilan visual, tipografi, warna, dan tata letak elemen",
+            "Struktur tabel relasional SQL",
+            "Pengaturan hak akses jaringan",
+          ],
+          correctIndex: 1,
+          points: 25,
+        },
+        {
+          id: "q-pg-2",
+          prompt: "Berapa jumlah kolom standar grid responsif pada tampilan desktop yang dibahas di modul?",
+          options: ["4 kolom", "6 kolom", "12 kolom", "24 kolom"],
+          correctIndex: 2,
+          points: 25,
+        },
+        {
+          id: "q-pg-3",
+          prompt: "Mengapa kontras antara warna teks dan latar belakang sangat penting?",
+          options: [
+            "Memperbesar ukuran file gambar",
+            "Menjaga keterbacaan agar pengguna cepat memahami informasi tanpa lelah",
+            "Menghilangkan kebutuhan navigasi",
+            "Agar seluruh elemen memiliki warna yang sama",
+          ],
+          correctIndex: 1,
+          points: 25,
+        },
+        {
+          id: "q-pg-4",
+          prompt: "Status apa saja yang sebaiknya tersedia pada komponen tombol yang konsisten?",
+          options: [
+            "Hanya tampilan normal",
+            "Hover, focus, dan disabled",
+            "Hanya ukuran font besar",
+            "Warna acak di setiap halaman",
+          ],
+          correctIndex: 1,
+          points: 25,
+        },
+      ]),
       description:
-        "Buat sketsa wireframe halaman beranda aplikasi pembelajaran untuk tampilan desktop dan ponsel, lalu jelaskan alasan penempatan tombol aksi utamanya.",
-      dueLabel: "Senin · 23.59 WIB",
+        "Jawab 4 soal pilihan ganda mengenai prinsip dasar UI/UX dan tata letak. Nilai otomatis keluar setelah kuis dikirim (Passing Grade / KKM: 75).",
+      dueLabel: "Rabu · 23.59 WIB",
       createdBy: guru.id,
       createdAt: "4 Des 2026 · 09.00 WIB",
+    },
+  });
+
+  await client.assignment.create({
+    data: {
+      id: "asmt-esai-01",
+      courseId,
+      title: "Kuis Esai: Analisis Hierarki Visual",
+      type: "Kuis Esai",
+      assessmentKind: "essay",
+      passingGrade: 70,
+      questionsJson: JSON.stringify([
+        {
+          id: "q-es-1",
+          prompt: "Jelaskan perbedaan peran UI dan UX menggunakan contoh nyata pada halaman masuk (login) atau dasbor belajar.",
+          points: 50,
+        },
+        {
+          id: "q-es-2",
+          prompt: "Bagaimana cara menentukan 1 aksi prioritas pada halaman dasbor agar siswa tidak bingung saat membuka kelas?",
+          points: 50,
+        },
+      ]),
+      description:
+        "Jawab dua pertanyaan esai berikut secara ringkas dan jelas berdasarkan materi Modul 1. Guru akan menilai berdasarkan rubrik kelengkapan (KKM: 70).",
+      dueLabel: "Kamis · 23.59 WIB",
+      createdBy: guru.id,
+      createdAt: "5 Des 2026 · 10.00 WIB",
+    },
+  });
+
+  await client.assignment.create({
+    data: {
+      id: "asmt-upload-01",
+      courseId,
+      title: "Tugas Upload: Wireframe Halaman Beranda",
+      type: "Tugas Upload File",
+      assessmentKind: "file_upload",
+      passingGrade: 75,
+      allowedFileTypes: ".pdf,.png,.jpg,.jpeg,.zip,.docx",
+      description:
+        "Unggah sketsa wireframe halaman beranda aplikasi pembelajaran untuk desktop dan ponsel (format PDF, gambar PNG/JPG, DOCX, atau ZIP) beserta catatan singkat.",
+      dueLabel: "Senin · 23.59 WIB",
+      createdBy: guru.id,
+      createdAt: "7 Des 2026 · 09.00 WIB",
     },
   });
 
@@ -320,7 +412,7 @@ export async function seedCleanDatabase(client: PrismaClient, forceReset = false
 if (require.main === module) {
   seedCleanDatabase(prisma)
     .then(() => {
-      console.log("Seed selesai: 1 Admin, 1 Guru, 1 Siswa, 1 Kelas, 3 Modul, 5 Pelajaran (Markdown/Video/PDF/Embed + Drip).");
+      console.log("Seed selesai: 1 Admin, 1 Guru, 1 Siswa, 1 Kelas, 3 Modul, 5 Pelajaran, 3 Asesmen (PG/Esai/Upload File).");
     })
     .catch((err) => {
       console.error(err);

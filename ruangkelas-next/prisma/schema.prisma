@@ -161,14 +161,18 @@ model LessonNote {
 }
 
 model Assignment {
-  id          String @id
-  courseId    String @map("course_id")
-  title       String
-  type        String @default("Tugas")
-  description String
-  dueLabel    String @map("due_label")
-  createdBy   Int?   @map("created_by")
-  createdAt   String @map("created_at")
+  id               String @id
+  courseId         String @map("course_id")
+  title            String
+  type             String @default("Tugas")
+  assessmentKind   String @default("essay") @map("assessment_kind") // "quiz_mc" | "essay" | "file_upload"
+  passingGrade     Int    @default(75) @map("passing_grade")
+  questionsJson    String @default("[]") @map("questions_json")
+  allowedFileTypes String @default(".pdf,.docx,.pptx,.png,.jpg,.zip") @map("allowed_file_types")
+  description      String
+  dueLabel         String @map("due_label")
+  createdBy        Int?   @map("created_by")
+  createdAt        String @map("created_at")
 
   course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
   creator     User?        @relation("CreatedAssignments", fields: [createdBy], references: [id], onDelete: SetNull)
@@ -179,14 +183,20 @@ model Assignment {
 }
 
 model Submission {
-  id           String  @id
-  assignmentId String  @map("assignment_id")
-  studentId    Int     @map("student_id")
+  id           String   @id
+  assignmentId String   @map("assignment_id")
+  studentId    Int      @map("student_id")
   answer       String
-  submittedAt  String  @map("submitted_at")
+  answersJson  String   @default("[]") @map("answers_json")
+  fileName     String?  @map("file_name")
+  filePath     String?  @map("file_path")
+  fileMime     String?  @map("file_mime")
+  fileSize     Int?     @map("file_size")
+  submittedAt  String   @map("submitted_at")
   score        Int?
+  isPassed     Boolean? @map("is_passed")
   feedback     String?
-  gradedAt     String? @map("graded_at")
+  gradedAt     String?  @map("graded_at")
 
   assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   student    User       @relation(fields: [studentId], references: [id], onDelete: Cascade)

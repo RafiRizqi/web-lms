@@ -44,3 +44,6 @@ prisma/*.db-*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# uploaded student submissions
+/uploads/

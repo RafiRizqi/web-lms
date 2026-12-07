@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentSession, hashPassword, parseJsonBody } from "@/lib/auth";
+import { hashPassword, parseJsonBody } from "@/lib/auth";
+import { requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
 const DEFAULT_TITLES: Record<string, string> = {
@@ -10,9 +11,8 @@ const DEFAULT_TITLES: Record<string, string> = {
 };
 
 export async function POST(req: Request) {
-  const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
-  if (session.user.role !== "admin") return NextResponse.json({ error: "Khusus peran admin." }, { status: 403 });
+  const auth = await requirePermission("users:manage");
+  if (!auth.ok) return auth.response;
 
   try {
     const body = await parseJsonBody(req);

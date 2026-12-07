@@ -1,18 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentSession } from "@/lib/auth";
+import { assertTeacherOwnsSchedule, requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
 export async function DELETE(_req: Request, context: { params: Promise<{ id: string }> }) {
-  const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
-  if (session.user.role !== "guru") return NextResponse.json({ error: "Khusus peran guru." }, { status: 403 });
+  const auth = await requirePermission("schedules:manage_own");
+  if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
-  const existing = await prisma.schedule.findFirst({
-    where: { id, course: { teacherId: session.user.id } },
-  });
-  if (!existing) return NextResponse.json({ error: "Jadwal tidak ditemukan." }, { status: 404 });
+  const owned = await assertTeacherOwnsSchedule(auth.session.user.id, id);
+  if (!owned.ok) return owned.response;
 
   await prisma.schedule.delete({ where: { id } });
   emitRealtimeUpdate("schedule");

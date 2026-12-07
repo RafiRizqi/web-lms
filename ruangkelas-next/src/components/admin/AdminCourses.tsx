@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { CourseDiscussionTab } from "@/components/shared/CourseDiscussionTab";
 import { CurriculumTree } from "@/components/shared/CurriculumTree";
 import type { AdminBootstrap } from "@/types/lms";
 
@@ -252,6 +253,18 @@ export function AdminCourses({
             onDeleteLesson={handleDeleteLesson}
           />
         </div>
+      )}
+
+      {selected && (
+        <CourseDiscussionTab
+          courseId={selected.id}
+          courseTitle={selected.title}
+          currentUser={data.user}
+          posts={data.discussions.filter((d) => d.courseId === selected.id)}
+          canModerate={true}
+          onRefresh={onRefresh}
+          onToast={onToast}
+        />
       )}
     </div>
   );
