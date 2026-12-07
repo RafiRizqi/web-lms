@@ -257,9 +257,18 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
     if (!("notes" in data)) return;
     const course = data.courses.find((c) => c.id === courseId);
     if (!course) return;
+    const targetLessonId = course.lastLessonId ?? course.modules[0]?.lessons[0]?.id ?? null;
+    const targetLesson = course.modules.flatMap((m) => m.lessons).find((l) => l.id === targetLessonId);
     setActiveCourseId(courseId);
-    setActiveLessonId(course.lastLessonId ?? course.modules[0]?.lessons[0]?.id ?? null);
+    setActiveLessonId(targetLessonId);
     navigateTo("materi");
+    if (targetLesson && !targetLesson.isLocked) {
+      apiFetch(`/api/student/lessons/${encodeURIComponent(targetLesson.id)}/active`, { method: "POST" })
+        .then(() => {
+          if (targetLesson.progressStatus === "not_started") refreshBootstrap();
+        })
+        .catch(() => {});
+    }
   }
 
   function handleSiswaSelectLesson(courseId: string, lessonId: string, isLocked = false) {
@@ -268,7 +277,9 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
     setActiveView("materi");
     setMobileSearchOpen(false);
     if (!isLocked) {
-      apiFetch(`/api/student/lessons/${encodeURIComponent(lessonId)}/active`, { method: "POST" }).catch(() => {});
+      apiFetch(`/api/student/lessons/${encodeURIComponent(lessonId)}/active`, { method: "POST" })
+        .then(() => refreshBootstrap())
+        .catch(() => {});
     }
   }
 

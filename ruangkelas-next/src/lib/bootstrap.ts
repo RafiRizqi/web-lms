@@ -8,6 +8,7 @@ import type {
   BootstrapPayload,
   GuruBootstrap,
   LessonItem,
+  LessonProgressStatus,
   Role,
   SiswaBootstrap,
 } from "@/types/lms";
@@ -271,6 +272,7 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
     }
 
     const subsByAssign = new Map(submissions.map((s) => [s.assignmentId, s]));
+    const progressByLesson = new Map(progressRows.map((p) => [p.lessonId, p]));
     const now = new Date();
 
     const payload: SiswaBootstrap = {
@@ -279,7 +281,10 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
       courses: enrollments.map((e) => {
         const c = e.course;
         const completedIds = progressRows
-          .filter((p) => p.courseId === c.id)
+          .filter((p) => p.courseId === c.id && p.status === "completed")
+          .map((p) => p.lessonId);
+        const inProgressIds = progressRows
+          .filter((p) => p.courseId === c.id && p.status === "in_progress")
           .map((p) => p.lessonId);
         const drip = evaluateCourseDrip(c.modules, completedIds, now);
 
@@ -298,6 +303,13 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
             lessons: m.lessons.map((l) => {
               const lStatus = drip.lessonStatus.get(l.id);
               const isLocked = lStatus?.isLocked ?? false;
+              const progRow = progressByLesson.get(l.id);
+              const progressStatus: LessonProgressStatus =
+                progRow?.status === "completed"
+                  ? "completed"
+                  : progRow?.status === "in_progress"
+                  ? "in_progress"
+                  : "not_started";
               return {
                 id: l.id,
                 moduleId: l.moduleId,
@@ -319,6 +331,10 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
                 lockReasons: lStatus?.lockReasons ?? [],
                 prerequisiteLessonId: lStatus?.prerequisiteLessonId ?? null,
                 prerequisiteLessonTitle: lStatus?.prerequisiteLessonTitle ?? null,
+                progressStatus,
+                lastVideoSeconds: isLocked ? 0 : progRow?.lastVideoSeconds ?? 0,
+                videoDurationSecs: isLocked ? null : progRow?.videoDurationSecs ?? null,
+                completedAt: isLocked ? null : progRow?.completedAt ?? null,
               };
             }),
           };
@@ -343,6 +359,7 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
           instructor: c.teacher.name,
           lastLessonId: defaultLessonId,
           completedLessonIds: completedIds,
+          inProgressLessonIds: inProgressIds,
           totalLessons: flatLessons.length,
           modules: mappedModules,
         };
@@ -438,7 +455,7 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
     teacherCourseIds.length > 0
       ? prisma.lessonProgress.groupBy({
           by: ["courseId", "userId"],
-          where: { courseId: { in: teacherCourseIds } },
+          where: { courseId: { in: teacherCourseIds }, status: "completed" },
           _count: { lessonId: true },
         })
       : Promise.resolve([]),

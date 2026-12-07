@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { formatSecondsMmSs } from "@/lib/format";
 import type { ContentType } from "@/types/lms";
 
 function isSafeHttpUrl(raw: string): boolean {
@@ -225,7 +226,13 @@ export function MarkdownContent({ source }: { source: string }) {
   return <div className="flex flex-col gap-3">{blocks}</div>;
 }
 
-function getVideoEmbed(rawUrl: string): { kind: "iframe" | "video" | "link"; src: string } | null {
+type VideoTarget =
+  | { kind: "youtube"; videoId: string; embedSrc: string }
+  | { kind: "vimeo"; src: string }
+  | { kind: "video"; src: string }
+  | { kind: "link"; src: string };
+
+function getVideoTarget(rawUrl: string): VideoTarget | null {
   const url = rawUrl.trim();
   if (!url || !isSafeHttpUrl(url)) return null;
 
@@ -235,16 +242,23 @@ function getVideoEmbed(rawUrl: string): { kind: "iframe" | "video" | "link"; src
 
     if (host.includes("youtube.com")) {
       const v = u.searchParams.get("v");
-      if (v) return { kind: "iframe", src: `https://www.youtube.com/embed/${encodeURIComponent(v)}` };
-      if (u.pathname.startsWith("/embed/")) return { kind: "iframe", src: url };
+      if (v) {
+        return { kind: "youtube", videoId: v, embedSrc: `https://www.youtube.com/embed/${encodeURIComponent(v)}` };
+      }
+      if (u.pathname.startsWith("/embed/")) {
+        const seg = u.pathname.split("/").filter(Boolean)[1];
+        if (seg) return { kind: "youtube", videoId: seg, embedSrc: `https://www.youtube.com/embed/${encodeURIComponent(seg)}` };
+      }
     }
     if (host === "youtu.be") {
       const id = u.pathname.replace(/^\//, "");
-      if (id) return { kind: "iframe", src: `https://www.youtube.com/embed/${encodeURIComponent(id)}` };
+      if (id) return { kind: "youtube", videoId: id, embedSrc: `https://www.youtube.com/embed/${encodeURIComponent(id)}` };
     }
     if (host.includes("vimeo.com")) {
       const id = u.pathname.split("/").filter(Boolean).pop();
-      if (id && /^\d+$/.test(id)) return { kind: "iframe", src: `https://player.vimeo.com/video/${id}` };
+      if (id && /^\d+$/.test(id)) {
+        return { kind: "vimeo", src: `https://player.vimeo.com/video/${id}` };
+      }
     }
     if (/\.(mp4|webm|ogg)(\?|$)/i.test(u.pathname)) {
       return { kind: "video", src: url };
@@ -256,6 +270,79 @@ function getVideoEmbed(rawUrl: string): { kind: "iframe" | "video" | "link"; src
   return { kind: "link", src: url };
 }
 
+interface YTPlayerInstance {
+  getCurrentTime: () => number;
+  getDuration: () => number;
+  seekTo: (seconds: number, allowSeekAhead: boolean) => void;
+  destroy: () => void;
+}
+
+interface YTNamespace {
+  Player: new (
+    el: HTMLElement | string,
+    opts: {
+      videoId: string;
+      playerVars?: Record<string, string | number>;
+      events?: {
+        onReady?: () => void;
+        onStateChange?: (e: { data: number }) => void;
+        onError?: () => void;
+      };
+    }
+  ) => YTPlayerInstance;
+  PlayerState?: {
+    ENDED: number;
+    PLAYING: number;
+    PAUSED: number;
+  };
+}
+
+let ytApiPromise: Promise<YTNamespace | null> | null = null;
+
+function loadYouTubeApi(): Promise<YTNamespace | null> {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  const win = window as unknown as { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void };
+  if (win.YT && typeof win.YT.Player === "function") {
+    return Promise.resolve(win.YT);
+  }
+  if (ytApiPromise) return ytApiPromise;
+
+  ytApiPromise = new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 5000);
+    const prevReady = win.onYouTubeIframeAPIReady;
+    win.onYouTubeIframeAPIReady = () => {
+      clearTimeout(timer);
+      if (typeof prevReady === "function") prevReady();
+      resolve(win.YT ?? null);
+    };
+
+    const existing = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
+    if (!existing) {
+      const script = document.createElement("script");
+      script.src = "https://www.youtube.com/iframe_api";
+      script.async = true;
+      script.onerror = () => {
+        clearTimeout(timer);
+        resolve(null);
+      };
+      document.head.appendChild(script);
+    }
+  });
+
+  return ytApiPromise;
+}
+
+function parseTimestampInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^\d+$/.test(trimmed)) return Math.max(0, Number(trimmed));
+  const parts = trimmed.split(":").map((p) => Number(p.trim()));
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return null;
+}
+
 function getSafeHost(rawUrl: string): string {
   if (rawUrl.startsWith("/")) return "Server Lokal Ruangkelas";
   try {
@@ -265,55 +352,414 @@ function getSafeHost(rawUrl: string): string {
   }
 }
 
-export function LessonContentRenderer({
-  contentType,
-  contentBody,
-  mediaUrl,
+function VideoPlayerWithResume({
+  lessonId,
+  video,
   title,
+  initialVideoSeconds,
+  videoDurationSecs,
+  syncState = "idle",
+  onVideoProgress,
 }: {
-  contentType: ContentType;
-  contentBody: string;
-  mediaUrl: string | null;
+  lessonId?: string;
+  video: VideoTarget;
   title: string;
+  initialVideoSeconds: number;
+  videoDurationSecs: number | null;
+  syncState?: "idle" | "saving" | "saved";
+  onVideoProgress?: (
+    seconds: number,
+    durationSecs: number | null,
+    opts?: { completed?: boolean; immediate?: boolean }
+  ) => void;
 }) {
-  const safeMedia = mediaUrl ? mediaUrl.trim() : "";
+  const htmlVideoRef = useRef<HTMLVideoElement | null>(null);
+  const ytContainerRef = useRef<HTMLDivElement | null>(null);
+  const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
+  const latestPosRef = useRef<{ seconds: number; duration: number | null }>({
+    seconds: initialVideoSeconds,
+    duration: videoDurationSecs,
+  });
+  const lastSavedAtRef = useRef<number>(0);
+  const autoCompletedRef = useRef<boolean>(false);
+  const appliedInitialSeekRef = useRef<boolean>(false);
 
-  if (contentType === "video") {
-    const video = safeMedia ? getVideoEmbed(safeMedia) : null;
-    return (
-      <div className="flex flex-col gap-5">
-        {video?.kind === "iframe" ? (
-          <div className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-[#1c3529]">
+  const [ytFallback, setYtFallback] = useState(false);
+  const [manualInput, setManualInput] = useState(() =>
+    initialVideoSeconds > 0 ? formatSecondsMmSs(initialVideoSeconds) : ""
+  );
+
+  // Sync ref when saved position updates externally (without recreating YT player)
+  useEffect(() => {
+    latestPosRef.current = {
+      seconds: initialVideoSeconds,
+      duration: videoDurationSecs,
+    };
+    setManualInput(initialVideoSeconds > 0 ? formatSecondsMmSs(initialVideoSeconds) : "");
+  }, [lessonId, initialVideoSeconds, videoDurationSecs]);
+
+  // Reset per-lesson flags when lesson changes
+  useEffect(() => {
+    appliedInitialSeekRef.current = false;
+    autoCompletedRef.current = false;
+    lastSavedAtRef.current = 0;
+    setYtFallback(false);
+  }, [lessonId]);
+
+  const onProgressRef = useRef(onVideoProgress);
+  onProgressRef.current = onVideoProgress;
+
+  const emitPosition = (seconds: number, durationSecs: number | null, opts?: { completed?: boolean; immediate?: boolean }) => {
+    const cleanSec = Math.max(0, Math.floor(seconds));
+    const cleanDur = durationSecs && durationSecs > 0 ? Math.floor(durationSecs) : null;
+    latestPosRef.current = { seconds: cleanSec, duration: cleanDur };
+
+    const isNearEnd = Boolean(cleanDur && cleanDur >= 10 && cleanSec / cleanDur >= 0.95);
+    const shouldComplete = Boolean(opts?.completed || (isNearEnd && !autoCompletedRef.current));
+    if (shouldComplete) {
+      autoCompletedRef.current = true;
+    }
+
+    const now = Date.now();
+    if (!opts?.immediate && !shouldComplete && now - lastSavedAtRef.current < 4500) {
+      return;
+    }
+    lastSavedAtRef.current = now;
+    onProgressRef.current?.(cleanSec, cleanDur, {
+      completed: shouldComplete,
+      immediate: opts?.immediate || shouldComplete,
+    });
+  };
+
+  // YouTube IFrame Player API integration
+  useEffect(() => {
+    if (video.kind !== "youtube") return;
+    let cancelled = false;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    const startAt = Math.max(0, Math.floor(latestPosRef.current.seconds));
+
+    loadYouTubeApi().then((YT) => {
+      if (cancelled) return;
+      if (!YT || !ytContainerRef.current) {
+        setYtFallback(true);
+        return;
+      }
+
+      ytContainerRef.current.innerHTML = "";
+      const hostEl = document.createElement("div");
+      hostEl.className = "w-full h-full";
+      ytContainerRef.current.appendChild(hostEl);
+
+      try {
+        const player = new YT.Player(hostEl, {
+          videoId: video.videoId,
+          playerVars: {
+            start: startAt,
+            rel: 0,
+            modestbranding: 1,
+          },
+          events: {
+            onStateChange: (ev) => {
+              const cur = Number(player.getCurrentTime?.() ?? 0);
+              const dur = Number(player.getDuration?.() ?? 0);
+              const validDur = dur > 0 ? dur : latestPosRef.current.duration;
+
+              // 1 = PLAYING, 2 = PAUSED, 0 = ENDED
+              if (ev.data === 1) {
+                if (pollTimer) clearInterval(pollTimer);
+                pollTimer = setInterval(() => {
+                  const t = Number(player.getCurrentTime?.() ?? 0);
+                  const d = Number(player.getDuration?.() ?? 0);
+                  if (t > 0) emitPosition(t, d > 0 ? d : validDur);
+                }, 4000);
+              } else {
+                if (pollTimer) {
+                  clearInterval(pollTimer);
+                  pollTimer = null;
+                }
+                if (ev.data === 2) {
+                  emitPosition(cur, validDur, { immediate: true });
+                } else if (ev.data === 0) {
+                  emitPosition(validDur ?? cur, validDur, { completed: true, immediate: true });
+                }
+              }
+            },
+            onError: () => {
+              setYtFallback(true);
+            },
+          },
+        });
+        ytPlayerRef.current = player;
+      } catch {
+        setYtFallback(true);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      if (pollTimer) clearInterval(pollTimer);
+      const p = ytPlayerRef.current;
+      if (p) {
+        try {
+          const t = Number(p.getCurrentTime?.() ?? latestPosRef.current.seconds);
+          const d = Number(p.getDuration?.() ?? latestPosRef.current.duration ?? 0);
+          if (t > 0) {
+            onProgressRef.current?.(Math.floor(t), d > 0 ? Math.floor(d) : latestPosRef.current.duration, {
+              immediate: true,
+            });
+          }
+          p.destroy();
+        } catch {
+          // Ignore teardown errors
+        }
+        ytPlayerRef.current = null;
+      }
+    };
+  }, [lessonId, video.kind, video.kind === "youtube" ? video.videoId : ""]);
+
+  // Flush playback position on tab hide / page unload for cross-device resume
+  useEffect(() => {
+    const flush = () => {
+      let sec = latestPosRef.current.seconds;
+      let dur = latestPosRef.current.duration;
+
+      if (htmlVideoRef.current) {
+        sec = htmlVideoRef.current.currentTime || sec;
+        if (Number.isFinite(htmlVideoRef.current.duration) && htmlVideoRef.current.duration > 0) {
+          dur = htmlVideoRef.current.duration;
+        }
+      } else if (ytPlayerRef.current) {
+        try {
+          const t = ytPlayerRef.current.getCurrentTime?.();
+          const d = ytPlayerRef.current.getDuration?.();
+          if (typeof t === "number" && t > 0) sec = t;
+          if (typeof d === "number" && d > 0) dur = d;
+        } catch {
+          // Ignore YT read errors during unload
+        }
+      }
+
+      if (sec > 0) {
+        onProgressRef.current?.(Math.floor(sec), dur ? Math.floor(dur) : null, { immediate: true });
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [lessonId]);
+
+  function handleResetToZero() {
+    if (htmlVideoRef.current) {
+      htmlVideoRef.current.currentTime = 0;
+    }
+    if (ytPlayerRef.current) {
+      try {
+        ytPlayerRef.current.seekTo(0, true);
+      } catch {
+        // Ignore seek errors
+      }
+    }
+    setManualInput("00:00");
+    onProgressRef.current?.(0, latestPosRef.current.duration, { immediate: true });
+  }
+
+  function handleManualSave() {
+    const secs = parseTimestampInput(manualInput);
+    if (secs === null) return;
+    onProgressRef.current?.(secs, latestPosRef.current.duration, { immediate: true });
+  }
+
+  const startParam = initialVideoSeconds > 0 ? `?start=${Math.floor(initialVideoSeconds)}&rel=0` : "?rel=0";
+
+  return (
+    <div className="flex flex-col gap-3">
+      {video.kind === "youtube" ? (
+        <div className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-[#1c3529]">
+          {ytFallback ? (
             <iframe
-              src={video.src}
+              src={`${video.embedSrc}${startParam}`}
               title={title}
               className="w-full h-full"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
             />
+          ) : (
+            <div ref={ytContainerRef} className="w-full h-full" />
+          )}
+        </div>
+      ) : video.kind === "vimeo" ? (
+        <div className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-[#1c3529]">
+          <iframe
+            src={initialVideoSeconds > 0 ? `${video.src}#t=${Math.floor(initialVideoSeconds)}s` : video.src}
+            title={title}
+            className="w-full h-full"
+            allow="autoplay; fullscreen; picture-in-picture"
+            allowFullScreen
+          />
+        </div>
+      ) : video.kind === "video" ? (
+        <div className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-black">
+          <video
+            ref={htmlVideoRef}
+            src={video.src}
+            controls
+            onLoadedMetadata={(e) => {
+              const el = e.currentTarget;
+              const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : null;
+              if (!appliedInitialSeekRef.current && initialVideoSeconds > 0) {
+                appliedInitialSeekRef.current = true;
+                if (!dur || initialVideoSeconds < dur - 2) {
+                  el.currentTime = initialVideoSeconds;
+                }
+              }
+            }}
+            onTimeUpdate={(e) => {
+              const el = e.currentTarget;
+              emitPosition(el.currentTime, Number.isFinite(el.duration) ? el.duration : null);
+            }}
+            onPause={(e) => {
+              const el = e.currentTarget;
+              emitPosition(el.currentTime, Number.isFinite(el.duration) ? el.duration : null, { immediate: true });
+            }}
+            onSeeked={(e) => {
+              const el = e.currentTarget;
+              emitPosition(el.currentTime, Number.isFinite(el.duration) ? el.duration : null, { immediate: true });
+            }}
+            onEnded={(e) => {
+              const el = e.currentTarget;
+              const dur = Number.isFinite(el.duration) ? el.duration : el.currentTime;
+              emitPosition(dur, dur, { completed: true, immediate: true });
+            }}
+            className="w-full h-full"
+          >
+            Browser Anda tidak mendukung pemutar video HTML5.
+          </video>
+        </div>
+      ) : (
+        <div className="p-4 rounded-[12px] border border-[#dfd9c7] bg-[#f3efe2] flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-bold text-[13px] text-[#1e2c25]">Tautan Video Pembelajaran</p>
+            <p className="text-[12px] text-[#56635b] truncate">{video.src}</p>
           </div>
-        ) : video?.kind === "video" ? (
-          <div className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-black">
-            <video src={video.src} controls className="w-full h-full">
-              Browser Anda tidak mendukung pemutar video HTML5.
-            </video>
+          <a
+            href={video.src}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3.5 py-2 rounded-[9px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[12px] shrink-0"
+          >
+            Buka Video
+          </a>
+        </div>
+      )}
+
+      {/* Bar Status Auto-Resume Lintas Perangkat */}
+      {onVideoProgress && (
+        <div className="px-3.5 py-2.5 rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] flex flex-wrap items-center justify-between gap-2 text-[12px]">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="px-2 py-0.5 rounded-[6px] bg-[#1c3529] text-[#f7e49c] font-bold text-[11px]">
+              Auto-Resume
+            </span>
+            <span className="font-semibold text-[#1e2c25]">
+              {initialVideoSeconds > 0
+                ? `Posisi tersimpan: ${formatSecondsMmSs(initialVideoSeconds)}${
+                    videoDurationSecs ? ` / ${formatSecondsMmSs(videoDurationSecs)}` : ""
+                  }`
+                : "Belum ada posisi tersimpan (mulai dari 00:00)"}
+            </span>
+            <span className="text-[11px] text-[#56635b]">
+              {syncState === "saving"
+                ? "· Menyimpan ke database..."
+                : syncState === "saved"
+                ? "· Tersimpan di database"
+                : "· Sinkron lintas perangkat"}
+            </span>
           </div>
-        ) : video?.kind === "link" ? (
-          <div className="p-4 rounded-[12px] border border-[#dfd9c7] bg-[#f3efe2] flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-bold text-[13px] text-[#1e2c25]">Tautan Video Pembelajaran</p>
-              <p className="text-[12px] text-[#56635b] truncate">{video.src}</p>
-            </div>
-            <a
-              href={video.src}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3.5 py-2 rounded-[9px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[12px] shrink-0"
-            >
-              Buka Video
-            </a>
+
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            {(video.kind === "vimeo" || video.kind === "link") && (
+              <>
+                <input
+                  type="text"
+                  value={manualInput}
+                  onChange={(e) => setManualInput(e.target.value)}
+                  placeholder="mm:ss"
+                  aria-label="Catat posisi video terakhir"
+                  className="w-[74px] px-2 py-1 rounded-[7px] border border-[#dfd9c7] bg-[#fffdf8] text-[11px] font-mono text-[#1e2c25]"
+                />
+                <button
+                  type="button"
+                  onClick={handleManualSave}
+                  className="px-2.5 py-1 rounded-[7px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[11px] cursor-pointer"
+                >
+                  Simpan Posisi
+                </button>
+              </>
+            )}
+            {initialVideoSeconds > 0 && (
+              <button
+                type="button"
+                onClick={handleResetToZero}
+                className="px-2.5 py-1 rounded-[7px] border border-[#dfd9c7] bg-[#fffdf8] hover:bg-[#e5efe7] text-[#214a38] font-bold text-[11px] cursor-pointer"
+              >
+                Ulang dari 00:00
+              </button>
+            )}
           </div>
-        ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function LessonContentRenderer({
+  lessonId,
+  contentType,
+  contentBody,
+  mediaUrl,
+  title,
+  initialVideoSeconds = 0,
+  videoDurationSecs = null,
+  syncState = "idle",
+  onVideoProgress,
+}: {
+  lessonId?: string;
+  contentType: ContentType;
+  contentBody: string;
+  mediaUrl: string | null;
+  title: string;
+  initialVideoSeconds?: number;
+  videoDurationSecs?: number | null;
+  syncState?: "idle" | "saving" | "saved";
+  onVideoProgress?: (
+    seconds: number,
+    durationSecs: number | null,
+    opts?: { completed?: boolean; immediate?: boolean }
+  ) => void;
+}) {
+  const safeMedia = mediaUrl ? mediaUrl.trim() : "";
+
+  if (contentType === "video") {
+    const video = safeMedia ? getVideoTarget(safeMedia) : null;
+    return (
+      <div className="flex flex-col gap-5">
+        {video && (
+          <VideoPlayerWithResume
+            lessonId={lessonId}
+            video={video}
+            title={title}
+            initialVideoSeconds={initialVideoSeconds}
+            videoDurationSecs={videoDurationSecs}
+            syncState={syncState}
+            onVideoProgress={onVideoProgress}
+          />
+        )}
 
         {contentBody.trim() && <MarkdownContent source={contentBody} />}
       </div>

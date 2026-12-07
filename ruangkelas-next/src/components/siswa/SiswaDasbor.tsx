@@ -1,7 +1,7 @@
 "use client";
 
-import { getToneClasses } from "@/lib/format";
-import type { ActiveView, SiswaBootstrap, SiswaCourse } from "@/types/lms";
+import { formatSecondsMmSs, getToneClasses } from "@/lib/format";
+import type { ActiveView, SiswaBootstrap, SiswaCourse, SiswaLesson } from "@/types/lms";
 
 export function getCourseProgress(course: SiswaCourse | null) {
   if (!course) return { done: 0, total: 0, percent: 0, isCompleted: false };
@@ -25,7 +25,7 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
   const heroProg = getCourseProgress(heroCourse);
 
   let activeModTitle: string | null = null;
-  let activeLessonTitle: string | null = null;
+  let activeLesson: SiswaLesson | null = null;
   if (heroCourse && heroCourse.modules.length > 0) {
     const flat = heroCourse.modules.flatMap((m) => m.lessons.map((l) => ({ mod: m, lesson: l })));
     const found =
@@ -34,9 +34,21 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
       flat[0];
     if (found) {
       activeModTitle = found.mod.title;
-      activeLessonTitle = found.lesson.title;
+      activeLesson = found.lesson;
     }
   }
+
+  const hasVideoResume = Boolean(
+    activeLesson &&
+      activeLesson.contentType === "video" &&
+      activeLesson.lastVideoSeconds > 0 &&
+      activeLesson.progressStatus !== "completed"
+  );
+  const ctaLabel = hasVideoResume && activeLesson
+    ? `Lanjutkan video (${formatSecondsMmSs(activeLesson.lastVideoSeconds)})`
+    : heroProg.done > 0 || (heroCourse && heroCourse.inProgressLessonIds.length > 0)
+    ? "Lanjutkan materi"
+    : "Mulai belajar";
 
   let activeCourses = 0;
   let completedCourses = 0;
@@ -65,8 +77,10 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
               <p className="font-bold text-[11px] tracking-[1.21px] text-[#f7e49c] uppercase">LANJUT BELAJAR</p>
               <h2 className="font-bold text-[23px] md:text-[30px] leading-[1.25] text-white">{heroCourse.title}</h2>
               <p className="font-normal text-[13px] md:text-[14px] leading-[1.25] text-[#dce6dd]">
-                {activeLessonTitle && activeModTitle
-                  ? `${activeModTitle} · ${activeLessonTitle}`
+                {activeLesson && activeModTitle
+                  ? `${activeModTitle} · ${activeLesson.title}${
+                      hasVideoResume ? ` · Posisi ${formatSecondsMmSs(activeLesson.lastVideoSeconds)}` : ""
+                    }`
                   : "Siap dimulai"}
               </p>
             </div>
@@ -87,7 +101,7 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
               onClick={() => onOpenCourse(heroCourse.id)}
               className="bg-[#f7e49c] hover:bg-[#ecd47e] text-[#1c3529] font-bold text-[13px] leading-[1.25] px-[14px] py-[11px] rounded-[10px] inline-flex items-center gap-[10px] transition-colors cursor-pointer"
             >
-              <span>{heroProg.done === 0 ? "Mulai belajar" : "Lanjutkan materi"}</span>
+              <span>{ctaLabel}</span>
               <img src="/assets/ikon-arrow-cta.svg" width={17} height={17} className="svg-exact w-[17px] h-[17px]" alt="" />
             </button>
           </div>

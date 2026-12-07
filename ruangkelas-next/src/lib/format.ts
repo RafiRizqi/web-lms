@@ -78,6 +78,16 @@ export function getTaskVisuals(category: string) {
   return { iconDesktop: "/assets/ikon-task-teal.svg", iconMobile: "/assets/ikon-task-teal-mobile.svg" };
 }
 
+export function formatSecondsMmSs(rawSeconds: number): string {
+  const total = Math.max(0, Math.floor(Number.isFinite(rawSeconds) ? rawSeconds : 0));
+  const hrs = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const mm = String(mins).padStart(2, "0");
+  const ss = String(secs).padStart(2, "0");
+  return hrs > 0 ? `${hrs}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
 export function getToneClasses(tone: string): string {
   if (tone === "amber") return "bg-[#faecd6] text-[#8a541e]";
   if (tone === "indigo") return "bg-[#eaecf5] text-[#3f467a]";

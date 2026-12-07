@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { CONTENT_TYPE_META } from "@/lib/drip";
+import { formatSecondsMmSs } from "@/lib/format";
 import { CourseDiscussionTab } from "@/components/shared/CourseDiscussionTab";
 import { LessonContentRenderer } from "@/components/shared/LessonContentRenderer";
 import { getCourseProgress } from "./SiswaDasbor";
@@ -46,9 +47,12 @@ export function SiswaMateri({
   const [tab, setTab] = useState<CourseTab>("materi");
   const [collapsedModules, setCollapsedModules] = useState<Record<string, boolean>>({});
   const [noteMap, setNoteMap] = useState<Record<string, string>>(data.notes);
+  const [videoPosMap, setVideoPosMap] = useState<Record<string, { seconds: number; duration: number | null }>>({});
+  const [videoSyncState, setVideoSyncState] = useState<"idle" | "saving" | "saved">("idle");
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const timersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const activeLessonIdRef = useRef<string | null>(currentLesson?.id ?? null);
+  const markedActiveRef = useRef<Record<string, boolean>>({});
 
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [answerDraft, setAnswerDraft] = useState("");
@@ -59,9 +63,36 @@ export function SiswaMateri({
   }, [data.notes]);
 
   useEffect(() => {
+    const next: Record<string, { seconds: number; duration: number | null }> = {};
+    for (const c of data.courses) {
+      for (const m of c.modules) {
+        for (const l of m.lessons) {
+          next[l.id] = { seconds: l.lastVideoSeconds, duration: l.videoDurationSecs };
+        }
+      }
+    }
+    setVideoPosMap(next);
+  }, [data.courses]);
+
+  useEffect(() => {
     activeLessonIdRef.current = currentLesson?.id ?? null;
     setSaveStatus("idle");
-  }, [currentLesson?.id]);
+    setVideoSyncState("idle");
+
+    if (
+      currentLesson &&
+      !currentLesson.isLocked &&
+      currentLesson.progressStatus === "not_started" &&
+      !markedActiveRef.current[currentLesson.id]
+    ) {
+      markedActiveRef.current[currentLesson.id] = true;
+      apiFetch(`/api/student/lessons/${encodeURIComponent(currentLesson.id)}/active`, {
+        method: "POST",
+      })
+        .then(() => onRefresh())
+        .catch(() => {});
+    }
+  }, [currentLesson?.id, currentLesson?.isLocked, currentLesson?.progressStatus, onRefresh]);
 
   if (!course) {
     return <div className="p-8 text-center text-[#56635b]">Belum ada kelas tersedia.</div>;
@@ -73,6 +104,65 @@ export function SiswaMateri({
   const courseDiscussions = data.discussions.filter((d) => d.courseId === course.id);
   const courseAnnouncements = data.announcements.filter((a) => a.courseId === course.id);
   const activeTask = courseTasks.find((a) => a.id === openTaskId) ?? null;
+
+  async function handleVideoProgress(
+    lessonId: string,
+    seconds: number,
+    durationSecs: number | null,
+    opts?: { completed?: boolean; immediate?: boolean }
+  ) {
+    setVideoPosMap((prev) => ({
+      ...prev,
+      [lessonId]: {
+        seconds,
+        duration: durationSecs ?? prev[lessonId]?.duration ?? null,
+      },
+    }));
+
+    const payloadObj: Record<string, unknown> = {
+      lastVideoSeconds: seconds,
+    };
+    if (durationSecs !== null) payloadObj.videoDurationSecs = durationSecs;
+    if (opts?.completed) payloadObj.status = "completed";
+    const jsonBody = JSON.stringify(payloadObj);
+
+    const url = `/api/student/lessons/${encodeURIComponent(lessonId)}/progress`;
+    if (
+      opts?.immediate &&
+      typeof document !== "undefined" &&
+      document.visibilityState === "hidden" &&
+      typeof navigator !== "undefined" &&
+      typeof navigator.sendBeacon === "function"
+    ) {
+      const blob = new Blob([jsonBody], { type: "application/json" });
+      navigator.sendBeacon(url, blob);
+      return;
+    }
+
+    if (activeLessonIdRef.current === lessonId) {
+      setVideoSyncState("saving");
+    }
+
+    try {
+      await fetch(url, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: jsonBody,
+        keepalive: Boolean(opts?.immediate),
+      });
+      if (activeLessonIdRef.current === lessonId) {
+        setVideoSyncState("saved");
+      }
+      if (opts?.completed) {
+        await onRefresh();
+        onToast("Video selesai ditonton! Pelajaran otomatis ditandai selesai.");
+      }
+    } catch {
+      if (activeLessonIdRef.current === lessonId) {
+        setVideoSyncState("idle");
+      }
+    }
+  }
 
   async function handleToggleComplete() {
     if (!currentLesson || currentLesson.isLocked) return;
@@ -304,7 +394,9 @@ export function SiswaMateri({
                           {mod.lessons.length > 0 ? (
                             mod.lessons.map((ls, lIdx) => {
                               const active = ls.id === currentLesson.id;
-                              const done = course.completedLessonIds.includes(ls.id);
+                              const done = ls.progressStatus === "completed" || course.completedLessonIds.includes(ls.id);
+                              const inProgress = !done && ls.progressStatus === "in_progress";
+                              const savedSec = videoPosMap[ls.id]?.seconds ?? ls.lastVideoSeconds;
                               const typeMeta = CONTENT_TYPE_META[ls.contentType];
                               return (
                                 <button
@@ -325,12 +417,14 @@ export function SiswaMateri({
                                         ? "bg-[#faecd6] text-[#8a541e]"
                                         : done
                                         ? "bg-[#214a38] text-white"
+                                        : inProgress
+                                        ? "bg-[#faecd6] text-[#8a541e]"
                                         : active
                                         ? "bg-[#fffdf8] text-[#214a38]"
                                         : "bg-[#f5f2e8] text-[#56635b]"
                                     }`}
                                   >
-                                    {ls.isLocked ? "🔒" : done ? "✓" : lIdx + 1}
+                                    {ls.isLocked ? "🔒" : done ? "✓" : inProgress ? "◐" : lIdx + 1}
                                   </span>
                                   <div className="flex-1 min-w-0">
                                     <p
@@ -345,6 +439,11 @@ export function SiswaMateri({
                                         {typeMeta.shortLabel}
                                       </span>
                                       <span className="text-[10px] text-[#56635b]">{ls.duration}</span>
+                                      {ls.contentType === "video" && savedSec > 0 && !ls.isLocked && (
+                                        <span className="px-1.5 py-0.5 rounded-[5px] bg-[#1c3529] text-[#f7e49c] text-[9px] font-bold">
+                                          ▶ {formatSecondsMmSs(savedSec)}
+                                        </span>
+                                      )}
                                     </div>
                                   </div>
                                 </button>
@@ -371,6 +470,33 @@ export function SiswaMateri({
                   <span className={`px-2 py-0.5 rounded-[6px] text-[10px] font-bold ${CONTENT_TYPE_META[currentLesson.contentType].badgeCls}`}>
                     {CONTENT_TYPE_META[currentLesson.contentType].label}
                   </span>
+                  {!currentLesson.isLocked && (
+                    <span
+                      className={`px-2 py-0.5 rounded-[6px] text-[10px] font-bold ${
+                        currentLesson.progressStatus === "completed"
+                          ? "bg-[#214a38] text-white"
+                          : currentLesson.progressStatus === "in_progress"
+                          ? "bg-[#faecd6] text-[#8a541e]"
+                          : "bg-[#fffdf8] border border-[#dfd9c7] text-[#56635b]"
+                      }`}
+                    >
+                      {currentLesson.progressStatus === "completed"
+                        ? "✓ Selesai"
+                        : currentLesson.progressStatus === "in_progress"
+                        ? "◐ Sedang Dipelajari"
+                        : "Belum Dimulai"}
+                    </span>
+                  )}
+                  {!currentLesson.isLocked &&
+                    currentLesson.contentType === "video" &&
+                    (videoPosMap[currentLesson.id]?.seconds ?? currentLesson.lastVideoSeconds) > 0 && (
+                      <span className="px-2 py-0.5 rounded-[6px] bg-[#1c3529] text-[#f7e49c] text-[10px] font-bold">
+                        Lanjut dari{" "}
+                        {formatSecondsMmSs(
+                          videoPosMap[currentLesson.id]?.seconds ?? currentLesson.lastVideoSeconds
+                        )}
+                      </span>
+                    )}
                 </div>
                 <h2 className="font-bold text-[20px] md:text-[24px] leading-[1.25] text-[#1e2c25] mt-1.5">
                   {currentLesson.title}
@@ -418,10 +544,17 @@ export function SiswaMateri({
               ) : (
                 <div className="p-[20px] md:p-[24px] flex flex-col gap-5">
                   <LessonContentRenderer
+                    lessonId={currentLesson.id}
                     contentType={currentLesson.contentType}
                     contentBody={currentLesson.contentBody}
                     mediaUrl={currentLesson.mediaUrl}
                     title={currentLesson.title}
+                    initialVideoSeconds={videoPosMap[currentLesson.id]?.seconds ?? currentLesson.lastVideoSeconds}
+                    videoDurationSecs={videoPosMap[currentLesson.id]?.duration ?? currentLesson.videoDurationSecs}
+                    syncState={videoSyncState}
+                    onVideoProgress={(sec, dur, opts) =>
+                      handleVideoProgress(currentLesson.id, sec, dur, opts)
+                    }
                   />
 
                   {currentLesson.points.length > 0 && (

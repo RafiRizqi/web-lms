@@ -128,10 +128,14 @@ model Lesson {
 }
 
 model LessonProgress {
-  userId      Int    @map("user_id")
-  courseId    String @map("course_id")
-  lessonId    String @map("lesson_id")
-  completedAt String @map("completed_at")
+  userId            Int      @map("user_id")
+  courseId          String   @map("course_id")
+  lessonId          String   @map("lesson_id")
+  status            String   @default("in_progress") // "in_progress" | "completed"
+  lastVideoSeconds  Int      @default(0) @map("last_video_seconds")
+  videoDurationSecs Int?     @map("video_duration_seconds")
+  completedAt       String?  @map("completed_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -139,6 +143,7 @@ model LessonProgress {
 
   @@id([userId, lessonId])
   @@index([courseId, userId])
+  @@index([courseId, userId, status])
   @@map("lesson_progress")
 }
 

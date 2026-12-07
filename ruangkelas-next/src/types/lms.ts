@@ -59,6 +59,8 @@ export interface DiscussionPostItem {
 }
 
 // --- LEVEL 3: LESSON ---
+export type LessonProgressStatus = "not_started" | "in_progress" | "completed";
+
 export interface LessonItem {
   id: string;
   moduleId: string;
@@ -97,6 +99,10 @@ export interface SiswaLesson {
   lockReasons: string[];
   prerequisiteLessonId: string | null;
   prerequisiteLessonTitle: string | null;
+  progressStatus: LessonProgressStatus;
+  lastVideoSeconds: number;
+  videoDurationSecs: number | null;
+  completedAt: string | null;
 }
 
 // --- SISWA ---
@@ -127,6 +133,7 @@ export interface SiswaCourse {
   instructor: string;
   lastLessonId: string | null;
   completedLessonIds: string[];
+  inProgressLessonIds: string[];
   totalLessons: number;
   modules: SiswaModule[];
 }
