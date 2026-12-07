@@ -23,7 +23,7 @@ interface Props {
   onSelectGuruClass: (classId: string) => void;
   onSelectGuruTask: (taskId: string) => void;
   onSelectSiswaCourse: (courseId: string) => void;
-  onSelectSiswaModule: (courseId: string, moduleId: string) => void;
+  onSelectSiswaLesson: (courseId: string, lessonId: string, isLocked?: boolean) => void;
 }
 
 export function SearchBar({
@@ -37,7 +37,7 @@ export function SearchBar({
   onSelectGuruClass,
   onSelectGuruTask,
   onSelectSiswaCourse,
-  onSelectSiswaModule,
+  onSelectSiswaLesson,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -140,19 +140,21 @@ export function SearchBar({
         );
       data.courses.forEach((c) => {
         c.modules.forEach((m) => {
-          if (m.title.toLowerCase().includes(q)) {
-            hits.push({
-              key: `sm-${m.id}`,
-              label: m.title,
-              sub: c.title,
-              badge: "Modul",
-              badgeCls: "text-[#56635b]",
-              onClick: () => {
-                onOpenChange(false);
-                onSelectSiswaModule(c.id, m.id);
-              },
-            });
-          }
+          m.lessons.forEach((l) => {
+            if (l.title.toLowerCase().includes(q) || m.title.toLowerCase().includes(q)) {
+              hits.push({
+                key: `sl-${l.id}`,
+                label: l.title,
+                sub: `${c.title} · ${m.title}`,
+                badge: l.isLocked ? "🔒 Pelajaran" : "Pelajaran",
+                badgeCls: l.isLocked ? "text-[#8a541e]" : "text-[#56635b]",
+                onClick: () => {
+                  onOpenChange(false);
+                  onSelectSiswaLesson(c.id, l.id, l.isLocked);
+                },
+              });
+            }
+          });
         });
       });
     }

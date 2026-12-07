@@ -88,7 +88,7 @@ export function SiswaKelas({ data, tab, onChangeTab, onOpenCourse }: Props) {
                   <div>
                     <h3 className="font-bold text-[16px] leading-[1.25] text-[#1e2c25]">{c.title}</h3>
                     <p className="text-[12px] text-[#56635b] mt-1">
-                      Pengajar: <strong className="text-[#1e2c25]">{c.instructor}</strong> · {c.duration}
+                      Pengajar: <strong className="text-[#1e2c25]">{c.instructor}</strong> · {c.modules.length} modul · {c.duration}
                     </p>
                   </div>
 
@@ -98,7 +98,7 @@ export function SiswaKelas({ data, tab, onChangeTab, onOpenCourse }: Props) {
                       <span className="font-bold text-[13px] text-[#1e2c25]">
                         {prog.done}/{prog.total}
                       </span>
-                      <span className="text-[10px] text-[#56635b] font-medium">Modul</span>
+                      <span className="text-[10px] text-[#56635b] font-medium">Pelajaran</span>
                     </div>
                     <div className="flex flex-col border-x border-[#dfd9c7]">
                       <span className={`font-bold text-[13px] ${pendingTasks > 0 ? "text-[#8a541e]" : "text-[#1e2c25]"}`}>

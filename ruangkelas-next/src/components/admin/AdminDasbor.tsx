@@ -58,7 +58,7 @@ export function AdminDasbor({ data, onNavigate, onOpenUserModal, onOpenCourseMod
             {s.totalUsers} akun aktif · {s.totalCourses} kelas berjalan
           </h2>
           <p className="font-normal text-[13px] md:text-[14px] leading-[1.25] text-[#dce6dd]">
-            {s.adminCount} Admin · {s.guruCount} Guru · {s.siswaCount} Siswa · {s.totalModules} Modul · {s.totalAssignments} Tugas
+            {s.adminCount} Admin · {s.guruCount} Guru · {s.siswaCount} Siswa · {s.totalModules} Modul · {s.totalLessons} Pelajaran · {s.totalAssignments} Tugas
           </p>
           <div className="flex flex-wrap gap-2 mt-1">
             <button
@@ -201,7 +201,7 @@ export function AdminDasbor({ data, onNavigate, onOpenUserModal, onOpenCourseMod
                     <div className="flex-1 min-w-0">
                       <p className="font-bold text-[13px] text-[#1e2c25] truncate">{c.title}</p>
                       <p className="text-[11px] text-[#56635b] truncate">
-                        {c.teacherShortName} · {c.studentCount} siswa · {c.moduleCount} modul
+                        {c.teacherShortName} · {c.studentCount} siswa · {c.moduleCount} modul · {c.lessonCount} pelajaran
                       </p>
                     </div>
                     <img src="/assets/ikon-chevron-guru.svg" width={16} height={16} className="svg-exact w-[16px] h-[16px] shrink-0" alt="" />

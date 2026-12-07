@@ -12,13 +12,16 @@ function hashPassword(password: string): string {
 export async function seedCleanDatabase(client: PrismaClient, forceReset = false) {
   if (forceReset) {
     await client.$transaction([
+      client.discussionReply.deleteMany(),
+      client.discussionPost.deleteMany(),
       client.announcement.deleteMany(),
       client.schedule.deleteMany(),
       client.submission.deleteMany(),
       client.assignment.deleteMany(),
       client.lessonNote.deleteMany(),
-      client.moduleProgress.deleteMany(),
+      client.lessonProgress.deleteMany(),
       client.enrollment.deleteMany(),
+      client.lesson.deleteMany(),
       client.module.deleteMany(),
       client.course.deleteMany(),
       client.session.deleteMany(),
@@ -68,116 +71,223 @@ export async function seedCleanDatabase(client: PrismaClient, forceReset = false
       id: courseId,
       title: "Dasar Desain Antarmuka",
       category: "DESAIN",
-      coverBg: "#ddf1e9",
-      catColor: "#11614f",
+      coverBg: "#e5efe7",
+      catColor: "#214a38",
       motifDesktop: "/assets/motif-desain.svg",
       motifMobile: "/assets/motif-desain-mobile.svg",
       icon: "/assets/ikon-class-design.svg",
       duration: "4 Jam 30 Menit",
       description:
-        "Pelajari prinsip dasar perancangan antarmuka digital yang bersih, terstruktur, dan nyaman digunakan pada desktop maupun perangkat seluler.",
+        "Pelajari prinsip dasar perancangan antarmuka digital melalui struktur kelas bertahap: teks Markdown, video penjelasan, panduan PDF, dan praktik interaktif.",
       teacherId: guru.id,
     },
   });
+
+  const unlockThreeDaysLater = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+
+  // Level 2: Module / Section
+  await client.module.create({
+    data: {
+      id: "mod-fondasi",
+      courseId,
+      sortOrder: 1,
+      title: "Fondasi UI & UX",
+      description: "Konsep dasar antarmuka digital, keterbacaan, dan hierarki visual.",
+      dripMode: "none",
+      unlockAt: null,
+      requirePrevious: false,
+    },
+  });
+
+  await client.module.create({
+    data: {
+      id: "mod-grid-komponen",
+      courseId,
+      sortOrder: 2,
+      title: "Grid, Layout & Komponen",
+      description: "Panduan grid 12 kolom dan eksplorasi komponen UI interaktif secara bertahap.",
+      dripMode: "none",
+      unlockAt: null,
+      requirePrevious: false,
+    },
+  });
+
+  await client.module.create({
+    data: {
+      id: "mod-evaluasi",
+      courseId,
+      sortOrder: 3,
+      title: "Studi Kasus & Evaluasi Akhir",
+      description: "Materi lanjutan yang terbuka bertahap sesuai jadwal rilis kelas.",
+      dripMode: "schedule",
+      unlockAt: unlockThreeDaysLater,
+      requirePrevious: false,
+    },
+  });
+
+  // Level 3: Lessons (Markdown, Video, PDF, Embed + Drip Content)
+  const lessonsData = [
+    {
+      id: "ls-1-1",
+      moduleId: "mod-fondasi",
+      sortOrder: 1,
+      title: "Pengenalan UI & UX",
+      duration: "25 Menit",
+      summary: "Memahami peran antarmuka visual (UI) dan pengalaman pengguna (UX) pada aplikasi belajar.",
+      contentType: "markdown",
+      mediaUrl: null,
+      contentBody: [
+        "## Apa Perbedaan UI dan UX?",
+        "",
+        "**User Interface (UI)** berfokus pada tampilan visual yang dilihat dan disentuh pengguna—mulai dari tipografi, palet warna, tombol aksi, hingga tata letak kartu.",
+        "",
+        "**User Experience (UX)** mencakup alur menyeluruh yang memastikan pengguna memahami fungsi tiap elemen dengan cepat dan bebas kebingungan.",
+        "",
+        "### Prinsip Utama",
+        "- Jaga **kontras teks** agar nyaman dibaca pada desktop maupun ponsel.",
+        "- Tonjolkan **1 aksi prioritas** di setiap bagian layar.",
+        "- Susun navigasi dengan struktur hierarki yang konsisten.",
+        "",
+        "> Catatan penting: Sebelum memilih warna atau ikon, tuliskan dulu tugas utama yang harus diselesaikan pengguna pada layar tersebut.",
+      ].join("\n"),
+      points: [
+        "UI berfokus pada kejelasan visual dan konsistensi komponen.",
+        "UX memastikan alur belajar terasa ringkas dan mudah dipahami.",
+        "Keduanya saling melengkapi pada setiap tahap perancangan.",
+      ],
+      tip: "Tip desain: Gunakan maksimal 2–3 tingkatan penekanan agar mata siswa langsung tertuju pada informasi inti.",
+      dripMode: "none",
+      unlockAt: null,
+      requirePrevious: false,
+    },
+    {
+      id: "ls-1-2",
+      moduleId: "mod-fondasi",
+      sortOrder: 2,
+      title: "Video: Prinsip Hierarki Visual",
+      duration: "35 Menit",
+      summary: "Menonton pemaparan visual tentang pengaturan ukuran huruf, kontras, dan jarak antar elemen.",
+      contentType: "video",
+      mediaUrl: "https://www.youtube.com/watch?v=qZWDQI3S2bY",
+      contentBody: [
+        "### Catatan Pendamping Video",
+        "Perhatikan bagaimana pengajar mengatur tiga elemen utama pada layar:",
+        "1. **Skala Tipografi** antara judul utama, subjudul, dan teks isi.",
+        "2. **Kontras Latar & Teks** supaya catatan panjang tidak melelahkan mata.",
+        "3. **Spasi (Whitespace)** sebagai pemisah alami tanpa terlalu banyak garis batas.",
+        "",
+        "Setelah menonton, tandai pelajaran ini selesai untuk membuka **Panduan Sistem Grid 12 Kolom (PDF)** di Modul 2.",
+      ].join("\n"),
+      points: [
+        "Gunakan ukuran huruf yang kontras antara judul (24–32px) dan isi (14px).",
+        "Kelompokkan elemen terkait dengan celah yang seragam.",
+        "Selesaikan pelajaran ini sebagai prasyarat ke Modul 2.",
+      ],
+      tip: "Tip video: Catat poin penting langsung pada kolom Catatan Pribadi di bawah sambil menonton.",
+      dripMode: "none",
+      unlockAt: null,
+      requirePrevious: false,
+    },
+    {
+      id: "ls-2-1",
+      moduleId: "mod-grid-komponen",
+      sortOrder: 1,
+      title: "Panduan Sistem Grid 12 Kolom (PDF)",
+      duration: "40 Menit",
+      summary: "Dokumen panduan grid responsif 12 kolom untuk desktop, 8 kolom tablet, dan 4 kolom ponsel.",
+      contentType: "pdf",
+      mediaUrl: "/assets/panduan-grid-12-kolom.pdf",
+      contentBody: [
+        "Baca dokumen PDF di atas atau unduh sebagai referensi saat menyusun tata letak halaman dasbor dan ruang kelas.",
+      ].join("\n"),
+      points: [
+        "Desktop menggunakan 12 kolom dengan celah 24px.",
+        "Tablet (834px) menyusut ke 8 kolom atau 2 kolom kartu.",
+        "Ponsel (390px) menumpuk konten secara vertikal dengan padding nyaman.",
+      ],
+      tip: "Tip grid: Gunakan kelipatan spasi 4px atau 8px agar seluruh komponen sejajar rapi.",
+      dripMode: "prerequisite",
+      unlockAt: null,
+      requirePrevious: true,
+    },
+    {
+      id: "ls-2-2",
+      moduleId: "mod-grid-komponen",
+      sortOrder: 2,
+      title: "Eksplorasi Komponen Interaktif (Embed)",
+      duration: "45 Menit",
+      summary: "Simulasi langsung tombol, kartu, dan state hover/fokus melalui pratinjau eksternal tersemat.",
+      contentType: "embed",
+      mediaUrl: "https://codepen.io/team/codepen/embed/PNaGbb?default-tab=result",
+      contentBody: [
+        "### Panduan Eksplorasi",
+        "- Amati perubahan gaya saat tombol berada dalam kondisi *hover*, *focus*, dan *disabled*.",
+        "- Jika frame terblokir jaringan sekolah, klik tombol **Buka di Tab Baru** di kanan atas pemutar embed.",
+      ].join("\n"),
+      points: [
+        "Komponen konsisten mempercepat pemahaman siswa.",
+        "Setiap tombol wajib memiliki status hover, fokus, dan nonaktif yang jelas.",
+      ],
+      tip: "Tip komponen: Audit seluruh tombol aksi agar memakai radius dan padding yang seragam.",
+      dripMode: "prerequisite",
+      unlockAt: null,
+      requirePrevious: true,
+    },
+    {
+      id: "ls-3-1",
+      moduleId: "mod-evaluasi",
+      sortOrder: 1,
+      title: "Review Studi Kasus & Checklist Produksi",
+      duration: "50 Menit",
+      summary: "Evaluasi akhir gabungan jadwal rilis dan penyelesaian seluruh materi sebelumnya.",
+      contentType: "markdown",
+      mediaUrl: null,
+      contentBody: [
+        "## Checklist Evaluasi Akhir",
+        "- Pastikan seluruh materi di Modul 1 dan Modul 2 telah ditandai selesai.",
+        "- Periksa responsivitas halaman pada ukuran desktop, tablet, dan ponsel.",
+        "- Kumpulkan tugas **Wireframe Halaman Beranda** pada tab Tugas Kelas.",
+      ].join("\n"),
+      points: [
+        "Terbuka bertahap sesuai jadwal rilis modul dan penyelesaian materi sebelumnya.",
+        "Merangkum seluruh praktik UI/UX dari awal hingga akhir kelas.",
+      ],
+      tip: "Tip evaluasi: Gunakan checklist ini sebelum mengirimkan proyek akhir ke guru.",
+      dripMode: "both",
+      unlockAt: unlockThreeDaysLater,
+      requirePrevious: true,
+    },
+  ];
+
+  for (const l of lessonsData) {
+    await client.lesson.create({
+      data: {
+        id: l.id,
+        moduleId: l.moduleId,
+        courseId,
+        sortOrder: l.sortOrder,
+        title: l.title,
+        duration: l.duration,
+        summary: l.summary,
+        contentType: l.contentType,
+        contentBody: l.contentBody,
+        mediaUrl: l.mediaUrl,
+        pointsJson: JSON.stringify(l.points),
+        tip: l.tip,
+        dripMode: l.dripMode,
+        unlockAt: l.unlockAt,
+        requirePrevious: l.requirePrevious,
+      },
+    });
+  }
 
   await client.enrollment.create({
     data: {
       courseId,
       studentId: siswa.id,
-      lastModuleId: "da-1",
+      lastLessonId: "ls-1-1",
     },
   });
-
-  const modulesData = [
-    {
-      id: "da-1",
-      sortOrder: 1,
-      title: "Pengenalan UI & UX",
-      duration: "35 Menit",
-      summary:
-        "Memahami perbedaan peran antarmuka visual (UI) dan pengalaman pengguna (UX) dalam membangun produk digital.",
-      paragraphs: [
-        "Desain antarmuka (UI) berfokus pada tampilan visual, tombol, warna, tipografi, dan tata letak yang dilihat pengguna di layar. Sementara itu, pengalaman pengguna (UX) mencakup keseluruhan alur dan kenyamanan saat pengguna mencapai tujuannya.",
-        "Antarmuka yang baik tidak hanya terlihat rapi, tetapi juga membantu pengguna memahami fungsi setiap elemen tanpa kebingungan.",
-      ],
-      points: [
-        "UI berfokus pada kejelasan visual dan konsistensi komponen.",
-        "UX memastikan alur tugas terasa ringkas dan bebas hambatan.",
-        "Keduanya saling melengkapi pada setiap tahap perancangan.",
-      ],
-      tip: "Tip desain: Sebelum memilih warna atau ikon, tuliskan dulu aksi utama yang harus dilakukan pengguna pada layar tersebut.",
-    },
-    {
-      id: "da-2",
-      sortOrder: 2,
-      title: "Grid dan tata letak",
-      duration: "45 Menit",
-      summary:
-        "Menyusun sistem grid 12 kolom serta jarak antar kartu agar tampilan tetap rapi di desktop, tablet, dan ponsel.",
-      paragraphs: [
-        "Sistem grid bertindak sebagai kerangka tak terlihat yang menjaga keselarasan antar elemen. Pada layar desktop, grid membantu membagi ruang antara navigasi samping, area utama, dan panel agenda.",
-        "Saat layar mengecil ke tablet atau ponsel, kolom yang sejajar dapat menyusun diri secara vertikal agar keterbacaan tetap terjaga.",
-      ],
-      points: [
-        "Gunakan kelipatan spasi yang konsisten (misal 8px, 12px, 16px, 24px).",
-        "Pertahankan batas padding luar yang nyaman di tiap ukuran layar.",
-        "Uji tata letak pada lebar 1440px, 834px, dan 390px.",
-      ],
-      tip: "Tip tata letak: Kelompokkan kartu dengan celah (gap) yang seragam agar ritme halaman terasa tenang.",
-    },
-    {
-      id: "da-3",
-      sortOrder: 3,
-      title: "Hierarki visual & warna",
-      duration: "40 Menit",
-      summary:
-        "Mengatur kontras warna, bobot tipografi, dan penekanan tombol aksi agar mata pengguna langsung menemukan hal terpenting.",
-      paragraphs: [
-        "Hierarki visual memandu perhatian pengguna dari informasi paling penting ke detail pendukung. Penggunaan ukuran huruf, ketebalan teks, serta kontras latar dan teks membuat layar cepat dipindai.",
-        "Batasi palet warna utama agar halaman tetap fokus: satu warna utama untuk aksi prioritas, satu warna aksen, dan beberapa nada netral.",
-      ],
-      points: [
-        "Pastikan kontras teks terhadap latar memenuhi standar keterbacaan.",
-        "Gunakan warna paling menonjol hanya untuk 1 aksi utama di tiap bagian.",
-        "Bedakan judul, subjudul, dan teks penjelasan dengan ukuran yang jelas.",
-      ],
-      tip: "Tip warna: Jika semua elemen berwarna mencolok, tidak ada satu pun elemen yang benar-benar menonjol.",
-    },
-    {
-      id: "da-4",
-      sortOrder: 4,
-      title: "Komponen & konsistensi",
-      duration: "50 Menit",
-      summary:
-        "Membangun komponen tombol, kartu, lencana, dan formulir yang dapat digunakan ulang di seluruh halaman aplikasi.",
-      paragraphs: [
-        "Konsistensi mempercepat pemahaman pengguna karena pola yang sama berperilaku sama di setiap halaman. Radius sudut, warna batas kartu, dan gaya tombol sebaiknya distandardisasi.",
-        "Dengan komponen terstruktur, tim pengembang dan pengajar dapat menambah fitur baru tanpa merusak keserasian tampilan.",
-      ],
-      points: [
-        "Definisikan gaya baku untuk tombol utama, sekunder, dan berbahaya.",
-        "Gunakan pola kartu yang sama untuk menampilkan kelas, tugas, dan jadwal.",
-        "Dokumentasikan status hover, fokus, dan nonaktif pada setiap tombol.",
-      ],
-      tip: "Tip komponen: Audit seluruh halaman untuk memastikan tidak ada ukuran font atau warna batas yang menyimpang.",
-    },
-  ];
-
-  for (const m of modulesData) {
-    await client.module.create({
-      data: {
-        id: m.id,
-        courseId,
-        sortOrder: m.sortOrder,
-        title: m.title,
-        duration: m.duration,
-        summary: m.summary,
-        paragraphsJson: JSON.stringify(m.paragraphs),
-        pointsJson: JSON.stringify(m.points),
-        tip: m.tip,
-      },
-    });
-  }
 
   await client.assignment.create({
     data: {
@@ -210,7 +320,7 @@ export async function seedCleanDatabase(client: PrismaClient, forceReset = false
 if (require.main === module) {
   seedCleanDatabase(prisma)
     .then(() => {
-      console.log("Seed selesai: 1 Admin, 1 Guru, 1 Siswa, 1 Kelas + 4 Modul.");
+      console.log("Seed selesai: 1 Admin, 1 Guru, 1 Siswa, 1 Kelas, 3 Modul, 5 Pelajaran (Markdown/Video/PDF/Embed + Drip).");
     })
     .catch((err) => {
       console.error(err);

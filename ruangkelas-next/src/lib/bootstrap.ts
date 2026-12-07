@@ -1,19 +1,56 @@
 import { prisma } from "@/lib/prisma";
+import { evaluateCourseDrip, normalizeContentType, normalizeDripMode } from "@/lib/drip";
 import { formatDateLabelId, getTaskVisuals, safeJsonParse } from "@/lib/format";
 import type {
   AdminBootstrap,
+  AdminModuleItem,
   AuthUser,
   BootstrapPayload,
   GuruBootstrap,
+  LessonItem,
   Role,
   SiswaBootstrap,
 } from "@/types/lms";
+
+function mapAdminLesson(l: {
+  id: string;
+  moduleId: string;
+  sortOrder: number;
+  title: string;
+  duration: string;
+  summary: string;
+  contentType: string;
+  contentBody: string;
+  mediaUrl: string | null;
+  pointsJson: string;
+  tip: string | null;
+  dripMode: string;
+  unlockAt: Date | null;
+  requirePrevious: boolean;
+}): LessonItem {
+  return {
+    id: l.id,
+    moduleId: l.moduleId,
+    sortOrder: l.sortOrder,
+    title: l.title,
+    duration: l.duration,
+    summary: l.summary,
+    contentType: normalizeContentType(l.contentType),
+    contentBody: l.contentBody,
+    mediaUrl: l.mediaUrl ?? "",
+    points: safeJsonParse<string[]>(l.pointsJson, []),
+    tip: l.tip ?? "",
+    dripMode: normalizeDripMode(l.dripMode),
+    unlockAt: l.unlockAt ? l.unlockAt.toISOString() : null,
+    requirePrevious: l.requirePrevious,
+  };
+}
 
 export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPayload> {
   const dateLabel = formatDateLabelId();
 
   if (user.role === "admin") {
-    const [users, courses, modules, enrollments, assignments, schedules, announcements, totalSubmissions] =
+    const [users, courses, modules, lessons, enrollments, assignments, schedules, announcements, totalSubmissions] =
       await Promise.all([
         prisma.user.findMany({ orderBy: [{ role: "asc" }, { fullName: "asc" }] }),
         prisma.course.findMany({
@@ -21,6 +58,7 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
           orderBy: { title: "asc" },
         }),
         prisma.module.findMany({ orderBy: { sortOrder: "asc" } }),
+        prisma.lesson.findMany({ orderBy: { sortOrder: "asc" } }),
         prisma.enrollment.findMany(),
         prisma.assignment.findMany({
           include: {
@@ -50,10 +88,26 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
       return diff !== 0 ? diff : a.fullName.localeCompare(b.fullName);
     });
 
-    const modulesByCourse = new Map<string, typeof modules>();
+    const lessonsByModule = new Map<string, LessonItem[]>();
+    for (const l of lessons) {
+      const list = lessonsByModule.get(l.moduleId) ?? [];
+      list.push(mapAdminLesson(l));
+      lessonsByModule.set(l.moduleId, list);
+    }
+
+    const modulesByCourse = new Map<string, AdminModuleItem[]>();
     for (const m of modules) {
       const list = modulesByCourse.get(m.courseId) ?? [];
-      list.push(m);
+      list.push({
+        id: m.id,
+        sortOrder: m.sortOrder,
+        title: m.title,
+        description: m.description,
+        dripMode: normalizeDripMode(m.dripMode),
+        unlockAt: m.unlockAt ? m.unlockAt.toISOString() : null,
+        requirePrevious: m.requirePrevious,
+        lessons: lessonsByModule.get(m.id) ?? [],
+      });
       modulesByCourse.set(m.courseId, list);
     }
 
@@ -74,6 +128,7 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
         siswaCount: sortedUsers.filter((u) => u.role === "siswa").length,
         totalCourses: courses.length,
         totalModules: modules.length,
+        totalLessons: lessons.length,
         totalAssignments: assignments.length,
         totalSubmissions,
         totalSchedules: schedules.length,
@@ -89,6 +144,7 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
       courses: courses.map((c) => {
         const cMods = modulesByCourse.get(c.id) ?? [];
         const enrolledIds = enrolledByCourse.get(c.id) ?? [];
+        const lessonCount = cMods.reduce((sum, m) => sum + m.lessons.length, 0);
         return {
           id: c.id,
           title: c.title,
@@ -104,16 +160,8 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
           enrolledStudentIds: enrolledIds,
           studentCount: enrolledIds.length,
           moduleCount: cMods.length,
-          modules: cMods.map((m) => ({
-            id: m.id,
-            sortOrder: m.sortOrder,
-            title: m.title,
-            duration: m.duration,
-            summary: m.summary,
-            paragraphs: safeJsonParse<string[]>(m.paragraphsJson, []),
-            points: safeJsonParse<string[]>(m.pointsJson, []),
-            tip: m.tip ?? "",
-          })),
+          lessonCount,
+          modules: cMods,
         };
       }),
       assignments: assignments.map((a) => ({
@@ -160,7 +208,12 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
         course: {
           include: {
             teacher: { select: { name: true } },
-            modules: { orderBy: { sortOrder: "asc" } },
+            modules: {
+              orderBy: { sortOrder: "asc" },
+              include: {
+                lessons: { orderBy: { sortOrder: "asc" } },
+              },
+            },
           },
         },
       },
@@ -170,7 +223,7 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
     const enrolledCourseIds = enrollments.map((e) => e.courseId);
 
     const [progressRows, notesRows, assignments, submissions, schedules, announcements, discussions] = await Promise.all([
-      prisma.moduleProgress.findMany({ where: { userId: user.id } }),
+      prisma.lessonProgress.findMany({ where: { userId: user.id } }),
       prisma.lessonNote.findMany({ where: { userId: user.id } }),
       enrolledCourseIds.length > 0
         ? prisma.assignment.findMany({
@@ -214,10 +267,11 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
 
     const notesMap: Record<string, string> = {};
     for (const n of notesRows) {
-      notesMap[n.moduleId] = n.note;
+      notesMap[n.lessonId] = n.note;
     }
 
     const subsByAssign = new Map(submissions.map((s) => [s.assignmentId, s]));
+    const now = new Date();
 
     const payload: SiswaBootstrap = {
       user,
@@ -226,7 +280,55 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
         const c = e.course;
         const completedIds = progressRows
           .filter((p) => p.courseId === c.id)
-          .map((p) => p.moduleId);
+          .map((p) => p.lessonId);
+        const drip = evaluateCourseDrip(c.modules, completedIds, now);
+
+        const mappedModules = c.modules.map((m) => {
+          const mStatus = drip.moduleStatus.get(m.id);
+          return {
+            id: m.id,
+            sortOrder: m.sortOrder,
+            title: m.title,
+            description: m.description,
+            dripMode: normalizeDripMode(m.dripMode),
+            unlockAt: m.unlockAt ? m.unlockAt.toISOString() : null,
+            requirePrevious: m.requirePrevious,
+            isLocked: mStatus?.isLocked ?? false,
+            lockReasons: mStatus?.lockReasons ?? [],
+            lessons: m.lessons.map((l) => {
+              const lStatus = drip.lessonStatus.get(l.id);
+              const isLocked = lStatus?.isLocked ?? false;
+              return {
+                id: l.id,
+                moduleId: l.moduleId,
+                sortOrder: l.sortOrder,
+                title: l.title,
+                duration: l.duration,
+                summary: l.summary,
+                contentType: normalizeContentType(l.contentType),
+                contentBody: isLocked ? "" : l.contentBody,
+                mediaUrl: isLocked ? null : l.mediaUrl,
+                points: isLocked ? [] : safeJsonParse<string[]>(l.pointsJson, []),
+                tip: isLocked ? null : l.tip,
+                dripMode: normalizeDripMode(l.dripMode),
+                unlockAt: l.unlockAt ? l.unlockAt.toISOString() : null,
+                requirePrevious: l.requirePrevious,
+                isLocked,
+                lockedBySchedule: lStatus?.lockedBySchedule ?? false,
+                lockedByPrerequisite: lStatus?.lockedByPrerequisite ?? false,
+                lockReasons: lStatus?.lockReasons ?? [],
+                prerequisiteLessonId: lStatus?.prerequisiteLessonId ?? null,
+                prerequisiteLessonTitle: lStatus?.prerequisiteLessonTitle ?? null,
+              };
+            }),
+          };
+        });
+
+        const flatLessons = mappedModules.flatMap((m) => m.lessons);
+        const existingLast = flatLessons.find((l) => l.id === e.lastLessonId && !l.isLocked);
+        const firstUnlocked = flatLessons.find((l) => !l.isLocked);
+        const defaultLessonId = existingLast?.id ?? firstUnlocked?.id ?? flatLessons[0]?.id ?? null;
+
         return {
           id: c.id,
           title: c.title,
@@ -239,17 +341,10 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
           duration: c.duration,
           description: c.description,
           instructor: c.teacher.name,
-          lastModuleId: e.lastModuleId ?? c.modules[0]?.id ?? null,
-          completedModuleIds: completedIds,
-          modules: c.modules.map((m) => ({
-            id: m.id,
-            title: m.title,
-            duration: m.duration,
-            summary: m.summary,
-            paragraphs: safeJsonParse<string[]>(m.paragraphsJson, []),
-            points: safeJsonParse<string[]>(m.pointsJson, []),
-            tip: m.tip,
-          })),
+          lastLessonId: defaultLessonId,
+          completedLessonIds: completedIds,
+          totalLessons: flatLessons.length,
+          modules: mappedModules,
         };
       }),
       notes: notesMap,
@@ -325,7 +420,10 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
   const teacherCourses = await prisma.course.findMany({
     where: { teacherId: user.id },
     include: {
-      modules: { orderBy: { sortOrder: "asc" } },
+      modules: {
+        orderBy: { sortOrder: "asc" },
+        include: { lessons: { orderBy: { sortOrder: "asc" } } },
+      },
       enrollments: {
         include: { student: { select: { id: true, fullName: true, email: true } } },
         orderBy: { student: { fullName: "asc" } },
@@ -338,10 +436,10 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
 
   const [progressGroups, assignments, schedules, announcements, discussions] = await Promise.all([
     teacherCourseIds.length > 0
-      ? prisma.moduleProgress.groupBy({
+      ? prisma.lessonProgress.groupBy({
           by: ["courseId", "userId"],
           where: { courseId: { in: teacherCourseIds } },
-          _count: { moduleId: true },
+          _count: { lessonId: true },
         })
       : Promise.resolve([]),
     teacherCourseIds.length > 0
@@ -391,26 +489,26 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
 
   const progressMap = new Map<string, number>();
   for (const g of progressGroups) {
-    progressMap.set(`${g.courseId}::${g.userId}`, g._count.moduleId);
+    progressMap.set(`${g.courseId}::${g.userId}`, g._count.lessonId);
   }
 
   const enrolledSetByCourse = new Map<string, Set<number>>();
   const classes = teacherCourses.map((c) => {
     const enrolledSet = new Set(c.enrollments.map((e) => e.studentId));
     enrolledSetByCourse.set(c.id, enrolledSet);
-    const totalMods = c.modules.length;
+    const totalLessons = c.modules.reduce((sum, m) => sum + m.lessons.length, 0);
 
     const roster = c.enrollments.map((e) => {
-      const doneModules = progressMap.get(`${c.id}::${e.studentId}`) ?? 0;
-      const progress = totalMods > 0 ? Math.round((doneModules / totalMods) * 100) : 0;
+      const doneLessons = progressMap.get(`${c.id}::${e.studentId}`) ?? 0;
+      const progress = totalLessons > 0 ? Math.round((doneLessons / totalLessons) * 100) : 0;
       return {
         id: e.student.id,
         name: e.student.fullName,
         email: e.student.email,
-        doneModules,
-        totalModules: totalMods,
+        doneLessons,
+        totalLessons,
         progress,
-        status: (progress === 100 ? "Selesai" : "Aktif") as "Selesai" | "Aktif",
+        status: (progress === 100 && totalLessons > 0 ? "Selesai" : "Aktif") as "Selesai" | "Aktif",
       };
     });
 
@@ -428,16 +526,17 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
       description: c.description,
       studentCount: roster.length,
       avgProgress,
-      moduleCount: totalMods,
+      moduleCount: c.modules.length,
+      lessonCount: totalLessons,
       modules: c.modules.map((m) => ({
         id: m.id,
         sortOrder: m.sortOrder,
         title: m.title,
-        duration: m.duration,
-        summary: m.summary,
-        paragraphs: safeJsonParse<string[]>(m.paragraphsJson, []),
-        points: safeJsonParse<string[]>(m.pointsJson, []),
-        tip: m.tip ?? "",
+        description: m.description,
+        dripMode: normalizeDripMode(m.dripMode),
+        unlockAt: m.unlockAt ? m.unlockAt.toISOString() : null,
+        requirePrevious: m.requirePrevious,
+        lessons: m.lessons.map(mapAdminLesson),
       })),
       roster,
     };

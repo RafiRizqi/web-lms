@@ -1,3 +1,7 @@
+import type { ContentType, DripMode } from "@/lib/drip";
+
+export type { ContentType, DripMode };
+
 export type Role = "admin" | "guru" | "siswa";
 
 export interface AuthUser {
@@ -54,15 +58,59 @@ export interface DiscussionPostItem {
   replies: DiscussionReplyItem[];
 }
 
-// --- SISWA ---
-export interface SiswaModule {
+// --- LEVEL 3: LESSON ---
+export interface LessonItem {
   id: string;
+  moduleId: string;
+  sortOrder: number;
   title: string;
   duration: string;
   summary: string;
-  paragraphs: string[];
+  contentType: ContentType;
+  contentBody: string;
+  mediaUrl: string;
+  points: string[];
+  tip: string;
+  dripMode: DripMode;
+  unlockAt: string | null;
+  requirePrevious: boolean;
+}
+
+export interface SiswaLesson {
+  id: string;
+  moduleId: string;
+  sortOrder: number;
+  title: string;
+  duration: string;
+  summary: string;
+  contentType: ContentType;
+  contentBody: string;
+  mediaUrl: string | null;
   points: string[];
   tip: string | null;
+  dripMode: DripMode;
+  unlockAt: string | null;
+  requirePrevious: boolean;
+  isLocked: boolean;
+  lockedBySchedule: boolean;
+  lockedByPrerequisite: boolean;
+  lockReasons: string[];
+  prerequisiteLessonId: string | null;
+  prerequisiteLessonTitle: string | null;
+}
+
+// --- SISWA ---
+export interface SiswaModule {
+  id: string;
+  sortOrder: number;
+  title: string;
+  description: string;
+  dripMode: DripMode;
+  unlockAt: string | null;
+  requirePrevious: boolean;
+  isLocked: boolean;
+  lockReasons: string[];
+  lessons: SiswaLesson[];
 }
 
 export interface SiswaCourse {
@@ -77,8 +125,9 @@ export interface SiswaCourse {
   duration: string;
   description: string;
   instructor: string;
-  lastModuleId: string | null;
-  completedModuleIds: string[];
+  lastLessonId: string | null;
+  completedLessonIds: string[];
+  totalLessons: number;
   modules: SiswaModule[];
 }
 
@@ -119,8 +168,8 @@ export interface GuruRosterItem {
   id: number;
   name: string;
   email: string;
-  doneModules: number;
-  totalModules: number;
+  doneLessons: number;
+  totalLessons: number;
   progress: number;
   status: "Selesai" | "Aktif";
 }
@@ -137,6 +186,7 @@ export interface GuruClass {
   studentCount: number;
   avgProgress: number;
   moduleCount: number;
+  lessonCount: number;
   modules: AdminModuleItem[];
   roster: GuruRosterItem[];
 }
@@ -184,11 +234,11 @@ export interface AdminModuleItem {
   id: string;
   sortOrder: number;
   title: string;
-  duration: string;
-  summary: string;
-  paragraphs: string[];
-  points: string[];
-  tip: string;
+  description: string;
+  dripMode: DripMode;
+  unlockAt: string | null;
+  requirePrevious: boolean;
+  lessons: LessonItem[];
 }
 
 export interface AdminCourseItem {
@@ -206,6 +256,7 @@ export interface AdminCourseItem {
   enrolledStudentIds: number[];
   studentCount: number;
   moduleCount: number;
+  lessonCount: number;
   modules: AdminModuleItem[];
 }
 
@@ -230,6 +281,7 @@ export interface AdminStats {
   siswaCount: number;
   totalCourses: number;
   totalModules: number;
+  totalLessons: number;
   totalAssignments: number;
   totalSubmissions: number;
   totalSchedules: number;

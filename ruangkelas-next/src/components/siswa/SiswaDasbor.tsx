@@ -5,8 +5,9 @@ import type { ActiveView, SiswaBootstrap, SiswaCourse } from "@/types/lms";
 
 export function getCourseProgress(course: SiswaCourse | null) {
   if (!course) return { done: 0, total: 0, percent: 0, isCompleted: false };
-  const total = course.modules.length;
-  const done = course.completedModuleIds.length;
+  const allLessons = course.modules.flatMap((m) => m.lessons);
+  const total = allLessons.length;
+  const done = course.completedLessonIds.filter((id) => allLessons.some((l) => l.id === id)).length;
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
   return { done, total, percent, isCompleted: total > 0 && done === total };
 }
@@ -23,13 +24,18 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
   const heroCourse = data.courses.find((c) => c.id === activeCourseId) ?? data.courses[0] ?? null;
   const heroProg = getCourseProgress(heroCourse);
 
-  let activeModIdx = 0;
-  let activeMod = null;
+  let activeModTitle: string | null = null;
+  let activeLessonTitle: string | null = null;
   if (heroCourse && heroCourse.modules.length > 0) {
-    const targetId = heroCourse.lastModuleId || heroCourse.modules[0].id;
-    const foundIdx = heroCourse.modules.findIndex((m) => m.id === targetId);
-    activeModIdx = foundIdx >= 0 ? foundIdx : 0;
-    activeMod = heroCourse.modules[activeModIdx];
+    const flat = heroCourse.modules.flatMap((m) => m.lessons.map((l) => ({ mod: m, lesson: l })));
+    const found =
+      flat.find((item) => item.lesson.id === heroCourse.lastLessonId) ??
+      flat.find((item) => !item.lesson.isLocked) ??
+      flat[0];
+    if (found) {
+      activeModTitle = found.mod.title;
+      activeLessonTitle = found.lesson.title;
+    }
   }
 
   let activeCourses = 0;
@@ -59,8 +65,8 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
               <p className="font-bold text-[11px] tracking-[1.21px] text-[#f7e49c] uppercase">LANJUT BELAJAR</p>
               <h2 className="font-bold text-[23px] md:text-[30px] leading-[1.25] text-white">{heroCourse.title}</h2>
               <p className="font-normal text-[13px] md:text-[14px] leading-[1.25] text-[#dce6dd]">
-                {activeMod
-                  ? `Modul ${activeModIdx + 1} dari ${heroCourse.modules.length} · ${activeMod.title}`
+                {activeLessonTitle && activeModTitle
+                  ? `${activeModTitle} · ${activeLessonTitle}`
                   : "Siap dimulai"}
               </p>
             </div>
@@ -202,7 +208,7 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
                     </div>
                     <div className="flex items-center justify-between text-[11px] leading-[1.25] w-full">
                       <span className="font-medium text-[#56635b]">
-                        {prog.done}/{prog.total} modul
+                        {c.modules.length} modul · {prog.done}/{prog.total} pelajaran
                       </span>
                       <span className="font-bold text-[#214a38]">{prog.percent}%</span>
                     </div>
@@ -241,7 +247,7 @@ export function SiswaDasbor({ data, activeCourseId, onOpenCourse, onOpenKelasTab
                     </div>
                     <div className="flex items-center justify-between text-[11px] leading-[1.25]">
                       <span className="font-medium text-[#56635b]">
-                        {prog.done}/{prog.total} modul
+                        {c.modules.length} modul · {prog.done}/{prog.total} pelajaran
                       </span>
                       <span className="font-bold text-[#214a38]">{prog.percent}%</span>
                     </div>

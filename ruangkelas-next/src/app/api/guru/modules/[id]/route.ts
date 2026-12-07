@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSession, parseJsonBody } from "@/lib/auth";
-import { safeJsonParse } from "@/lib/format";
+import { normalizeDripMode, parseUnlockAt } from "@/lib/drip";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
 export async function PUT(req: Request, context: { params: Promise<{ id: string }> }) {
@@ -18,33 +18,24 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
   try {
     const body = await parseJsonBody(req);
     const title = String(body.title !== undefined ? body.title : existing.title).trim();
-    const duration = String(body.duration !== undefined ? body.duration : existing.duration).trim() || "30 Menit";
-    const summary =
-      String(body.summary !== undefined ? body.summary : existing.summary).trim() ||
-      "Ringkasan materi pembelajaran.";
-    const contentText = body.content !== undefined ? String(body.content || "").trim() : "";
-    const pointsText = body.points !== undefined ? String(body.points || "").trim() : null;
-    const tip = body.tip !== undefined ? String(body.tip || "").trim() : existing.tip;
+    const description = String(body.description !== undefined ? body.description : existing.description).trim();
+    const dripMode = body.dripMode !== undefined ? normalizeDripMode(body.dripMode) : normalizeDripMode(existing.dripMode);
+    const unlockAt = body.unlockAt !== undefined ? parseUnlockAt(body.unlockAt) : existing.unlockAt;
+    const requirePrevious =
+      body.requirePrevious !== undefined
+        ? Boolean(body.requirePrevious)
+        : dripMode === "prerequisite" || dripMode === "both";
 
     if (!title) return NextResponse.json({ error: "Judul modul wajib diisi." }, { status: 400 });
-
-    const paragraphs = contentText
-      ? contentText.split(/\n+/).map((s) => s.trim()).filter(Boolean)
-      : safeJsonParse<string[]>(existing.paragraphsJson, [summary]);
-    const points =
-      pointsText !== null
-        ? pointsText.split(/\n+/).map((s) => s.trim()).filter(Boolean)
-        : safeJsonParse<string[]>(existing.pointsJson, [summary]);
 
     await prisma.module.update({
       where: { id },
       data: {
         title,
-        duration,
-        summary,
-        paragraphsJson: JSON.stringify(paragraphs.length > 0 ? paragraphs : [summary]),
-        pointsJson: JSON.stringify(points.length > 0 ? points : [summary]),
-        tip: tip || null,
+        description,
+        dripMode,
+        unlockAt,
+        requirePrevious: dripMode === "prerequisite" || dripMode === "both" ? true : requirePrevious,
       },
     });
     emitRealtimeUpdate("module");

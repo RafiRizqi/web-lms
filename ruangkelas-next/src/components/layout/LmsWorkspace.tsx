@@ -17,12 +17,12 @@ import { GuruDasbor } from "@/components/guru/GuruDasbor";
 import { GuruKelas } from "@/components/guru/GuruKelas";
 import { GuruPenilaian } from "@/components/guru/GuruPenilaian";
 import { GuruJadwal } from "@/components/guru/GuruJadwal";
-import { GuruModuleModal, GuruScheduleModal, GuruTaskModal } from "@/components/guru/GuruModals";
+import { GuruLessonModal, GuruModuleModal, GuruScheduleModal, GuruTaskModal } from "@/components/guru/GuruModals";
 import { AdminDasbor } from "@/components/admin/AdminDasbor";
 import { AdminUsers } from "@/components/admin/AdminUsers";
 import { AdminCourses } from "@/components/admin/AdminCourses";
 import { AdminAktivitas } from "@/components/admin/AdminAktivitas";
-import { AdminCourseModal, AdminModuleModal, AdminUserModal } from "@/components/admin/AdminModals";
+import { AdminCourseModal, AdminLessonModal, AdminModuleModal, AdminUserModal } from "@/components/admin/AdminModals";
 import type { ActiveView, AdminBootstrap, BootstrapPayload, GuruBootstrap, SiswaBootstrap } from "@/types/lms";
 
 const NAV_ITEMS: { key: Exclude<ActiveView, "materi"> }[] = [
@@ -108,9 +108,9 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
   const [activeCourseId, setActiveCourseId] = useState<string | null>(
     "notes" in initialData ? initialData.courses[0]?.id ?? null : null
   );
-  const [activeModuleId, setActiveModuleId] = useState<string | null>(
+  const [activeLessonId, setActiveLessonId] = useState<string | null>(
     "notes" in initialData
-      ? initialData.courses[0]?.lastModuleId ?? initialData.courses[0]?.modules[0]?.id ?? null
+      ? initialData.courses[0]?.lastLessonId ?? initialData.courses[0]?.modules[0]?.lessons[0]?.id ?? null
       : null
   );
   const [kelasTab, setKelasTab] = useState<"aktif" | "selesai">("aktif");
@@ -130,6 +130,11 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
     courseId: "",
     moduleId: null,
   });
+  const [guruLessonModal, setGuruLessonModal] = useState<{ open: boolean; moduleId: string; lessonId: string | null }>({
+    open: false,
+    moduleId: "",
+    lessonId: null,
+  });
 
   // Admin state
   const [adminCourseId, setAdminCourseId] = useState<string | null>(
@@ -141,6 +146,11 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
     open: false,
     courseId: "",
     moduleId: null,
+  });
+  const [adminLessonModal, setAdminLessonModal] = useState<{ open: boolean; moduleId: string; lessonId: string | null }>({
+    open: false,
+    moduleId: "",
+    lessonId: null,
   });
 
   // Chrome UI state
@@ -248,16 +258,18 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
     const course = data.courses.find((c) => c.id === courseId);
     if (!course) return;
     setActiveCourseId(courseId);
-    setActiveModuleId(course.lastModuleId ?? course.modules[0]?.id ?? null);
+    setActiveLessonId(course.lastLessonId ?? course.modules[0]?.lessons[0]?.id ?? null);
     navigateTo("materi");
   }
 
-  function handleSiswaSelectModule(courseId: string, moduleId: string) {
+  function handleSiswaSelectLesson(courseId: string, lessonId: string, isLocked = false) {
     setActiveCourseId(courseId);
-    setActiveModuleId(moduleId);
+    setActiveLessonId(lessonId);
     setActiveView("materi");
     setMobileSearchOpen(false);
-    apiFetch(`/api/student/modules/${encodeURIComponent(moduleId)}/active`, { method: "POST" }).catch(() => {});
+    if (!isLocked) {
+      apiFetch(`/api/student/lessons/${encodeURIComponent(lessonId)}/active`, { method: "POST" }).catch(() => {});
+    }
   }
 
   function handleNotifSelect(item: NotifItem) {
@@ -417,7 +429,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                   navigateTo("tugas");
                 }}
                 onSelectSiswaCourse={handleSiswaOpenCourse}
-                onSelectSiswaModule={handleSiswaSelectModule}
+                onSelectSiswaLesson={handleSiswaSelectLesson}
               />
 
               <button
@@ -577,7 +589,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                   setMobileSearchOpen(false);
                   handleSiswaOpenCourse(id);
                 }}
-                onSelectSiswaModule={handleSiswaSelectModule}
+                onSelectSiswaLesson={handleSiswaSelectLesson}
               />
             </div>
           )}
@@ -628,6 +640,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                     setAdminCourseModal({ open: true, courseId: id });
                   }}
                   onOpenModuleModal={(cId, mId) => setAdminModuleModal({ open: true, courseId: cId, moduleId: mId })}
+                  onOpenLessonModal={(mId, lId) => setAdminLessonModal({ open: true, moduleId: mId, lessonId: lId })}
                   onRefresh={refreshBootstrap}
                   onToast={showToast}
                 />
@@ -681,6 +694,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                     navigateTo("tugas");
                   }}
                   onOpenModuleModal={(cId, mId) => setGuruModuleModal({ open: true, courseId: cId, moduleId: mId })}
+                  onOpenLessonModal={(mId, lId) => setGuruLessonModal({ open: true, moduleId: mId, lessonId: lId })}
                   onRefresh={refreshBootstrap}
                   onToast={showToast}
                 />
@@ -749,8 +763,8 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                 <SiswaMateri
                   data={data as SiswaBootstrap}
                   activeCourseId={activeCourseId}
-                  activeModuleId={activeModuleId}
-                  onSelectModule={handleSiswaSelectModule}
+                  activeLessonId={activeLessonId}
+                  onSelectLesson={handleSiswaSelectLesson}
                   onBack={() => navigateTo("kelas")}
                   onRefresh={refreshBootstrap}
                   onToast={showToast}
@@ -857,6 +871,21 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
             onSaved={refreshBootstrap}
             onToast={showToast}
           />
+          <GuruLessonModal
+            open={guruLessonModal.open}
+            moduleId={guruLessonModal.moduleId}
+            existing={
+              guruLessonModal.lessonId
+                ? (data as GuruBootstrap).classes
+                    .flatMap((c) => c.modules)
+                    .find((m) => m.id === guruLessonModal.moduleId)
+                    ?.lessons.find((l) => l.id === guruLessonModal.lessonId) ?? null
+                : null
+            }
+            onClose={() => setGuruLessonModal({ open: false, moduleId: "", lessonId: null })}
+            onSaved={refreshBootstrap}
+            onToast={showToast}
+          />
         </>
       )}
 
@@ -902,6 +931,21 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                 : null
             }
             onClose={() => setAdminModuleModal({ open: false, courseId: "", moduleId: null })}
+            onSaved={refreshBootstrap}
+            onToast={showToast}
+          />
+          <AdminLessonModal
+            open={adminLessonModal.open}
+            moduleId={adminLessonModal.moduleId}
+            existing={
+              adminLessonModal.lessonId
+                ? (data as AdminBootstrap).courses
+                    .flatMap((c) => c.modules)
+                    .find((m) => m.id === adminLessonModal.moduleId)
+                    ?.lessons.find((l) => l.id === adminLessonModal.lessonId) ?? null
+                : null
+            }
+            onClose={() => setAdminLessonModal({ open: false, moduleId: "", lessonId: null })}
             onSaved={refreshBootstrap}
             onToast={showToast}
           />

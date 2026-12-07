@@ -18,13 +18,13 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
 
   sessions       Session[]
-  taughtCourses  Course[]         @relation("TeacherCourses")
+  taughtCourses  Course[]          @relation("TeacherCourses")
   enrollments    Enrollment[]
-  moduleProgress ModuleProgress[]
+  lessonProgress LessonProgress[]
   lessonNotes    LessonNote[]
-  assignments    Assignment[]     @relation("CreatedAssignments")
+  assignments    Assignment[]      @relation("CreatedAssignments")
   submissions    Submission[]
-  announcements  Announcement[]   @relation("AuthoredAnnouncements")
+  announcements  Announcement[]    @relation("AuthoredAnnouncements")
   discussions    DiscussionPost[]
   replies        DiscussionReply[]
 
@@ -59,7 +59,8 @@ model Course {
   teacher       User             @relation("TeacherCourses", fields: [teacherId], references: [id], onDelete: Cascade)
   enrollments   Enrollment[]
   modules       Module[]
-  progress      ModuleProgress[]
+  lessons       Lesson[]
+  progress      LessonProgress[]
   assignments   Assignment[]
   schedules     Schedule[]
   announcements Announcement[]
@@ -72,7 +73,7 @@ model Course {
 model Enrollment {
   courseId     String  @map("course_id")
   studentId    Int     @map("student_id")
-  lastModuleId String? @map("last_module_id")
+  lastLessonId String? @map("last_lesson_id")
 
   course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
   student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -83,49 +84,74 @@ model Enrollment {
 }
 
 model Module {
-  id             String  @id
-  courseId       String  @map("course_id")
-  sortOrder      Int     @map("sort_order")
-  title          String
-  duration       String
-  summary        String
-  paragraphsJson String  @map("paragraphs_json")
-  pointsJson     String  @map("points_json")
-  tip            String?
+  id              String    @id
+  courseId        String    @map("course_id")
+  sortOrder       Int       @map("sort_order")
+  title           String
+  description     String    @default("")
+  dripMode        String    @default("none") @map("drip_mode") // "none" | "schedule" | "prerequisite" | "both"
+  unlockAt        DateTime? @map("unlock_at")
+  requirePrevious Boolean   @default(false) @map("require_previous")
 
-  course   Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  progress ModuleProgress[]
-  notes    LessonNote[]
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
 
   @@index([courseId, sortOrder])
   @@map("modules")
 }
 
-model ModuleProgress {
+model Lesson {
+  id              String    @id
+  moduleId        String    @map("module_id")
+  courseId        String    @map("course_id")
+  sortOrder       Int       @map("sort_order")
+  title           String
+  duration        String    @default("15 Menit")
+  summary         String    @default("")
+  contentType     String    @default("markdown") @map("content_type") // "markdown" | "video" | "pdf" | "embed"
+  contentBody     String    @default("") @map("content_body")
+  mediaUrl        String?   @map("media_url")
+  pointsJson      String    @default("[]") @map("points_json")
+  tip             String?
+  dripMode        String    @default("none") @map("drip_mode") // "none" | "schedule" | "prerequisite" | "both"
+  unlockAt        DateTime? @map("unlock_at")
+  requirePrevious Boolean   @default(false) @map("require_previous")
+
+  module   Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  course   Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  progress LessonProgress[]
+  notes    LessonNote[]
+
+  @@index([moduleId, sortOrder])
+  @@index([courseId])
+  @@map("lessons")
+}
+
+model LessonProgress {
   userId      Int    @map("user_id")
   courseId    String @map("course_id")
-  moduleId    String @map("module_id")
+  lessonId    String @map("lesson_id")
   completedAt String @map("completed_at")
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 
-  @@id([userId, moduleId])
+  @@id([userId, lessonId])
   @@index([courseId, userId])
-  @@map("module_progress")
+  @@map("lesson_progress")
 }
 
 model LessonNote {
   userId    Int    @map("user_id")
-  moduleId  String @map("module_id")
+  lessonId  String @map("lesson_id")
   note      String
   updatedAt String @map("updated_at")
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 
-  @@id([userId, moduleId])
+  @@id([userId, lessonId])
   @@map("lesson_notes")
 }
 

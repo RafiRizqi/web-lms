@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSession, parseJsonBody } from "@/lib/auth";
+import { normalizeDripMode, parseUnlockAt } from "@/lib/drip";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
@@ -16,11 +17,10 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   try {
     const body = await parseJsonBody(req);
     const title = String(body.title || "").trim();
-    const duration = String(body.duration || "").trim() || "30 Menit";
-    const summary = String(body.summary || "").trim() || "Ringkasan materi pembelajaran.";
-    const contentText = String(body.content || "").trim() || summary;
-    const pointsText = String(body.points || "").trim();
-    const tip = String(body.tip || "").trim();
+    const description = String(body.description || "").trim();
+    const dripMode = normalizeDripMode(body.dripMode);
+    const unlockAt = parseUnlockAt(body.unlockAt);
+    const requirePrevious = Boolean(body.requirePrevious);
 
     if (!title) return NextResponse.json({ error: "Judul modul wajib diisi." }, { status: 400 });
 
@@ -31,25 +31,16 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     const nextOrder = (agg._max.sortOrder ?? 0) + 1;
     const modId = `mod-${crypto.randomBytes(5).toString("hex")}`;
 
-    const paragraphs = contentText
-      .split(/\n+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const points = pointsText
-      ? pointsText.split(/\n+/).map((s) => s.trim()).filter(Boolean)
-      : [summary];
-
     await prisma.module.create({
       data: {
         id: modId,
         courseId,
         sortOrder: nextOrder,
         title,
-        duration,
-        summary,
-        paragraphsJson: JSON.stringify(paragraphs.length > 0 ? paragraphs : [summary]),
-        pointsJson: JSON.stringify(points.length > 0 ? points : [summary]),
-        tip: tip || null,
+        description,
+        dripMode,
+        unlockAt,
+        requirePrevious: dripMode === "prerequisite" || dripMode === "both" ? true : requirePrevious,
       },
     });
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { CurriculumTree } from "@/components/shared/CurriculumTree";
 import type { AdminBootstrap } from "@/types/lms";
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
   onSelectCourse: (id: string) => void;
   onOpenCourseModal: (courseId: string | null) => void;
   onOpenModuleModal: (courseId: string, moduleId: string | null) => void;
+  onOpenLessonModal: (moduleId: string, lessonId: string | null) => void;
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
 }
@@ -20,6 +22,7 @@ export function AdminCourses({
   onSelectCourse,
   onOpenCourseModal,
   onOpenModuleModal,
+  onOpenLessonModal,
   onRefresh,
   onToast,
 }: Props) {
@@ -76,13 +79,24 @@ export function AdminCourses({
   }
 
   async function handleDeleteModule(modId: string) {
-    if (!confirm("Hapus modul ini?")) return;
+    if (!confirm("Hapus modul ini beserta seluruh pelajarannya?")) return;
     try {
       await apiFetch(`/api/admin/modules/${encodeURIComponent(modId)}`, { method: "DELETE" });
       await onRefresh();
       onToast("Modul berhasil dihapus.");
     } catch (err) {
       onToast(err instanceof Error ? err.message : "Gagal menghapus modul.");
+    }
+  }
+
+  async function handleDeleteLesson(lessonId: string) {
+    if (!confirm("Hapus pelajaran ini?")) return;
+    try {
+      await apiFetch(`/api/admin/lessons/${encodeURIComponent(lessonId)}`, { method: "DELETE" });
+      await onRefresh();
+      onToast("Pelajaran berhasil dihapus.");
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : "Gagal menghapus pelajaran.");
     }
   }
 
@@ -129,7 +143,7 @@ export function AdminCourses({
                   <h3 className="font-bold text-[15px] text-[#1e2c25] hover:text-[#214a38]">{c.title}</h3>
                   <p className="text-[12px] text-[#56635b] mt-1">Pengajar: {c.teacherName}</p>
                   <p className="text-[11px] text-[#56635b] mt-0.5">
-                    {c.studentCount} siswa · {c.moduleCount} modul · {c.duration}
+                    {c.studentCount} siswa · {c.moduleCount} modul · {c.lessonCount} pelajaran · {c.duration}
                   </p>
                 </button>
                 <div className="flex items-center gap-2 pt-2 border-t border-[#dfd9c7] mt-auto">
@@ -226,55 +240,17 @@ export function AdminCourses({
             )}
           </section>
 
-          <section className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[18px] md:p-[22px] flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#dfd9c7]">
-              <div>
-                <h2 className="font-bold text-[16px] text-[#1e2c25]">Modul — {selected.title}</h2>
-                <p className="text-[12px] text-[#56635b]">Tambah, ubah, atau hapus modul materi kelas.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onOpenModuleModal(selected.id, null)}
-                className="px-3 py-1.5 rounded-[8px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[11px] shrink-0 cursor-pointer"
-              >
-                + Modul
-              </button>
-            </div>
-            <div>
-              {selected.modules.length > 0 ? (
-                selected.modules.map((m, idx) => (
-                  <div key={m.id} className="flex items-center justify-between gap-2 py-2.5 border-b border-[#dfd9c7] last:border-b-0">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-[13px] text-[#1e2c25] truncate">
-                        {idx + 1}. {m.title}
-                      </p>
-                      <p className="text-[11px] text-[#56635b] truncate">
-                        {m.duration} · {m.summary}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => onOpenModuleModal(selected.id, m.id)}
-                        className="px-2.5 py-1 rounded-[7px] border border-[#dfd9c7] hover:bg-[#f3efe2] text-[#1e2c25] font-bold text-[11px] cursor-pointer"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteModule(m.id)}
-                        className="px-2.5 py-1 rounded-[7px] border border-rose-200 hover:bg-rose-50 text-rose-700 font-bold text-[11px] cursor-pointer"
-                      >
-                        Hapus
-                      </button>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="text-[12px] text-[#56635b] py-2">Belum ada modul di kelas ini.</p>
-              )}
-            </div>
-          </section>
+          <CurriculumTree
+            title={`Kurikulum — ${selected.title}`}
+            subtitle="Kelola Modul/Bagian (Level 2), Pelajaran (Level 3), tipe konten, dan aturan Drip Content."
+            modules={selected.modules}
+            onAddModule={() => onOpenModuleModal(selected.id, null)}
+            onEditModule={(modId) => onOpenModuleModal(selected.id, modId)}
+            onDeleteModule={handleDeleteModule}
+            onAddLesson={(modId) => onOpenLessonModal(modId, null)}
+            onEditLesson={(modId, lessonId) => onOpenLessonModal(modId, lessonId)}
+            onDeleteLesson={handleDeleteLesson}
+          />
         </div>
       )}
     </div>

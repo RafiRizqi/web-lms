@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { CourseDiscussionTab } from "@/components/shared/CourseDiscussionTab";
+import { CurriculumTree } from "@/components/shared/CurriculumTree";
 import type { GuruBootstrap } from "@/types/lms";
 
 type GuruClassTab = "modul" | "tugas" | "diskusi" | "siswa";
@@ -15,6 +16,7 @@ interface Props {
   onEditTask: (taskId: string) => void;
   onOpenTaskGrading: (taskId: string) => void;
   onOpenModuleModal: (courseId: string, moduleId: string | null) => void;
+  onOpenLessonModal: (moduleId: string, lessonId: string | null) => void;
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
 }
@@ -27,6 +29,7 @@ export function GuruKelas({
   onEditTask,
   onOpenTaskGrading,
   onOpenModuleModal,
+  onOpenLessonModal,
   onRefresh,
   onToast,
 }: Props) {
@@ -78,13 +81,24 @@ export function GuruKelas({
   }
 
   async function handleDeleteModule(modId: string) {
-    if (!confirm("Hapus modul ini dari kelas?")) return;
+    if (!confirm("Hapus modul ini beserta seluruh pelajarannya dari kelas?")) return;
     try {
       await apiFetch(`/api/guru/modules/${encodeURIComponent(modId)}`, { method: "DELETE" });
       await onRefresh();
       onToast("Modul dihapus.");
     } catch (err) {
       onToast(err instanceof Error ? err.message : "Gagal menghapus modul.");
+    }
+  }
+
+  async function handleDeleteLesson(lessonId: string) {
+    if (!confirm("Hapus pelajaran ini dari modul?")) return;
+    try {
+      await apiFetch(`/api/guru/lessons/${encodeURIComponent(lessonId)}`, { method: "DELETE" });
+      await onRefresh();
+      onToast("Pelajaran dihapus.");
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : "Gagal menghapus pelajaran.");
     }
   }
 
@@ -110,9 +124,9 @@ export function GuruKelas({
   }[] = [
     {
       key: "modul",
-      title: "Materi & Modul",
-      metric: `${selected.modules.length} modul`,
-      subtitle: "Tambah & ubah materi",
+      title: "Kurikulum & Materi",
+      metric: `${selected.moduleCount} modul · ${selected.lessonCount} pelajaran`,
+      subtitle: "Modul, pelajaran & drip content",
       icon: "/assets/ikon-stat-book.svg",
       iconBg: "bg-[#e5efe7]",
     },
@@ -253,58 +267,19 @@ export function GuruKelas({
         })}
       </section>
 
-      {/* TAB 1: MATERI & MODUL */}
+      {/* TAB 1: KURIKULUM 3 TINGKAT (COURSE -> MODULE -> LESSON) */}
       {tab === "modul" && (
-        <section className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[18px] md:p-[22px] flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#dfd9c7]">
-            <div>
-              <h3 className="font-bold text-[17px] text-[#1e2c25]">Daftar Materi &amp; Modul</h3>
-              <p className="text-[12px] text-[#56635b]">Modul di sini tampil realtime pada ruang belajar siswa.</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onOpenModuleModal(selected.id, null)}
-              className="px-3.5 py-2 rounded-[9px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[12px] cursor-pointer"
-            >
-              + Tambah Modul
-            </button>
-          </div>
-          {selected.modules.length > 0 ? (
-            selected.modules.map((m, idx) => (
-              <div key={m.id} className="flex items-center justify-between gap-3 py-3 border-b border-[#dfd9c7] last:border-b-0">
-                <div className="flex items-start gap-3 min-w-0">
-                  <span className="w-7 h-7 rounded-[7px] bg-[#e5efe7] text-[#214a38] font-bold text-[12px] flex items-center justify-center shrink-0">
-                    {idx + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-bold text-[14px] text-[#1e2c25] truncate">{m.title}</p>
-                    <p className="text-[12px] text-[#56635b] truncate">
-                      {m.duration} · {m.summary}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => onOpenModuleModal(selected.id, m.id)}
-                    className="px-3 py-1.5 rounded-[8px] border border-[#dfd9c7] hover:bg-[#f3efe2] text-[#1e2c25] font-bold text-[11px] cursor-pointer"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteModule(m.id)}
-                    className="px-3 py-1.5 rounded-[8px] border border-rose-200 hover:bg-rose-50 text-rose-700 font-bold text-[11px] cursor-pointer"
-                  >
-                    Hapus
-                  </button>
-                </div>
-              </div>
-            ))
-          ) : (
-            <p className="py-4 text-[13px] text-[#56635b]">Belum ada modul di kelas ini. Klik &quot;+ Tambah Modul&quot; untuk memulai.</p>
-          )}
-        </section>
+        <CurriculumTree
+          title="Struktur Kurikulum (Modul & Pelajaran)"
+          subtitle="Susun Modul (Level 2) dan Pelajaran multi-tipe: Teks/Markdown, Video, PDF, atau Embed beserta Drip Content."
+          modules={selected.modules}
+          onAddModule={() => onOpenModuleModal(selected.id, null)}
+          onEditModule={(modId) => onOpenModuleModal(selected.id, modId)}
+          onDeleteModule={handleDeleteModule}
+          onAddLesson={(modId) => onOpenLessonModal(modId, null)}
+          onEditLesson={(modId, lessonId) => onOpenLessonModal(modId, lessonId)}
+          onDeleteLesson={handleDeleteLesson}
+        />
       )}
 
       {/* TAB 2: TUGAS KELAS */}
@@ -399,7 +374,7 @@ export function GuruKelas({
                       <div className="min-w-0">
                         <p className="font-semibold text-[13px] text-[#1e2c25] truncate">{st.name}</p>
                         <p className="text-[11px] text-[#56635b]">
-                          {st.email} · {st.doneModules}/{st.totalModules} modul ({st.progress}%)
+                          {st.email} · {st.doneLessons}/{st.totalLessons} pelajaran ({st.progress}%)
                         </p>
                       </div>
                     </div>

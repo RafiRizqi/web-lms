@@ -18,15 +18,15 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     const student = await prisma.user.findFirst({ where: { id: studentId, role: "siswa" } });
     if (!student) return NextResponse.json({ error: "Pilih siswa yang valid." }, { status: 400 });
 
-    const firstMod = await prisma.module.findFirst({
+    const firstLesson = await prisma.lesson.findFirst({
       where: { courseId },
-      orderBy: { sortOrder: "asc" },
+      orderBy: [{ module: { sortOrder: "asc" } }, { sortOrder: "asc" }],
       select: { id: true },
     });
 
     await prisma.enrollment.upsert({
       where: { courseId_studentId: { courseId, studentId } },
-      create: { courseId, studentId, lastModuleId: firstMod?.id ?? null },
+      create: { courseId, studentId, lastLessonId: firstLesson?.id ?? null },
       update: {},
     });
     emitRealtimeUpdate("enrollment");

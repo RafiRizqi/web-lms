@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { apiFetch } from "@/lib/api";
-import type { AdminCourseItem, AdminModuleItem, AuthUser, Role } from "@/types/lms";
+import { LessonEditorModal, ModuleSectionModal } from "@/components/shared/CurriculumModals";
+import type { AdminCourseItem, AdminModuleItem, AuthUser, LessonItem, Role } from "@/types/lms";
 
 export function AdminUserModal({
   open,
@@ -195,14 +196,7 @@ export function AdminCourseModal({
   );
 }
 
-export function AdminModuleModal({
-  open,
-  courseId,
-  existing,
-  onClose,
-  onSaved,
-  onToast,
-}: {
+export function AdminModuleModal(props: {
   open: boolean;
   courseId: string;
   existing: AdminModuleItem | null;
@@ -210,76 +204,16 @@ export function AdminModuleModal({
   onSaved: () => Promise<void>;
   onToast: (msg: string) => void;
 }) {
-  const [title, setTitle] = useState("");
-  const [duration, setDuration] = useState("30 Menit");
-  const [summary, setSummary] = useState("");
-  const [content, setContent] = useState("");
-  const [points, setPoints] = useState("");
-  const [tip, setTip] = useState("");
-  const [saving, setSaving] = useState(false);
+  return <ModuleSectionModal rolePrefix="admin" {...props} />;
+}
 
-  useEffect(() => {
-    if (!open) return;
-    setTitle(existing?.title ?? "");
-    setDuration(existing?.duration ?? "30 Menit");
-    setSummary(existing?.summary ?? "");
-    setContent(existing?.paragraphs.join("\n") ?? "");
-    setPoints(existing?.points.join("\n") ?? "");
-    setTip(existing?.tip ?? "");
-  }, [open, existing]);
-
-  async function handleSubmit() {
-    setSaving(true);
-    try {
-      const payload = { title: title.trim(), duration: duration.trim(), summary: summary.trim(), content: content.trim(), points: points.trim(), tip: tip.trim() };
-      if (existing) {
-        await apiFetch(`/api/admin/modules/${encodeURIComponent(existing.id)}`, { method: "PUT", body: JSON.stringify(payload) });
-        onToast("Modul berhasil diperbarui!");
-      } else {
-        await apiFetch(`/api/admin/courses/${encodeURIComponent(courseId)}/modules`, { method: "POST", body: JSON.stringify(payload) });
-        onToast("Modul baru ditambahkan ke kelas!");
-      }
-      onClose();
-      await onSaved();
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : "Gagal menyimpan modul.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Modal open={open} eyebrow={existing ? "UBAH MODUL MATERI" : "MODUL MATERI BARU"} title={existing ? "Edit Modul" : "Tambah Modul"} onClose={onClose}>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="sm:col-span-2 flex flex-col gap-1">
-          <label className="text-[12px] font-bold text-[#1e2c25]">Judul Modul</label>
-          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Misal: Uji Keterpakaian Antarmuka" className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[13px] text-[#1e2c25]" />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-[12px] font-bold text-[#1e2c25]">Durasi</label>
-          <input type="text" value={duration} onChange={(e) => setDuration(e.target.value)} className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[13px] text-[#1e2c25]" />
-        </div>
-      </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-[12px] font-bold text-[#1e2c25]">Ringkasan Singkat</label>
-        <input type="text" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Apa yang akan dipelajari pada modul ini?" className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[13px] text-[#1e2c25]" />
-      </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-[12px] font-bold text-[#1e2c25]">Isi Materi (tiap baris menjadi paragraf)</label>
-        <textarea rows={4} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Tulis penjelasan materi modul..." className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[13px] text-[#1e2c25]" />
-      </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-[12px] font-bold text-[#1e2c25]">Poin Penting (1 poin per baris, opsional)</label>
-        <textarea rows={2} value={points} onChange={(e) => setPoints(e.target.value)} placeholder="Poin ringkas untuk siswa..." className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[13px] text-[#1e2c25]" />
-      </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-[12px] font-bold text-[#1e2c25]">Tip Praktis (Opsional)</label>
-        <input type="text" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="Tip belajar singkat..." className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] px-3 py-2 text-[13px] text-[#1e2c25]" />
-      </div>
-      <div className="flex justify-end gap-2 pt-2">
-        <button type="button" onClick={onClose} className="px-4 py-2 rounded-[10px] border border-[#dfd9c7] text-[13px] font-bold text-[#56635b] cursor-pointer">Batal</button>
-        <button type="button" disabled={saving} onClick={handleSubmit} className="px-5 py-2 rounded-[10px] bg-[#214a38] hover:bg-[#1c3529] disabled:opacity-50 text-white text-[13px] font-bold cursor-pointer">Simpan Modul</button>
-      </div>
-    </Modal>
-  );
+export function AdminLessonModal(props: {
+  open: boolean;
+  moduleId: string;
+  existing: LessonItem | null;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+  onToast: (msg: string) => void;
+}) {
+  return <LessonEditorModal rolePrefix="admin" {...props} />;
 }
