@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
@@ -18,18 +19,36 @@ export async function POST(_req: Request, context: { params: Promise<{ id: strin
     select: { status: true },
   });
 
+  let finalStatus = existing?.status ?? "in_progress";
+
   if (!existing) {
-    await prisma.lessonProgress.create({
-      data: {
-        userId: session.user.id,
-        courseId: access.lesson.courseId,
-        lessonId,
-        status: "in_progress",
-        lastVideoSeconds: 0,
-        completedAt: null,
-      },
-    });
-    emitRealtimeUpdate("progress");
+    try {
+      const created = await prisma.lessonProgress.upsert({
+        where: { userId_lessonId: { userId: session.user.id, lessonId } },
+        create: {
+          userId: session.user.id,
+          courseId: access.lesson.courseId,
+          lessonId,
+          status: "in_progress",
+          lastVideoSeconds: 0,
+          completedAt: null,
+        },
+        update: {},
+        select: { status: true },
+      });
+      finalStatus = created.status;
+      emitRealtimeUpdate("progress");
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+        const winner = await prisma.lessonProgress.findUnique({
+          where: { userId_lessonId: { userId: session.user.id, lessonId } },
+          select: { status: true },
+        });
+        finalStatus = winner?.status ?? "in_progress";
+      } else {
+        throw err;
+      }
+    }
   }
 
   await prisma.enrollment.update({
@@ -37,5 +56,5 @@ export async function POST(_req: Request, context: { params: Promise<{ id: strin
     data: { lastLessonId: lessonId },
   });
 
-  return NextResponse.json({ ok: true, status: existing?.status ?? "in_progress" });
+  return NextResponse.json({ ok: true, status: finalStatus });
 }

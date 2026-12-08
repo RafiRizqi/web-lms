@@ -17,16 +17,58 @@ interface Props {
   data: SiswaBootstrap;
   activeCourseId: string | null;
   activeLessonId: string | null;
+  focusMode: boolean;
+  onToggleFocusMode: (next?: boolean) => void;
   onSelectLesson: (courseId: string, lessonId: string, isLocked?: boolean) => void;
   onBack: () => void;
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
 }
 
+function SidebarToggleIcon({ open }: { open: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" className="w-[16px] h-[16px] shrink-0" aria-hidden="true">
+      <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.65" />
+      <path d="M12.5 3.5V16.5" stroke="currentColor" strokeWidth="1.65" />
+      {open ? (
+        <path d="M7.5 8L9.5 10L7.5 12" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      ) : (
+        <path d="M9.5 8L7.5 10L9.5 12" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      )}
+    </svg>
+  );
+}
+
+function FocusModeIcon({ active }: { active: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" className="w-[16px] h-[16px] shrink-0" aria-hidden="true">
+      {active ? (
+        <path
+          d="M7.5 3.333V6.667H4.167M12.5 3.333V6.667H15.833M7.5 16.667V13.333H4.167M12.5 16.667V13.333H15.833"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : (
+        <path
+          d="M3.333 7.5V4.167H6.667M16.667 7.5V4.167H13.333M3.333 12.5V15.833H6.667M16.667 12.5V15.833H13.333"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+    </svg>
+  );
+}
+
 export function SiswaMateri({
   data,
   activeCourseId,
   activeLessonId,
+  focusMode,
+  onToggleFocusMode,
   onSelectLesson,
   onBack,
   onRefresh,
@@ -47,6 +89,9 @@ export function SiswaMateri({
   const currentLesson = currentEntry?.lesson ?? null;
 
   const [tab, setTab] = useState<CourseTab>("materi");
+  const [syllabusOpen, setSyllabusOpen] = useState(true);
+  const [mobileSyllabusOpen, setMobileSyllabusOpen] = useState(false);
+  const [notesExpanded, setNotesExpanded] = useState(true);
   const [collapsedModules, setCollapsedModules] = useState<Record<string, boolean>>({});
   const [noteMap, setNoteMap] = useState<Record<string, string>>(data.notes);
   const [videoPosMap, setVideoPosMap] = useState<Record<string, { seconds: number; duration: number | null }>>({});
@@ -54,7 +99,7 @@ export function SiswaMateri({
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const timersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const activeLessonIdRef = useRef<string | null>(currentLesson?.id ?? null);
-  const markedActiveRef = useRef<Record<string, boolean>>({});
+  const lastSyncedActiveKeyRef = useRef<string | null>(null);
 
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
 
@@ -79,20 +124,70 @@ export function SiswaMateri({
     setSaveStatus("idle");
     setVideoSyncState("idle");
 
-    if (
-      currentLesson &&
-      !currentLesson.isLocked &&
-      currentLesson.progressStatus === "not_started" &&
-      !markedActiveRef.current[currentLesson.id]
-    ) {
-      markedActiveRef.current[currentLesson.id] = true;
-      apiFetch(`/api/student/lessons/${encodeURIComponent(currentLesson.id)}/active`, {
-        method: "POST",
+    if (!course || !currentLesson || currentLesson.isLocked) return;
+
+    const syncKey = `${course.id}:${currentLesson.id}`;
+    if (lastSyncedActiveKeyRef.current === syncKey) return;
+    lastSyncedActiveKeyRef.current = syncKey;
+
+    const needsRefresh = currentLesson.progressStatus === "not_started";
+    apiFetch(`/api/student/lessons/${encodeURIComponent(currentLesson.id)}/active`, {
+      method: "POST",
+    })
+      .then(() => {
+        if (needsRefresh) onRefresh();
       })
-        .then(() => onRefresh())
-        .catch(() => {});
-    }
-  }, [currentLesson?.id, currentLesson?.isLocked, currentLesson?.progressStatus, onRefresh]);
+      .catch(() => {});
+  }, [course?.id, currentLesson?.id, currentLesson?.isLocked, currentLesson?.progressStatus, onRefresh]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (e.key === "Escape") {
+        if (mobileSyllabusOpen) {
+          setMobileSyllabusOpen(false);
+        } else if (focusMode) {
+          onToggleFocusMode(false);
+          setSyllabusOpen(true);
+          setNotesExpanded(true);
+        }
+        return;
+      }
+
+      if (tab !== "materi" || e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === "f" || e.key === "F") {
+        e.preventDefault();
+        if (focusMode) {
+          onToggleFocusMode(false);
+          setSyllabusOpen(true);
+          setNotesExpanded(true);
+        } else {
+          setTab("materi");
+          setSyllabusOpen(false);
+          setMobileSyllabusOpen(false);
+          setNotesExpanded(false);
+          onToggleFocusMode(true);
+        }
+      } else if (e.key === "[") {
+        e.preventDefault();
+        setSyllabusOpen((prev) => !prev);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [focusMode, mobileSyllabusOpen, onToggleFocusMode, tab]);
 
   if (!course) {
     return <div className="p-8 text-center text-[#56635b]">Belum ada kelas tersedia.</div>;
@@ -104,6 +199,154 @@ export function SiswaMateri({
   const courseDiscussions = data.discussions.filter((d) => d.courseId === course.id);
   const courseAnnouncements = data.announcements.filter((a) => a.courseId === course.id);
   const activeTask = courseTasks.find((a) => a.id === openTaskId) ?? null;
+
+  function handleEnterFocusMode() {
+    setTab("materi");
+    setSyllabusOpen(false);
+    setMobileSyllabusOpen(false);
+    setNotesExpanded(false);
+    onToggleFocusMode(true);
+  }
+
+  function handleExitFocusMode() {
+    onToggleFocusMode(false);
+    setMobileSyllabusOpen(false);
+    setSyllabusOpen(true);
+    setNotesExpanded(true);
+  }
+
+  function renderSyllabusContent(isDrawer = false) {
+    if (!currentLesson) return null;
+    return (
+      <>
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#dfd9c7]">
+          <div className="min-w-0">
+            <p className="font-bold text-[12px] text-[#1e2c25] truncate">
+              Silabus ({course.modules.length} Modul · {prog.total} Pelajaran)
+            </p>
+            <p className="text-[11px] font-semibold text-[#214a38]">
+              {prog.done}/{prog.total} selesai ({prog.percent}%)
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => (isDrawer ? setMobileSyllabusOpen(false) : setSyllabusOpen(false))}
+            title="Sembunyikan daftar kurikulum ([)"
+            className="px-2.5 py-1 rounded-[7px] border border-[#dfd9c7] bg-[#f3efe2] hover:bg-[#e6e1d3] text-[#1e2c25] font-bold text-[11px] shrink-0 cursor-pointer"
+          >
+            {isDrawer ? "Tutup ✕" : "Sembunyikan"}
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-2.5">
+          {course.modules.map((mod, mIdx) => {
+            const collapsed = Boolean(collapsedModules[mod.id]);
+            const modDone = mod.lessons.filter((l) => course.completedLessonIds.includes(l.id)).length;
+            return (
+              <div key={mod.id} className="rounded-[12px] border border-[#dfd9c7] bg-[#f5f2e8]/65 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCollapsedModules((prev) => ({ ...prev, [mod.id]: !prev[mod.id] }))
+                  }
+                  className="w-full text-left px-3 py-2.5 flex items-start justify-between gap-2 hover:bg-[#f3efe2] transition-colors cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.5px] text-[#214a38]">
+                        Modul {mIdx + 1}
+                      </span>
+                      {mod.isLocked && (
+                        <span
+                          title={mod.lockReasons[0] ?? "Terkunci oleh jadwal/prasyarat"}
+                          className="px-1.5 py-0.5 rounded-[5px] bg-[#faecd6] text-[#8a541e] font-bold text-[9px]"
+                        >
+                          🔒 Terkunci
+                        </span>
+                      )}
+                    </div>
+                    <p className="font-bold text-[13px] text-[#1e2c25] leading-[1.3] mt-0.5">{mod.title}</p>
+                  </div>
+                  <span className="text-[11px] font-bold text-[#56635b] shrink-0 pt-0.5">
+                    {modDone}/{mod.lessons.length} {collapsed ? "▸" : "▾"}
+                  </span>
+                </button>
+
+                {!collapsed && (
+                  <div className="px-2 pb-2 flex flex-col gap-1.5 border-t border-[#dfd9c7] pt-2 bg-[#fffdf8]">
+                    {mod.lessons.length > 0 ? (
+                      mod.lessons.map((ls, lIdx) => {
+                        const active = ls.id === currentLesson.id;
+                        const done = ls.progressStatus === "completed" || course.completedLessonIds.includes(ls.id);
+                        const inProgress = !done && ls.progressStatus === "in_progress";
+                        const savedSec = videoPosMap[ls.id]?.seconds ?? ls.lastVideoSeconds;
+                        const typeMeta = CONTENT_TYPE_META[ls.contentType];
+                        return (
+                          <button
+                            key={ls.id}
+                            type="button"
+                            onClick={() => {
+                              onSelectLesson(course.id, ls.id, ls.isLocked);
+                              if (isDrawer) setMobileSyllabusOpen(false);
+                            }}
+                            className={`w-full text-left p-2.5 rounded-[9px] border transition-colors flex items-start gap-2.5 cursor-pointer ${
+                              active
+                                ? "bg-[#e5efe7] border-[#214a38]/45 text-[#1e2c25]"
+                                : ls.isLocked
+                                ? "bg-[#f5f2e8] border-[#dfd9c7] text-[#56635b] opacity-85 hover:opacity-100"
+                                : "bg-[#fffdf8] border-[#dfd9c7] hover:bg-[#f3efe2] text-[#56635b]"
+                            }`}
+                          >
+                            <span
+                              className={`w-[22px] h-[22px] rounded-[6px] shrink-0 flex items-center justify-center text-[11px] font-bold ${
+                                ls.isLocked
+                                  ? "bg-[#faecd6] text-[#8a541e]"
+                                  : done
+                                  ? "bg-[#214a38] text-white"
+                                  : inProgress
+                                  ? "bg-[#faecd6] text-[#8a541e]"
+                                  : active
+                                  ? "bg-[#fffdf8] text-[#214a38]"
+                                  : "bg-[#f5f2e8] text-[#56635b]"
+                              }`}
+                            >
+                              {ls.isLocked ? "🔒" : done ? "✓" : inProgress ? "◐" : lIdx + 1}
+                            </span>
+                            <div className="flex-1 min-w-0">
+                              <p
+                                className={`font-semibold text-[12px] leading-[1.35] ${
+                                  active ? "text-[#1c3529]" : "text-[#1e2c25]"
+                                }`}
+                              >
+                                {ls.title}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                <span className={`px-1.5 py-0.5 rounded-[5px] text-[9px] font-bold ${typeMeta.badgeCls}`}>
+                                  {typeMeta.shortLabel}
+                                </span>
+                                <span className="text-[10px] text-[#56635b]">{ls.duration}</span>
+                                {ls.contentType === "video" && savedSec > 0 && !ls.isLocked && (
+                                  <span className="px-1.5 py-0.5 rounded-[5px] bg-[#1c3529] text-[#f7e49c] text-[9px] font-bold">
+                                    ▶ {formatSecondsMmSs(savedSec)}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <p className="text-[11px] text-[#56635b] px-2 py-1.5">Belum ada pelajaran di modul ini.</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </>
+    );
+  }
 
   async function handleVideoProgress(
     lessonId: string,
@@ -240,387 +483,470 @@ export function SiswaMateri({
     },
   ];
 
+  const isFocusReading = focusMode && tab === "materi";
+  const readerMaxWidthCls = !syllabusOpen
+    ? currentLesson?.contentType === "markdown"
+      ? "max-w-[840px] mx-auto"
+      : "max-w-[1120px] mx-auto"
+    : "";
+
   return (
-    <div className="flex flex-col gap-[18px] px-[16px] py-[20px] md:px-[28px] md:pt-[24px] md:pb-[32px] lg:px-[36px] w-full fade-in">
-      {/* Breadcrumb Kembali */}
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex items-center gap-2 text-[13px] font-bold text-[#214a38] hover:underline self-start cursor-pointer"
-      >
-        ← Kembali ke daftar Kelas saya
-      </button>
-
-      {/* Banner Ringkas Ruang Kelas */}
-      <section className="chalk-banner rounded-[18px] p-[18px] md:p-[24px] text-white flex flex-col gap-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2 py-0.5 rounded-[6px] bg-[#f7e49c] text-[#1c3529] font-bold text-[10px] tracking-[0.6px] uppercase">
-                {course.category}
-              </span>
-              <span className="text-[12px] text-[#dce6dd]">
-                Pengajar: <strong className="text-white">{course.instructor}</strong> · {course.modules.length} modul · {prog.total} pelajaran · {course.duration}
-              </span>
-            </div>
-            <h1 className="font-bold text-[22px] md:text-[28px] leading-[1.25] mt-1.5">{course.title}</h1>
-          </div>
-          <div className="w-full md:w-[220px] shrink-0 flex flex-col gap-1.5 bg-white/10 rounded-[12px] p-3">
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="text-[#dce6dd]">Progres pelajaran</span>
-              <span className="font-bold text-[#f7e49c]">{prog.percent}%</span>
-            </div>
-            <div className="bg-[#3c5b4b] h-[6px] rounded-[4px] w-full overflow-hidden">
-              <div className="bg-[#f7e49c] h-[6px] rounded-[4px] transition-all duration-300" style={{ width: `${prog.percent}%` }} />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4 Kartu Navigasi Sekilas */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3" aria-label="Menu ruang kelas">
-        {sectionCards.map((card) => {
-          const active = tab === card.key;
-          return (
+    <div
+      className={
+        isFocusReading
+          ? "min-h-screen bg-[#f5f2e8] flex flex-col w-full"
+          : "flex flex-col gap-[18px] px-[16px] py-[20px] md:px-[28px] md:pt-[24px] md:pb-[32px] lg:px-[36px] w-full fade-in"
+      }
+    >
+      {/* Minimalist Focus Topbar */}
+      {isFocusReading && (
+        <header className="sticky top-0 z-30 bg-[#1c3529] text-[#f4f2e8] border-b border-[#a37e50]/40 px-4 md:px-6 h-[56px] flex items-center justify-between gap-3 w-full">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
-              key={card.key}
               type="button"
-              onClick={() => setTab(card.key)}
-              className={`rounded-[14px] p-3 md:p-3.5 text-left transition-all flex items-start gap-2.5 md:gap-3 border cursor-pointer ${
-                active
-                  ? "bg-[#e5efe7] border-[#214a38] ring-1 ring-[#214a38]/25 shadow-xs"
-                  : "bg-[#fffdf8] border-[#dfd9c7] hover:border-[#214a38]/45"
+              onClick={handleExitFocusMode}
+              title="Keluar Mode Fokus (Esc)"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#f4f2e8]/25 bg-white/10 hover:bg-white/20 text-[#f4f2e8] font-bold text-[12px] shrink-0 transition-colors cursor-pointer"
+            >
+              <span>←</span>
+              <span>Keluar Fokus</span>
+            </button>
+            <span className="font-bold text-[13px] text-[#f7e49c] truncate hidden sm:inline">
+              {course.title}
+            </span>
+            <div className="hidden md:flex items-center gap-2 shrink-0 pl-1">
+              <div className="w-[72px] h-[5px] rounded-full bg-[#3c5b4b] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#f7e49c] transition-all duration-300"
+                  style={{ width: `${prog.percent}%` }}
+                />
+              </div>
+              <span className="text-[11px] font-bold text-[#dce6dd]">{prog.percent}%</span>
+            </div>
+          </div>
+
+          {currentLesson && (
+            <p className="hidden lg:block text-[12px] font-medium text-[#dce6dd] truncate max-w-[36%]">
+              Pelajaran {activeIndex + 1}/{flatEntries.length} ·{" "}
+              <strong className="text-white">{currentLesson.title}</strong>
+            </p>
+          )}
+
+          <div className="flex items-center gap-2 shrink-0">
+            {currentLesson && !currentLesson.isLocked && (
+              <button
+                type="button"
+                onClick={handleToggleComplete}
+                className={`hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-[8px] font-bold text-[11px] transition-colors cursor-pointer ${
+                  course.completedLessonIds.includes(currentLesson.id)
+                    ? "bg-[#f7e49c] text-[#1c3529] hover:bg-[#ecd47e]"
+                    : "bg-white/12 border border-[#f4f2e8]/25 text-[#f4f2e8] hover:bg-white/20"
+                }`}
+              >
+                {course.completedLessonIds.includes(currentLesson.id) ? "✓ Selesai" : "Tandai Selesai"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setSyllabusOpen((v) => !v)}
+              aria-expanded={syllabusOpen}
+              title="Tampilkan / Sembunyikan Silabus ([)"
+              className={`hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] font-bold text-[12px] transition-colors cursor-pointer ${
+                syllabusOpen
+                  ? "bg-[#f7e49c] text-[#1c3529]"
+                  : "border border-[#f7e49c]/45 bg-[#f7e49c]/12 text-[#f7e49c] hover:bg-[#f7e49c]/22"
               }`}
             >
-              <span className={`${card.iconBg} rounded-[9px] p-2 shrink-0 flex items-center justify-center`}>
-                <img src={card.icon} width={18} height={18} className="svg-exact w-[18px] h-[18px]" alt="" />
-              </span>
-              <div className="min-w-0 flex flex-col gap-0.5">
-                <p className={`font-bold text-[13px] leading-[1.25] truncate ${active ? "text-[#1c3529]" : "text-[#1e2c25]"}`}>
-                  {card.title}
-                </p>
-                <p
-                  className={`font-bold text-[11px] leading-[1.25] ${
-                    card.alert ? "text-[#8a541e]" : "text-[#214a38]"
+              <SidebarToggleIcon open={syllabusOpen} />
+              <span>{syllabusOpen ? "Tutup Silabus" : "Silabus"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileSyllabusOpen((v) => !v)}
+              aria-expanded={mobileSyllabusOpen}
+              className="xl:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#f7e49c]/45 bg-[#f7e49c]/12 text-[#f7e49c] hover:bg-[#f7e49c]/22 font-bold text-[12px] transition-colors cursor-pointer"
+            >
+              <SidebarToggleIcon open={mobileSyllabusOpen} />
+              <span>Silabus</span>
+            </button>
+          </div>
+        </header>
+      )}
+
+      {/* Normal Mode Chrome (Hidden in Focus Mode) */}
+      {!isFocusReading && (
+        <>
+          {/* Breadcrumb Kembali + Tombol Mode Fokus */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-2 text-[13px] font-bold text-[#214a38] hover:underline self-start cursor-pointer"
+            >
+              ← Kembali ke daftar Kelas saya
+            </button>
+            {currentLesson && (
+              <button
+                type="button"
+                onClick={handleEnterFocusMode}
+                title="Buka Mode Fokus Bebas Distraksi (F)"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-[#1c3529] hover:bg-[#214a38] text-[#f7e49c] font-bold text-[12px] transition-colors cursor-pointer"
+              >
+                <FocusModeIcon active={false} />
+                <span>Mode Fokus</span>
+              </button>
+            )}
+          </div>
+
+          {/* Banner Ringkas Ruang Kelas */}
+          <section className="chalk-banner rounded-[18px] p-[18px] md:p-[24px] text-white flex flex-col gap-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-[6px] bg-[#f7e49c] text-[#1c3529] font-bold text-[10px] tracking-[0.6px] uppercase">
+                    {course.category}
+                  </span>
+                  <span className="text-[12px] text-[#dce6dd]">
+                    Pengajar: <strong className="text-white">{course.instructor}</strong> · {course.modules.length} modul · {prog.total} pelajaran · {course.duration}
+                  </span>
+                </div>
+                <h1 className="font-bold text-[22px] md:text-[28px] leading-[1.25] mt-1.5">{course.title}</h1>
+              </div>
+              <div className="w-full md:w-[220px] shrink-0 flex flex-col gap-1.5 bg-white/10 rounded-[12px] p-3">
+                <div className="flex items-center justify-between text-[12px]">
+                  <span className="text-[#dce6dd]">Progres pelajaran</span>
+                  <span className="font-bold text-[#f7e49c]">{prog.percent}%</span>
+                </div>
+                <div className="bg-[#3c5b4b] h-[6px] rounded-[4px] w-full overflow-hidden">
+                  <div className="bg-[#f7e49c] h-[6px] rounded-[4px] transition-all duration-300" style={{ width: `${prog.percent}%` }} />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 4 Kartu Navigasi Sekilas */}
+          <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3" aria-label="Menu ruang kelas">
+            {sectionCards.map((card) => {
+              const active = tab === card.key;
+              return (
+                <button
+                  key={card.key}
+                  type="button"
+                  onClick={() => setTab(card.key)}
+                  className={`rounded-[14px] p-3 md:p-3.5 text-left transition-all flex items-start gap-2.5 md:gap-3 border cursor-pointer ${
+                    active
+                      ? "bg-[#e5efe7] border-[#214a38] ring-1 ring-[#214a38]/25 shadow-xs"
+                      : "bg-[#fffdf8] border-[#dfd9c7] hover:border-[#214a38]/45"
                   }`}
                 >
-                  {card.metric}
-                </p>
-                <p className="text-[10px] text-[#56635b] hidden sm:block truncate">{card.subtitle}</p>
-              </div>
-            </button>
-          );
-        })}
-      </section>
-
-      {/* TAB 1: MATERI & PELAJARAN (3 TINGKAT: COURSE -> MODULE -> LESSON) */}
-      {tab === "materi" &&
-        (currentLesson && currentMod ? (
-          <div className="flex flex-col xl:flex-row gap-[20px] items-start w-full">
-            {/* Silabus 3 Tingkat */}
-            <aside className="w-full xl:w-[330px] shrink-0 bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[16px] flex flex-col gap-[12px] xl:order-2">
-              <div className="flex items-center justify-between text-[12px]">
-                <span className="font-bold text-[#1e2c25]">
-                  Silabus ({course.modules.length} Modul · {prog.total} Pelajaran)
-                </span>
-                <span className="font-bold text-[#214a38]">
-                  {prog.done}/{prog.total}
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-2.5">
-                {course.modules.map((mod, mIdx) => {
-                  const collapsed = Boolean(collapsedModules[mod.id]);
-                  const modDone = mod.lessons.filter((l) => course.completedLessonIds.includes(l.id)).length;
-                  return (
-                    <div key={mod.id} className="rounded-[12px] border border-[#dfd9c7] bg-[#f5f2e8]/65 overflow-hidden">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCollapsedModules((prev) => ({ ...prev, [mod.id]: !prev[mod.id] }))
-                        }
-                        className="w-full text-left px-3 py-2.5 flex items-start justify-between gap-2 hover:bg-[#f3efe2] transition-colors cursor-pointer"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[10px] font-bold uppercase tracking-[0.5px] text-[#214a38]">
-                              Modul {mIdx + 1}
-                            </span>
-                            {mod.isLocked && (
-                              <span
-                                title={mod.lockReasons[0] ?? "Terkunci oleh jadwal/prasyarat"}
-                                className="px-1.5 py-0.5 rounded-[5px] bg-[#faecd6] text-[#8a541e] font-bold text-[9px]"
-                              >
-                                🔒 Terkunci
-                              </span>
-                            )}
-                          </div>
-                          <p className="font-bold text-[13px] text-[#1e2c25] leading-[1.3] mt-0.5">{mod.title}</p>
-                        </div>
-                        <span className="text-[11px] font-bold text-[#56635b] shrink-0 pt-0.5">
-                          {modDone}/{mod.lessons.length} {collapsed ? "▸" : "▾"}
-                        </span>
-                      </button>
-
-                      {!collapsed && (
-                        <div className="px-2 pb-2 flex flex-col gap-1.5 border-t border-[#dfd9c7] pt-2 bg-[#fffdf8]">
-                          {mod.lessons.length > 0 ? (
-                            mod.lessons.map((ls, lIdx) => {
-                              const active = ls.id === currentLesson.id;
-                              const done = ls.progressStatus === "completed" || course.completedLessonIds.includes(ls.id);
-                              const inProgress = !done && ls.progressStatus === "in_progress";
-                              const savedSec = videoPosMap[ls.id]?.seconds ?? ls.lastVideoSeconds;
-                              const typeMeta = CONTENT_TYPE_META[ls.contentType];
-                              return (
-                                <button
-                                  key={ls.id}
-                                  type="button"
-                                  onClick={() => onSelectLesson(course.id, ls.id, ls.isLocked)}
-                                  className={`w-full text-left p-2.5 rounded-[9px] border transition-colors flex items-start gap-2.5 cursor-pointer ${
-                                    active
-                                      ? "bg-[#e5efe7] border-[#214a38]/45 text-[#1e2c25]"
-                                      : ls.isLocked
-                                      ? "bg-[#f5f2e8] border-[#dfd9c7] text-[#56635b] opacity-85 hover:opacity-100"
-                                      : "bg-[#fffdf8] border-[#dfd9c7] hover:bg-[#f3efe2] text-[#56635b]"
-                                  }`}
-                                >
-                                  <span
-                                    className={`w-[22px] h-[22px] rounded-[6px] shrink-0 flex items-center justify-center text-[11px] font-bold ${
-                                      ls.isLocked
-                                        ? "bg-[#faecd6] text-[#8a541e]"
-                                        : done
-                                        ? "bg-[#214a38] text-white"
-                                        : inProgress
-                                        ? "bg-[#faecd6] text-[#8a541e]"
-                                        : active
-                                        ? "bg-[#fffdf8] text-[#214a38]"
-                                        : "bg-[#f5f2e8] text-[#56635b]"
-                                    }`}
-                                  >
-                                    {ls.isLocked ? "🔒" : done ? "✓" : inProgress ? "◐" : lIdx + 1}
-                                  </span>
-                                  <div className="flex-1 min-w-0">
-                                    <p
-                                      className={`font-semibold text-[12px] leading-[1.35] ${
-                                        active ? "text-[#1c3529]" : "text-[#1e2c25]"
-                                      }`}
-                                    >
-                                      {ls.title}
-                                    </p>
-                                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                      <span className={`px-1.5 py-0.5 rounded-[5px] text-[9px] font-bold ${typeMeta.badgeCls}`}>
-                                        {typeMeta.shortLabel}
-                                      </span>
-                                      <span className="text-[10px] text-[#56635b]">{ls.duration}</span>
-                                      {ls.contentType === "video" && savedSec > 0 && !ls.isLocked && (
-                                        <span className="px-1.5 py-0.5 rounded-[5px] bg-[#1c3529] text-[#f7e49c] text-[9px] font-bold">
-                                          ▶ {formatSecondsMmSs(savedSec)}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-                                </button>
-                              );
-                            })
-                          ) : (
-                            <p className="text-[11px] text-[#56635b] px-2 py-1.5">Belum ada pelajaran di modul ini.</p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </aside>
-
-            {/* Panel Baca Pelajaran */}
-            <article className="flex-1 min-w-0 w-full bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] overflow-hidden xl:order-1">
-              <div className="px-[20px] py-[18px] md:px-[24px] border-b border-[#dfd9c7] bg-[#f3efe2]">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-bold text-[11px] tracking-[0.8px] text-[#214a38] uppercase">
-                    MODUL {(currentEntry?.modIdx ?? 0) + 1}: {currentMod.title} · {currentLesson.duration}
-                  </p>
-                  <span className={`px-2 py-0.5 rounded-[6px] text-[10px] font-bold ${CONTENT_TYPE_META[currentLesson.contentType].badgeCls}`}>
-                    {CONTENT_TYPE_META[currentLesson.contentType].label}
+                  <span className={`${card.iconBg} rounded-[9px] p-2 shrink-0 flex items-center justify-center`}>
+                    <img src={card.icon} width={18} height={18} className="svg-exact w-[18px] h-[18px]" alt="" />
                   </span>
-                  {!currentLesson.isLocked && (
-                    <span
-                      className={`px-2 py-0.5 rounded-[6px] text-[10px] font-bold ${
-                        currentLesson.progressStatus === "completed"
-                          ? "bg-[#214a38] text-white"
-                          : currentLesson.progressStatus === "in_progress"
-                          ? "bg-[#faecd6] text-[#8a541e]"
-                          : "bg-[#fffdf8] border border-[#dfd9c7] text-[#56635b]"
+                  <div className="min-w-0 flex flex-col gap-0.5">
+                    <p className={`font-bold text-[13px] leading-[1.25] truncate ${active ? "text-[#1c3529]" : "text-[#1e2c25]"}`}>
+                      {card.title}
+                    </p>
+                    <p
+                      className={`font-bold text-[11px] leading-[1.25] ${
+                        card.alert ? "text-[#8a541e]" : "text-[#214a38]"
                       }`}
                     >
-                      {currentLesson.progressStatus === "completed"
-                        ? "✓ Selesai"
-                        : currentLesson.progressStatus === "in_progress"
-                        ? "◐ Sedang Dipelajari"
-                        : "Belum Dimulai"}
-                    </span>
-                  )}
-                  {!currentLesson.isLocked &&
-                    currentLesson.contentType === "video" &&
-                    (videoPosMap[currentLesson.id]?.seconds ?? currentLesson.lastVideoSeconds) > 0 && (
-                      <span className="px-2 py-0.5 rounded-[6px] bg-[#1c3529] text-[#f7e49c] text-[10px] font-bold">
-                        Lanjut dari{" "}
-                        {formatSecondsMmSs(
-                          videoPosMap[currentLesson.id]?.seconds ?? currentLesson.lastVideoSeconds
-                        )}
-                      </span>
-                    )}
-                </div>
-                <h2 className="font-bold text-[20px] md:text-[24px] leading-[1.25] text-[#1e2c25] mt-1.5">
-                  {currentLesson.title}
-                </h2>
-                {currentLesson.summary && (
-                  <p className="text-[13px] text-[#56635b] mt-1">{currentLesson.summary}</p>
-                )}
-              </div>
+                      {card.metric}
+                    </p>
+                    <p className="text-[10px] text-[#56635b] hidden sm:block truncate">{card.subtitle}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </section>
+        </>
+      )}
 
-              {currentLesson.isLocked ? (
-                <div className="p-[24px] md:p-[32px] flex flex-col items-start gap-4">
-                  <div className="w-full rounded-[14px] border border-[#8a541e]/30 bg-[#faecd6]/60 p-5 flex flex-col gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-9 h-9 rounded-[10px] bg-[#1c3529] text-[#f7e49c] flex items-center justify-center text-[16px] shrink-0">
-                        🔒
+      {/* TAB 1: MATERI & PELAJARAN (SINGLE TREE PRESERVING MEDIA PLAYER MOUNT) */}
+      {tab === "materi" &&
+        (currentLesson && currentMod ? (
+          <div className={isFocusReading ? "flex-1 w-full px-4 py-5 md:px-8 md:py-7" : "w-full"}>
+            <div className="flex flex-col xl:flex-row gap-[20px] items-start w-full">
+              {/* Desktop Collapsible Curriculum Sidebar */}
+              {syllabusOpen && (
+                <aside
+                  aria-label="Daftar kurikulum"
+                  className={`hidden xl:flex flex-col gap-[12px] w-[320px] shrink-0 bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[16px] xl:order-2 custom-scrollbar overflow-y-auto ${
+                    isFocusReading ? "sticky top-[76px] max-h-[calc(100vh-100px)]" : "sticky top-[88px] max-h-[calc(100vh-112px)]"
+                  }`}
+                >
+                  {renderSyllabusContent(false)}
+                </aside>
+              )}
+
+              {/* Panel Baca Pelajaran */}
+              <article
+                className={`flex-1 min-w-0 w-full bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] overflow-hidden xl:order-1 transition-all ${readerMaxWidthCls}`}
+              >
+                <div className="px-[20px] py-[18px] md:px-[24px] border-b border-[#dfd9c7] bg-[#f3efe2] flex flex-col gap-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <p className="font-bold text-[11px] tracking-[0.8px] text-[#214a38] uppercase">
+                        MODUL {(currentEntry?.modIdx ?? 0) + 1}: {currentMod.title} · {currentLesson.duration}
+                      </p>
+                      <span className={`px-2 py-0.5 rounded-[6px] text-[10px] font-bold ${CONTENT_TYPE_META[currentLesson.contentType].badgeCls}`}>
+                        {CONTENT_TYPE_META[currentLesson.contentType].label}
                       </span>
-                      <div>
-                        <p className="font-bold text-[15px] text-[#1e2c25]">Materi Belum Terbuka (Drip Content)</p>
-                        <p className="text-[12px] text-[#56635b]">
-                          Pelajaran ini dibuka secara bertahap agar alur belajar tetap terstruktur.
-                        </p>
-                      </div>
+                      {!currentLesson.isLocked && (
+                        <span
+                          className={`px-2 py-0.5 rounded-[6px] text-[10px] font-bold ${
+                            currentLesson.progressStatus === "completed"
+                              ? "bg-[#214a38] text-white"
+                              : currentLesson.progressStatus === "in_progress"
+                              ? "bg-[#faecd6] text-[#8a541e]"
+                              : "bg-[#fffdf8] border border-[#dfd9c7] text-[#56635b]"
+                          }`}
+                        >
+                          {currentLesson.progressStatus === "completed"
+                            ? "✓ Selesai"
+                            : currentLesson.progressStatus === "in_progress"
+                            ? "◐ Sedang Dipelajari"
+                            : "Belum Dimulai"}
+                        </span>
+                      )}
+                      {!currentLesson.isLocked &&
+                        currentLesson.contentType === "video" &&
+                        (videoPosMap[currentLesson.id]?.seconds ?? currentLesson.lastVideoSeconds) > 0 && (
+                          <span className="px-2 py-0.5 rounded-[6px] bg-[#1c3529] text-[#f7e49c] text-[10px] font-bold">
+                            Lanjut dari{" "}
+                            {formatSecondsMmSs(
+                              videoPosMap[currentLesson.id]?.seconds ?? currentLesson.lastVideoSeconds
+                            )}
+                          </span>
+                        )}
                     </div>
 
-                    <ul className="flex flex-col gap-1.5 pl-1">
-                      {currentLesson.lockReasons.map((reason, idx) => (
-                        <li key={idx} className="flex items-start gap-2 text-[13px] font-medium text-[#8a541e]">
-                          <span>•</span>
-                          <span>{reason}</span>
-                        </li>
-                      ))}
-                    </ul>
-
-                    {currentLesson.prerequisiteLessonId && currentLesson.prerequisiteLessonTitle && (
+                    {/* Reader Controls: Collapsible Syllabus & Focus Mode */}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
-                        onClick={() => onSelectLesson(course.id, currentLesson.prerequisiteLessonId!, false)}
-                        className="self-start mt-1 px-4 py-2.5 rounded-[10px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[12px] transition-colors cursor-pointer"
+                        onClick={() => setSyllabusOpen((v) => !v)}
+                        aria-expanded={syllabusOpen}
+                        title="Tampilkan / Sembunyikan Silabus ([)"
+                        className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#dfd9c7] bg-[#fffdf8] hover:bg-[#e5efe7] hover:border-[#214a38]/40 text-[#1e2c25] font-bold text-[11px] transition-colors cursor-pointer"
                       >
-                        Buka Prasyarat: {currentLesson.prerequisiteLessonTitle} →
+                        <SidebarToggleIcon open={syllabusOpen} />
+                        <span>{syllabusOpen ? "Sembunyikan Silabus" : "Tampilkan Silabus"}</span>
                       </button>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => setMobileSyllabusOpen((v) => !v)}
+                        aria-expanded={mobileSyllabusOpen}
+                        className="xl:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#dfd9c7] bg-[#fffdf8] hover:bg-[#e5efe7] text-[#1e2c25] font-bold text-[11px] transition-colors cursor-pointer"
+                      >
+                        <SidebarToggleIcon open={mobileSyllabusOpen} />
+                        <span>{mobileSyllabusOpen ? "Tutup Silabus" : `Silabus (${prog.done}/${prog.total})`}</span>
+                      </button>
+                      {!isFocusReading && (
+                        <button
+                          type="button"
+                          onClick={handleEnterFocusMode}
+                          title="Mode Fokus Bebas Distraksi (F)"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#1c3529] hover:bg-[#214a38] text-[#f7e49c] font-bold text-[11px] transition-colors cursor-pointer"
+                        >
+                          <FocusModeIcon active={false} />
+                          <span>Mode Fokus</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
+                  <h2 className="font-bold text-[20px] md:text-[24px] leading-[1.25] text-[#1e2c25]">
+                    {currentLesson.title}
+                  </h2>
+                  {currentLesson.summary && (
+                    <p className="text-[13px] text-[#56635b]">{currentLesson.summary}</p>
+                  )}
                 </div>
-              ) : (
-                <div className="p-[20px] md:p-[24px] flex flex-col gap-5">
-                  <LessonContentRenderer
-                    lessonId={currentLesson.id}
-                    contentType={currentLesson.contentType}
-                    contentBody={currentLesson.contentBody}
-                    mediaUrl={currentLesson.mediaUrl}
-                    title={currentLesson.title}
-                    initialVideoSeconds={videoPosMap[currentLesson.id]?.seconds ?? currentLesson.lastVideoSeconds}
-                    videoDurationSecs={videoPosMap[currentLesson.id]?.duration ?? currentLesson.videoDurationSecs}
-                    syncState={videoSyncState}
-                    onVideoProgress={(sec, dur, opts) =>
-                      handleVideoProgress(currentLesson.id, sec, dur, opts)
-                    }
-                  />
 
-                  {currentLesson.points.length > 0 && (
-                    <div className="bg-[#f3efe2] border border-[#dfd9c7] rounded-[12px] p-4">
-                      <p className="font-bold text-[12px] tracking-[0.6px] uppercase text-[#214a38] mb-2.5">
-                        Poin Penting
-                      </p>
-                      <ul className="flex flex-col gap-2">
-                        {currentLesson.points.map((pt, i) => (
-                          <li key={i} className="flex items-start gap-2.5 text-[13px] leading-[1.5] text-[#1e2c25]">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#214a38] mt-2 shrink-0" />
-                            <span>{pt}</span>
+                {currentLesson.isLocked ? (
+                  <div className="p-[24px] md:p-[32px] flex flex-col items-start gap-4">
+                    <div className="w-full rounded-[14px] border border-[#8a541e]/30 bg-[#faecd6]/60 p-5 flex flex-col gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-9 h-9 rounded-[10px] bg-[#1c3529] text-[#f7e49c] flex items-center justify-center text-[16px] shrink-0">
+                          🔒
+                        </span>
+                        <div>
+                          <p className="font-bold text-[15px] text-[#1e2c25]">Materi Belum Terbuka (Drip Content)</p>
+                          <p className="text-[12px] text-[#56635b]">
+                            Pelajaran ini dibuka secara bertahap agar alur belajar tetap terstruktur.
+                          </p>
+                        </div>
+                      </div>
+
+                      <ul className="flex flex-col gap-1.5 pl-1">
+                        {currentLesson.lockReasons.map((reason, idx) => (
+                          <li key={idx} className="flex items-start gap-2 text-[13px] font-medium text-[#8a541e]">
+                            <span>•</span>
+                            <span>{reason}</span>
                           </li>
                         ))}
                       </ul>
-                    </div>
-                  )}
 
-                  {currentLesson.tip && (
-                    <div className="bg-[#e5efe7]/60 border border-[#214a38]/20 rounded-[12px] p-4 text-[13px] leading-[1.5] text-[#1c3529] font-medium">
-                      {currentLesson.tip}
+                      {currentLesson.prerequisiteLessonId && currentLesson.prerequisiteLessonTitle && (
+                        <button
+                          type="button"
+                          onClick={() => onSelectLesson(course.id, currentLesson.prerequisiteLessonId!, false)}
+                          className="self-start mt-1 px-4 py-2.5 rounded-[10px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[12px] transition-colors cursor-pointer"
+                        >
+                          Buka Prasyarat: {currentLesson.prerequisiteLessonTitle} →
+                        </button>
+                      )}
                     </div>
-                  )}
-
-                  <div className="pt-4 border-t border-[#dfd9c7] flex flex-wrap items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      disabled={activeIndex === 0}
-                      onClick={() => {
-                        const prev = flatEntries[activeIndex - 1];
-                        if (prev) onSelectLesson(course.id, prev.lesson.id, prev.lesson.isLocked);
-                      }}
-                      className="px-4 py-2.5 rounded-[10px] border border-[#dfd9c7] bg-[#fffdf8] hover:bg-[#f3efe2] text-[13px] font-semibold text-[#1e2c25] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                    >
-                      ← Sebelumnya
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleToggleComplete}
-                      className={`px-4 py-2.5 rounded-[10px] font-bold text-[13px] transition-colors cursor-pointer ${
-                        course.completedLessonIds.includes(currentLesson.id)
-                          ? "bg-[#e5efe7] text-[#214a38] border border-[#214a38]/30 hover:bg-[#d5e5d8]"
-                          : "bg-[#214a38] text-white hover:bg-[#1c3529]"
-                      }`}
-                    >
-                      {course.completedLessonIds.includes(currentLesson.id)
-                        ? "✓ Pelajaran selesai (Batalkan)"
-                        : "Tandai pelajaran selesai"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={activeIndex >= flatEntries.length - 1}
-                      onClick={() => {
-                        const next = flatEntries[activeIndex + 1];
-                        if (next) onSelectLesson(course.id, next.lesson.id, next.lesson.isLocked);
-                      }}
-                      className="px-4 py-2.5 rounded-[10px] border border-[#dfd9c7] bg-[#fffdf8] hover:bg-[#f3efe2] text-[13px] font-semibold text-[#1e2c25] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                    >
-                      Selanjutnya →
-                    </button>
                   </div>
+                ) : (
+                  <div className="p-[20px] md:p-[24px] flex flex-col gap-5">
+                    <LessonContentRenderer
+                      lessonId={currentLesson.id}
+                      contentType={currentLesson.contentType}
+                      contentBody={currentLesson.contentBody}
+                      mediaUrl={currentLesson.mediaUrl}
+                      title={currentLesson.title}
+                      initialVideoSeconds={videoPosMap[currentLesson.id]?.seconds ?? currentLesson.lastVideoSeconds}
+                      videoDurationSecs={videoPosMap[currentLesson.id]?.duration ?? currentLesson.videoDurationSecs}
+                      syncState={videoSyncState}
+                      onVideoProgress={(sec, dur, opts) =>
+                        handleVideoProgress(currentLesson.id, sec, dur, opts)
+                      }
+                    />
 
-                  <div className="pt-4 border-t border-[#dfd9c7] flex flex-col gap-2">
-                    <div className="flex items-center justify-between">
-                      <label htmlFor="lesson-note-input" className="font-bold text-[13px] text-[#1e2c25]">
-                        Catatan Pribadi
-                      </label>
-                      <span
-                        className={`text-[11px] font-medium ${
-                          saveStatus === "saved" ? "text-[#214a38] font-semibold" : "text-[#56635b]"
+                    {currentLesson.points.length > 0 && (
+                      <div className="bg-[#f3efe2] border border-[#dfd9c7] rounded-[12px] p-4">
+                        <p className="font-bold text-[12px] tracking-[0.6px] uppercase text-[#214a38] mb-2.5">
+                          Poin Penting
+                        </p>
+                        <ul className="flex flex-col gap-2">
+                          {currentLesson.points.map((pt, i) => (
+                            <li key={i} className="flex items-start gap-2.5 text-[13px] leading-[1.5] text-[#1e2c25]">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#214a38] mt-2 shrink-0" />
+                              <span>{pt}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {currentLesson.tip && (
+                      <div className="bg-[#e5efe7]/60 border border-[#214a38]/20 rounded-[12px] p-4 text-[13px] leading-[1.5] text-[#1c3529] font-medium">
+                        {currentLesson.tip}
+                      </div>
+                    )}
+
+                    <div className="pt-4 border-t border-[#dfd9c7] flex flex-wrap items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        disabled={activeIndex === 0}
+                        onClick={() => {
+                          const prev = flatEntries[activeIndex - 1];
+                          if (prev) onSelectLesson(course.id, prev.lesson.id, prev.lesson.isLocked);
+                        }}
+                        className="px-4 py-2.5 rounded-[10px] border border-[#dfd9c7] bg-[#fffdf8] hover:bg-[#f3efe2] text-[13px] font-semibold text-[#1e2c25] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      >
+                        ← Sebelumnya
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleToggleComplete}
+                        className={`px-4 py-2.5 rounded-[10px] font-bold text-[13px] transition-colors cursor-pointer ${
+                          course.completedLessonIds.includes(currentLesson.id)
+                            ? "bg-[#e5efe7] text-[#214a38] border border-[#214a38]/30 hover:bg-[#d5e5d8]"
+                            : "bg-[#214a38] text-white hover:bg-[#1c3529]"
                         }`}
                       >
-                        {saveStatus === "saving"
-                          ? "Menyimpan..."
-                          : saveStatus === "saved"
-                          ? "Tersimpan di database"
-                          : saveStatus === "error"
-                          ? "Gagal menyimpan catatan"
-                          : "Tersimpan otomatis"}
-                      </span>
+                        {course.completedLessonIds.includes(currentLesson.id)
+                          ? "✓ Pelajaran selesai (Batalkan)"
+                          : "Tandai pelajaran selesai"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={activeIndex >= flatEntries.length - 1}
+                        onClick={() => {
+                          const next = flatEntries[activeIndex + 1];
+                          if (next) onSelectLesson(course.id, next.lesson.id, next.lesson.isLocked);
+                        }}
+                        className="px-4 py-2.5 rounded-[10px] border border-[#dfd9c7] bg-[#fffdf8] hover:bg-[#f3efe2] text-[13px] font-semibold text-[#1e2c25] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      >
+                        Selanjutnya →
+                      </button>
                     </div>
-                    <textarea
-                      id="lesson-note-input"
-                      rows={3}
-                      value={noteMap[currentLesson.id] ?? ""}
-                      onChange={(e) => handleNoteChange(currentLesson.id, e.target.value)}
-                      placeholder="Tulis ringkasan atau pertanyaanmu untuk pelajaran ini..."
-                      className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] p-3 text-[13px] text-[#1e2c25] placeholder-[#56635b] focus:outline-none focus:border-[#214a38]"
-                    />
+
+                    {/* Collapsible Catatan Pribadi */}
+                    <div className="pt-4 border-t border-[#dfd9c7] flex flex-col gap-2">
+                      {isFocusReading && !notesExpanded ? (
+                        <button
+                          type="button"
+                          onClick={() => setNotesExpanded(true)}
+                          className="w-full px-3.5 py-2.5 rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] hover:bg-[#e6e1d3] flex items-center justify-between text-[12px] font-bold text-[#1e2c25] cursor-pointer"
+                        >
+                          <span>📝 Catatan Pribadi (tersimpan otomatis)</span>
+                          <span className="text-[#214a38]">Tampilkan ▾</span>
+                        </button>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between gap-2">
+                            <label htmlFor="lesson-note-input" className="font-bold text-[13px] text-[#1e2c25]">
+                              Catatan Pribadi
+                            </label>
+                            <div className="flex items-center gap-3">
+                              <span
+                                className={`text-[11px] font-medium ${
+                                  saveStatus === "saved" ? "text-[#214a38] font-semibold" : "text-[#56635b]"
+                                }`}
+                              >
+                                {saveStatus === "saving"
+                                  ? "Menyimpan..."
+                                  : saveStatus === "saved"
+                                  ? "Tersimpan di database"
+                                  : saveStatus === "error"
+                                  ? "Gagal menyimpan catatan"
+                                  : "Tersimpan otomatis"}
+                              </span>
+                              {isFocusReading && (
+                                <button
+                                  type="button"
+                                  onClick={() => setNotesExpanded(false)}
+                                  className="text-[11px] font-bold text-[#56635b] hover:text-[#1e2c25] cursor-pointer"
+                                >
+                                  Sembunyikan ▴
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <textarea
+                            id="lesson-note-input"
+                            rows={3}
+                            value={noteMap[currentLesson.id] ?? ""}
+                            onChange={(e) => handleNoteChange(currentLesson.id, e.target.value)}
+                            placeholder="Tulis ringkasan atau pertanyaanmu untuk pelajaran ini..."
+                            className="w-full rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] p-3 text-[13px] text-[#1e2c25] placeholder-[#56635b] focus:outline-none focus:border-[#214a38]"
+                          />
+                        </>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
-            </article>
+                )}
+              </article>
+            </div>
+
+            {/* Mobile/Tablet Collapsible Curriculum Slide-over Drawer */}
+            {mobileSyllabusOpen && (
+              <div
+                className="xl:hidden fixed inset-0 z-40 bg-black/45 flex justify-end fade-in"
+                onClick={() => setMobileSyllabusOpen(false)}
+              >
+                <aside
+                  aria-label="Daftar kurikulum mobile"
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-[360px] h-full bg-[#fffdf8] border-l border-[#dfd9c7] p-4 flex flex-col gap-3 overflow-y-auto custom-scrollbar shadow-2xl"
+                >
+                  {renderSyllabusContent(true)}
+                </aside>
+              </div>
+            )}
           </div>
         ) : (
           <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-8 text-center text-[13px] text-[#56635b]">

@@ -165,6 +165,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
   });
 
   // Chrome UI state
+  const [focusMode, setFocusMode] = useState(false);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [popover, setPopover] = useState<"notifications" | "account" | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -259,6 +260,9 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
   }
 
   function navigateTo(view: ActiveView) {
+    if (view !== "materi") {
+      setFocusMode(false);
+    }
     setActiveView(view);
     setPopover(null);
     setSearchOpen(false);
@@ -270,29 +274,16 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
     const course = data.courses.find((c) => c.id === courseId);
     if (!course) return;
     const targetLessonId = course.lastLessonId ?? course.modules[0]?.lessons[0]?.id ?? null;
-    const targetLesson = course.modules.flatMap((m) => m.lessons).find((l) => l.id === targetLessonId);
     setActiveCourseId(courseId);
     setActiveLessonId(targetLessonId);
     navigateTo("materi");
-    if (targetLesson && !targetLesson.isLocked) {
-      apiFetch(`/api/student/lessons/${encodeURIComponent(targetLesson.id)}/active`, { method: "POST" })
-        .then(() => {
-          if (targetLesson.progressStatus === "not_started") refreshBootstrap();
-        })
-        .catch(() => {});
-    }
   }
 
-  function handleSiswaSelectLesson(courseId: string, lessonId: string, isLocked = false) {
+  function handleSiswaSelectLesson(courseId: string, lessonId: string) {
     setActiveCourseId(courseId);
     setActiveLessonId(lessonId);
     setActiveView("materi");
     setMobileSearchOpen(false);
-    if (!isLocked) {
-      apiFetch(`/api/student/lessons/${encodeURIComponent(lessonId)}/active`, { method: "POST" })
-        .then(() => refreshBootstrap())
-        .catch(() => {});
-    }
   }
 
   function handleNotifSelect(item: NotifItem) {
@@ -307,6 +298,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
 
   const isAdmin = data.user.role === "admin";
   const isGuru = data.user.role === "guru";
+  const isFocusActive = !isAdmin && !isGuru && activeView === "materi" && focusMode;
   const effectiveTab = !isAdmin && !isGuru && activeView === "materi" ? "kelas" : activeView;
 
   const navLabels: Record<Exclude<ActiveView, "materi">, string> = isAdmin
@@ -326,9 +318,10 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
   const activeSiswaCourse = "notes" in data ? data.courses.find((c) => c.id === activeCourseId) ?? data.courses[0] : null;
 
   return (
-    <div className="min-h-screen flex items-start w-full bg-[#f5f2e8] overflow-x-hidden">
+    <div className="min-h-screen flex items-start w-full bg-[#f5f2e8] overflow-x-clip">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:justify-between w-[224px] shrink-0 chalk-sidebar text-[#f4f2e8] px-[16px] py-[24px] sticky top-0 h-screen custom-scrollbar overflow-y-auto">
+      {!isFocusActive && (
+        <aside className="hidden lg:flex lg:flex-col lg:justify-between w-[224px] shrink-0 chalk-sidebar text-[#f4f2e8] px-[16px] py-[24px] sticky top-0 h-screen custom-scrollbar overflow-y-auto">
         <div className="flex flex-col gap-[30px] w-full">
           <div className="px-[6px]">
             <button type="button" onClick={() => navigateTo("dasbor")} className="flex items-center gap-[10px] w-full text-left cursor-pointer">
@@ -390,11 +383,13 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
             <span className="font-semibold text-[13px] leading-[1.25]">Keluar</span>
           </button>
         </div>
-      </aside>
+        </aside>
+      )}
 
       {/* Main Column */}
-      <div className="flex-1 min-w-0 flex flex-col pb-[88px] md:pb-0">
-        <header className="bg-[#fffdf8]/95 backdrop-blur-sm border-b border-[#dfd9c7] sticky top-0 z-20 w-full">
+      <div className={`flex-1 min-w-0 flex flex-col ${isFocusActive ? "pb-0" : "pb-[88px] md:pb-0"}`}>
+        {!isFocusActive && (
+          <header className="bg-[#fffdf8]/95 backdrop-blur-sm border-b border-[#dfd9c7] sticky top-0 z-20 w-full">
           {/* Desktop Topbar */}
           <div className="hidden lg:flex items-center justify-between gap-[12px] px-[36px] py-[16px]">
             <div className="min-w-0 flex items-center gap-[18px]">
@@ -616,7 +611,8 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
               />
             </div>
           )}
-        </header>
+          </header>
+        )}
 
         {/* Role Views */}
         <main className="w-full">
@@ -792,8 +788,15 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                   data={data as SiswaBootstrap}
                   activeCourseId={activeCourseId}
                   activeLessonId={activeLessonId}
+                  focusMode={focusMode}
+                  onToggleFocusMode={(next) =>
+                    setFocusMode((prev) => (typeof next === "boolean" ? next : !prev))
+                  }
                   onSelectLesson={handleSiswaSelectLesson}
-                  onBack={() => navigateTo("kelas")}
+                  onBack={() => {
+                    setFocusMode(false);
+                    navigateTo("kelas");
+                  }}
                   onRefresh={refreshBootstrap}
                   onToast={showToast}
                 />
@@ -816,24 +819,26 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
       </div>
 
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#fffdf8] border-t border-[#dfd9c7] px-[12px] pt-[8px] pb-[max(10px,env(safe-area-inset-bottom))] flex gap-[4px]" aria-label="Navigasi bawah">
-        {NAV_ITEMS.map((item) => {
-          const active = effectiveTab === item.key;
-          return (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => navigateTo(item.key)}
-              className={`flex-1 min-w-0 flex flex-col items-center gap-[4px] px-[2px] py-[7px] rounded-[12px] text-[10px] leading-[1.25] cursor-pointer ${
-                active ? "bg-[#e5efe7] text-[#214a38] font-bold" : "text-[#56635b] font-medium"
-              }`}
-            >
-              <NavIcon name={item.key} />
-              <span>{navLabels[item.key]}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {!isFocusActive && (
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#fffdf8] border-t border-[#dfd9c7] px-[12px] pt-[8px] pb-[max(10px,env(safe-area-inset-bottom))] flex gap-[4px]" aria-label="Navigasi bawah">
+          {NAV_ITEMS.map((item) => {
+            const active = effectiveTab === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => navigateTo(item.key)}
+                className={`flex-1 min-w-0 flex flex-col items-center gap-[4px] px-[2px] py-[7px] rounded-[12px] text-[10px] leading-[1.25] cursor-pointer ${
+                  active ? "bg-[#e5efe7] text-[#214a38] font-bold" : "text-[#56635b] font-medium"
+                }`}
+              >
+                <NavIcon name={item.key} />
+                <span>{navLabels[item.key]}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {/* Popover Backdrop + Panel */}
       {popover && (
