@@ -28,6 +28,7 @@ model User {
   discussions       DiscussionPost[]
   replies           DiscussionReply[]
   createdCategories Category[]        @relation("CreatedCategories")
+  notificationDismissals NotificationDismissal[]
 
   @@map("users")
 }
@@ -285,4 +286,16 @@ model Category {
   creator User? @relation("CreatedCategories", fields: [createdBy], references: [id], onDelete: SetNull)
 
   @@map("categories")
+}
+
+model NotificationDismissal {
+  userId      Int      @map("user_id")
+  notifKey    String   @map("notif_key")
+  dismissedAt DateTime @default(now()) @map("dismissed_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, notifKey])
+  @@index([userId])
+  @@map("notification_dismissals")
 }

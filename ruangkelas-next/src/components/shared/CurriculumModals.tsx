@@ -270,9 +270,9 @@ export function LessonEditorModal({
 
   const mediaFieldMeta: Record<Exclude<ContentType, "markdown">, { label: string; placeholder: string; hint: string }> = {
     video: {
-      label: "URL Video (YouTube, Vimeo, atau MP4)",
-      placeholder: "https://www.youtube.com/watch?v=...",
-      hint: "Tautan YouTube/Vimeo otomatis ditampilkan dalam pemutar 16:9.",
+      label: "URL Video (HLS .m3u8, YouTube, Vimeo, atau MP4)",
+      placeholder: "https://.../playlist.m3u8 atau https://www.youtube.com/watch?v=...",
+      hint: "Mendukung Adaptive Bitrate Streaming (.m3u8 / HLS) agar resolusi turun otomatis saat sinyal lemah, serta YouTube, Vimeo, & MP4.",
     },
     pdf: {
       label: "URL Dokumen PDF",

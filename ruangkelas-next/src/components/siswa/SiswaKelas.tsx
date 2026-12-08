@@ -70,7 +70,7 @@ export function SiswaKelas({ data, tab, onChangeTab, onOpenCourse }: Props) {
                 className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] overflow-hidden flex flex-col hover:border-[#214a38]/50 transition-colors"
               >
                 <div className="w-full py-3.5 flex items-center justify-center relative" style={{ backgroundColor: c.coverBg }}>
-                  <img src={c.motifDesktop} width={83} height={70} className="svg-exact w-[83px] h-[70px]" alt="" />
+                  <img src={c.motifDesktop} width={83} height={70} loading="lazy" decoding="async" className="svg-exact w-[83px] h-[70px]" alt="" />
                   <span
                     className="absolute top-3 left-3 bg-white/90 px-2 py-0.5 rounded-[6px] font-bold text-[10px] tracking-[0.6px] uppercase"
                     style={{ color: c.catColor }}

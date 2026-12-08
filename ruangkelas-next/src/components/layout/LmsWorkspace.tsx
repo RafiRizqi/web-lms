@@ -1,36 +1,100 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
-import { AccountPopover } from "@/components/layout/AccountPopover";
-import { HelpModal } from "@/components/layout/HelpModal";
-import { CategoryManagerModal } from "@/components/shared/CategoryManagerModal";
+import { useNetworkQuality } from "@/lib/useNetworkQuality";
 import { getNotifications, NotificationPopover, type NotifItem } from "@/components/layout/NotificationPopover";
 import { SearchBar } from "@/components/layout/SearchBar";
 import { ToastStack, type ToastItem } from "@/components/ui/Toast";
-import { SiswaDasbor } from "@/components/siswa/SiswaDasbor";
-import { SiswaKelas } from "@/components/siswa/SiswaKelas";
-import { SiswaMateri } from "@/components/siswa/SiswaMateri";
-import { SiswaTugas } from "@/components/siswa/SiswaTugas";
-import { SiswaJadwal } from "@/components/siswa/SiswaJadwal";
-import { GuruDasbor } from "@/components/guru/GuruDasbor";
-import { GuruKelas } from "@/components/guru/GuruKelas";
-import { GuruPenilaian } from "@/components/guru/GuruPenilaian";
-import { GuruJadwal } from "@/components/guru/GuruJadwal";
-import {
-  GuruCourseModal,
-  GuruLessonModal,
-  GuruModuleModal,
-  GuruScheduleModal,
-  GuruTaskModal,
-} from "@/components/guru/GuruModals";
-import { AdminDasbor } from "@/components/admin/AdminDasbor";
-import { AdminUsers } from "@/components/admin/AdminUsers";
-import { AdminCourses } from "@/components/admin/AdminCourses";
-import { AdminAktivitas } from "@/components/admin/AdminAktivitas";
-import { AdminCourseModal, AdminLessonModal, AdminModuleModal, AdminUserModal } from "@/components/admin/AdminModals";
 import type { ActiveView, AdminBootstrap, BootstrapPayload, GuruBootstrap, SiswaBootstrap } from "@/types/lms";
+
+function WorkspaceViewSkeleton() {
+  return (
+    <div className="flex flex-col gap-5 px-[16px] py-[20px] md:px-[28px] md:py-[26px] lg:px-[36px] w-full animate-pulse">
+      <div className="h-7 w-48 rounded-[8px] bg-[#dfd9c7]/70" />
+      <div className="h-32 w-full rounded-[18px] bg-[#dfd9c7]/55" />
+      <div className="grid grid-cols-3 gap-3">
+        <div className="h-20 rounded-[14px] bg-[#dfd9c7]/55" />
+        <div className="h-20 rounded-[14px] bg-[#dfd9c7]/55" />
+        <div className="h-20 rounded-[14px] bg-[#dfd9c7]/55" />
+      </div>
+    </div>
+  );
+}
+
+const AccountPopover = dynamic(
+  () => import("@/components/layout/AccountPopover").then((m) => m.AccountPopover)
+);
+const HelpModal = dynamic(() => import("@/components/layout/HelpModal").then((m) => m.HelpModal));
+const CategoryManagerModal = dynamic(
+  () => import("@/components/shared/CategoryManagerModal").then((m) => m.CategoryManagerModal)
+);
+
+const SiswaDasbor = dynamic(
+  () => import("@/components/siswa/SiswaDasbor").then((m) => m.SiswaDasbor),
+  { loading: () => <WorkspaceViewSkeleton /> }
+);
+const SiswaKelas = dynamic(
+  () => import("@/components/siswa/SiswaKelas").then((m) => m.SiswaKelas),
+  { loading: () => <WorkspaceViewSkeleton /> }
+);
+const SiswaMateri = dynamic(
+  () => import("@/components/siswa/SiswaMateri").then((m) => m.SiswaMateri),
+  { loading: () => <WorkspaceViewSkeleton /> }
+);
+const SiswaTugas = dynamic(
+  () => import("@/components/siswa/SiswaTugas").then((m) => m.SiswaTugas),
+  { loading: () => <WorkspaceViewSkeleton /> }
+);
+const SiswaJadwal = dynamic(
+  () => import("@/components/siswa/SiswaJadwal").then((m) => m.SiswaJadwal),
+  { loading: () => <WorkspaceViewSkeleton /> }
+);
+
+const GuruDasbor = dynamic(
+  () => import("@/components/guru/GuruDasbor").then((m) => m.GuruDasbor),
+  { loading: () => <WorkspaceViewSkeleton /> }
+);
+const GuruKelas = dynamic(
+  () => import("@/components/guru/GuruKelas").then((m) => m.GuruKelas),
+  { loading: () => <WorkspaceViewSkeleton /> }
+);
+const GuruPenilaian = dynamic(
+  () => import("@/components/guru/GuruPenilaian").then((m) => m.GuruPenilaian),
+  { loading: () => <WorkspaceViewSkeleton /> }
+);
+const GuruJadwal = dynamic(
+  () => import("@/components/guru/GuruJadwal").then((m) => m.GuruJadwal),
+  { loading: () => <WorkspaceViewSkeleton /> }
+);
+const GuruCourseModal = dynamic(() => import("@/components/guru/GuruModals").then((m) => m.GuruCourseModal));
+const GuruLessonModal = dynamic(() => import("@/components/guru/GuruModals").then((m) => m.GuruLessonModal));
+const GuruModuleModal = dynamic(() => import("@/components/guru/GuruModals").then((m) => m.GuruModuleModal));
+const GuruScheduleModal = dynamic(() => import("@/components/guru/GuruModals").then((m) => m.GuruScheduleModal));
+const GuruTaskModal = dynamic(() => import("@/components/guru/GuruModals").then((m) => m.GuruTaskModal));
+
+const AdminDasbor = dynamic(
+  () => import("@/components/admin/AdminDasbor").then((m) => m.AdminDasbor),
+  { loading: () => <WorkspaceViewSkeleton /> }
+);
+const AdminUsers = dynamic(
+  () => import("@/components/admin/AdminUsers").then((m) => m.AdminUsers),
+  { loading: () => <WorkspaceViewSkeleton /> }
+);
+const AdminCourses = dynamic(
+  () => import("@/components/admin/AdminCourses").then((m) => m.AdminCourses),
+  { loading: () => <WorkspaceViewSkeleton /> }
+);
+const AdminAktivitas = dynamic(
+  () => import("@/components/admin/AdminAktivitas").then((m) => m.AdminAktivitas),
+  { loading: () => <WorkspaceViewSkeleton /> }
+);
+const AdminCourseModal = dynamic(() => import("@/components/admin/AdminModals").then((m) => m.AdminCourseModal));
+const AdminLessonModal = dynamic(() => import("@/components/admin/AdminModals").then((m) => m.AdminLessonModal));
+const AdminModuleModal = dynamic(() => import("@/components/admin/AdminModals").then((m) => m.AdminModuleModal));
+const AdminUserModal = dynamic(() => import("@/components/admin/AdminModals").then((m) => m.AdminUserModal));
 
 const NAV_ITEMS: { key: Exclude<ActiveView, "materi"> }[] = [
   { key: "dasbor" },
@@ -108,6 +172,7 @@ function HelpIcon() {
 
 export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload }) {
   const router = useRouter();
+  const network = useNetworkQuality();
   const [data, setData] = useState<BootstrapPayload>(initialData);
   const [activeView, setActiveView] = useState<ActiveView>("dasbor");
 
@@ -168,6 +233,7 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
   const [focusMode, setFocusMode] = useState(false);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [popover, setPopover] = useState<"notifications" | "account" | null>(null);
+  const [notifBusy, setNotifBusy] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -296,6 +362,58 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
     navigateTo(item.view);
   }
 
+  async function persistDismissKeys(keys: string[], successToast?: string) {
+    const keySet = new Set(keys.filter(Boolean));
+    if (keySet.size === 0 || notifBusy) return;
+    setData((curr) => ({
+      ...curr,
+      dismissedNotificationIds: Array.from(new Set([...(curr.dismissedNotificationIds ?? []), ...keySet])),
+    }));
+    setNotifBusy(true);
+    try {
+      await apiFetch("/api/notifications/dismiss", {
+        method: "POST",
+        body: JSON.stringify({ keys: Array.from(keySet) }),
+      });
+      if (successToast) showToast(successToast);
+    } catch (err) {
+      setData((curr) => ({
+        ...curr,
+        dismissedNotificationIds: (curr.dismissedNotificationIds ?? []).filter((k) => !keySet.has(k)),
+      }));
+      showToast(err instanceof Error ? err.message : "Gagal menghapus notifikasi.");
+    } finally {
+      setNotifBusy(false);
+    }
+  }
+
+  function handleDismissNotif(id: string) {
+    return persistDismissKeys([id]);
+  }
+
+  function handleClearAllNotifs() {
+    return persistDismissKeys(
+      notifications.map((n) => n.id),
+      "Semua notifikasi dibersihkan."
+    );
+  }
+
+  async function handleRestoreNotifs() {
+    if (notifBusy) return;
+    const prevIds = data.dismissedNotificationIds ?? [];
+    setData((curr) => ({ ...curr, dismissedNotificationIds: [] }));
+    setNotifBusy(true);
+    try {
+      await apiFetch("/api/notifications/dismiss", { method: "DELETE" });
+      showToast("Notifikasi ditampilkan kembali.");
+    } catch (err) {
+      setData((curr) => ({ ...curr, dismissedNotificationIds: prevIds }));
+      showToast(err instanceof Error ? err.message : "Gagal memulihkan notifikasi.");
+    } finally {
+      setNotifBusy(false);
+    }
+  }
+
   const isAdmin = data.user.role === "admin";
   const isGuru = data.user.role === "guru";
   const isFocusActive = !isAdmin && !isGuru && activeView === "materi" && focusMode;
@@ -314,7 +432,10 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
     ? "bg-[#e5efe7] text-[#214a38]"
     : "bg-[#eaecf5] text-[#3f467a]";
 
-  const notifications = getNotifications(data);
+  const allNotifications = getNotifications(data);
+  const dismissedNotifSet = new Set(data.dismissedNotificationIds ?? []);
+  const notifications = allNotifications.filter((n) => !dismissedNotifSet.has(n.id));
+  const dismissedNotifCount = allNotifications.length - notifications.length;
   const activeSiswaCourse = "notes" in data ? data.courses.find((c) => c.id === activeCourseId) ?? data.courses[0] : null;
 
   return (
@@ -424,6 +545,22 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                 />
                 <span>{realtimeLive ? "Live" : "Sync..."}</span>
               </span>
+              {(!network.online || network.isConstrained) && (
+                <span
+                  title={
+                    !network.online
+                      ? "Tidak ada koneksi internet"
+                      : `Koneksi terbatas${network.effectiveType ? ` (${network.effectiveType})` : ""}`
+                  }
+                  className={`inline-flex items-center px-[8px] py-[4px] rounded-full border text-[10px] font-bold shrink-0 ${
+                    !network.online
+                      ? "border-rose-200 bg-rose-50 text-rose-700"
+                      : "border-amber-200 bg-[#faecd6] text-[#8a541e]"
+                  }`}
+                >
+                  {!network.online ? "Offline" : "Hemat Data"}
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-[10px] shrink-0">
@@ -508,6 +645,17 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
                   />
                   <span>{roleBadgeLabel}</span>
                 </span>
+                {(!network.online || network.isConstrained) && (
+                  <span
+                    className={`inline-flex items-center px-[6px] py-[3px] rounded-full border text-[9px] font-bold shrink-0 ${
+                      !network.online
+                        ? "border-rose-200 bg-rose-50 text-rose-700"
+                        : "border-amber-200 bg-[#faecd6] text-[#8a541e]"
+                    }`}
+                  >
+                    {!network.online ? "Offline" : "Hemat Data"}
+                  </span>
+                )}
               </div>
 
               <nav className="hidden md:flex items-center gap-[5px]" aria-label="Menu tablet">
@@ -848,7 +996,15 @@ export function LmsWorkspace({ initialData }: { initialData: BootstrapPayload })
             className="absolute right-[16px] md:right-[28px] lg:right-[36px] top-[68px] w-[calc(100vw-32px)] max-w-[340px] bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] shadow-xl overflow-hidden fade-in"
           >
             {popover === "notifications" ? (
-              <NotificationPopover items={notifications} onSelect={handleNotifSelect} />
+              <NotificationPopover
+                items={notifications}
+                dismissedCount={dismissedNotifCount}
+                busy={notifBusy}
+                onSelect={handleNotifSelect}
+                onDismiss={handleDismissNotif}
+                onClearAll={handleClearAllNotifs}
+                onRestoreAll={handleRestoreNotifs}
+              />
             ) : (
               <AccountPopover
                 user={data.user}

@@ -26,6 +26,7 @@ export async function seedCleanDatabase(client: PrismaClient, forceReset = false
       client.module.deleteMany(),
       client.course.deleteMany(),
       client.category.deleteMany(),
+      client.notificationDismissal.deleteMany(),
       client.session.deleteMany(),
       client.user.deleteMany(),
     ]);

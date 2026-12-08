@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { ASSESSMENT_KIND_META, formatFileSize } from "@/lib/assessment";
+import { compressImageForUpload, isCompressibleImage } from "@/lib/image-compression";
+import { useNetworkQuality } from "@/lib/useNetworkQuality";
 import type { SiswaAssignment } from "@/types/lms";
 
 export function StudentAssessmentRunner({
@@ -24,8 +26,15 @@ export function StudentAssessmentRunner({
   const [essayMap, setEssayMap] = useState<Record<string, string>>({});
   const [freeformAnswer, setFreeformAnswer] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [compressingFile, setCompressingFile] = useState(false);
+  const [compressionInfo, setCompressionInfo] = useState<{
+    originalSize: number;
+    compressedSize: number;
+    savedPercent: number;
+  } | null>(null);
   const [retakingQuiz, setRetakingQuiz] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const network = useNetworkQuality();
 
   useEffect(() => {
     const nextMc: Record<string, number> = {};
@@ -44,8 +53,44 @@ export function StudentAssessmentRunner({
     setEssayMap(nextEssay);
     setFreeformAnswer(sub?.answer ?? "");
     setSelectedFile(null);
+    setCompressingFile(false);
+    setCompressionInfo(null);
     setRetakingQuiz(false);
   }, [task.id, sub?.id, sub?.submittedAt, sub?.answer, sub?.answers]);
+
+  async function handleFileSelect(rawFile: File | null) {
+    setCompressionInfo(null);
+    if (!rawFile) {
+      setSelectedFile(null);
+      return;
+    }
+    if (!isCompressibleImage(rawFile)) {
+      setSelectedFile(rawFile);
+      return;
+    }
+    setCompressingFile(true);
+    try {
+      const allowedExtensions = task.allowedFileTypes
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+      const res = await compressImageForUpload(rawFile, {
+        allowedExtensions,
+        maxDimension: network.isConstrained ? 1280 : 1600,
+        quality: network.isConstrained ? 0.68 : 0.78,
+      });
+      setSelectedFile(res.file);
+      if (res.compressed) {
+        setCompressionInfo({
+          originalSize: res.originalSize,
+          compressedSize: res.compressedSize,
+          savedPercent: res.savedPercent,
+        });
+      }
+    } finally {
+      setCompressingFile(false);
+    }
+  }
 
   const isGraded = sub !== null && sub.score !== null;
   const passed = isGraded ? sub.isPassed ?? (sub.score ?? 0) >= task.passingGrade : null;
@@ -382,13 +427,24 @@ export function StudentAssessmentRunner({
             <input
               type="file"
               accept={task.allowedFileTypes}
-              onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-              className="text-[12px] text-[#1e2c25] file:mr-3 file:py-2 file:px-3.5 file:rounded-[8px] file:border-0 file:bg-[#214a38] file:text-white file:font-bold file:cursor-pointer cursor-pointer"
+              disabled={compressingFile || submitting}
+              onChange={(e) => void handleFileSelect(e.target.files?.[0] ?? null)}
+              className="text-[12px] text-[#1e2c25] file:mr-3 file:py-2 file:px-3.5 file:rounded-[8px] file:border-0 file:bg-[#214a38] file:text-white file:font-bold file:cursor-pointer cursor-pointer disabled:opacity-50"
             />
             <p className="text-[11px] text-[#56635b]">
               Format diizinkan: {task.allowedFileTypes} · Maksimal 10 MB.
-              {selectedFile ? ` File dipilih: ${selectedFile.name} (${formatFileSize(selectedFile.size)})` : ""}
+              {compressingFile
+                ? " Mengompresi gambar..."
+                : selectedFile
+                ? ` File dipilih: ${selectedFile.name} (${formatFileSize(selectedFile.size)})`
+                : ""}
             </p>
+            {compressionInfo && (
+              <p className="inline-flex items-center self-start px-2.5 py-1 rounded-[7px] bg-[#e5efe7] text-[#214a38] font-bold text-[11px]">
+                Dikompresi otomatis: {formatFileSize(compressionInfo.originalSize)} →{" "}
+                {formatFileSize(compressionInfo.compressedSize)} (hemat {compressionInfo.savedPercent}%)
+              </p>
+            )}
           </div>
 
           <textarea
@@ -405,7 +461,7 @@ export function StudentAssessmentRunner({
             </span>
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || compressingFile}
               onClick={handleSubmit}
               className="bg-[#214a38] hover:bg-[#1c3529] disabled:opacity-50 text-white font-bold text-[13px] px-5 py-2.5 rounded-[10px] transition-colors cursor-pointer"
             >
@@ -449,7 +505,7 @@ export function StudentAssessmentRunner({
             </span>
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || compressingFile}
               onClick={handleSubmit}
               className="bg-[#214a38] hover:bg-[#1c3529] disabled:opacity-50 text-white font-bold text-[13px] px-5 py-2.5 rounded-[10px] transition-colors cursor-pointer"
             >

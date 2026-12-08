@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type HlsType from "hls.js";
 import { formatSecondsMmSs } from "@/lib/format";
+import { useNetworkQuality } from "@/lib/useNetworkQuality";
 import type { ContentType } from "@/types/lms";
 
 function isSafeHttpUrl(raw: string): boolean {
@@ -23,9 +25,30 @@ function isSafeHttpsOrRelativeUrl(raw: string): boolean {
   }
 }
 
+function renderMarkdownImage(alt: string, rawSrc: string, key: number, inline = false): ReactNode {
+  const src = rawSrc.trim();
+  if (!isSafeHttpsOrRelativeUrl(src)) {
+    return alt || null;
+  }
+  return (
+    <img
+      key={key}
+      src={src}
+      alt={alt || "Gambar materi"}
+      loading="lazy"
+      decoding="async"
+      className={
+        inline
+          ? "inline-block max-w-full h-auto rounded-[8px] border border-[#dfd9c7] my-1 align-middle"
+          : "block max-w-full h-auto rounded-[10px] border border-[#dfd9c7] bg-[#fffdf8]"
+      }
+    />
+  );
+}
+
 function renderInlineMarkdown(text: string): ReactNode[] {
   const tokens: ReactNode[] = [];
-  const regex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
+  const regex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|!\[[^\]]*\]\([^)]+\)|\[[^\]]+\]\([^)]+\))/g;
   let lastIndex = 0;
   let key = 0;
   let match: RegExpExecArray | null;
@@ -56,6 +79,11 @@ function renderInlineMarkdown(text: string): ReactNode[] {
           {token.slice(1, -1)}
         </code>
       );
+    } else if (token.startsWith("![")) {
+      const closeBracket = token.indexOf("]");
+      const alt = token.slice(2, closeBracket);
+      const src = token.slice(closeBracket + 2, -1);
+      tokens.push(renderMarkdownImage(alt, src, key++, true));
     } else if (token.startsWith("[")) {
       const closeBracket = token.indexOf("]");
       const label = token.slice(1, closeBracket);
@@ -117,6 +145,16 @@ export function MarkdownContent({ source }: { source: string }) {
           <code>{codeLines.join("\n")}</code>
         </pre>
       );
+      continue;
+    }
+
+    const imgMatch = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(trimmed);
+    if (imgMatch) {
+      const rendered = renderMarkdownImage(imgMatch[1], imgMatch[2], key++, false);
+      if (rendered) {
+        blocks.push(rendered);
+      }
+      i += 1;
       continue;
     }
 
@@ -210,6 +248,7 @@ export function MarkdownContent({ source }: { source: string }) {
       !lines[i].trim().startsWith("#") &&
       !lines[i].trim().startsWith("> ") &&
       !lines[i].trim().startsWith("```") &&
+      !/^!\[[^\]]*\]\([^)]+\)$/.test(lines[i].trim()) &&
       !/^[-*]\s+/.test(lines[i].trim()) &&
       !/^\d+\.\s+/.test(lines[i].trim())
     ) {
@@ -229,12 +268,24 @@ export function MarkdownContent({ source }: { source: string }) {
 type VideoTarget =
   | { kind: "youtube"; videoId: string; embedSrc: string }
   | { kind: "vimeo"; src: string }
+  | { kind: "hls"; src: string }
   | { kind: "video"; src: string }
   | { kind: "link"; src: string };
 
 function getVideoTarget(rawUrl: string): VideoTarget | null {
   const url = rawUrl.trim();
-  if (!url || !isSafeHttpUrl(url)) return null;
+  if (!url || !isSafeHttpsOrRelativeUrl(url)) return null;
+
+  if (url.startsWith("/")) {
+    const cleanPath = url.split(/[?#]/)[0];
+    if (/\.m3u8$/i.test(cleanPath) || /[?&]format=m3u8(&|$)/i.test(url)) {
+      return { kind: "hls", src: url };
+    }
+    if (/\.(mp4|webm|ogg)$/i.test(cleanPath)) {
+      return { kind: "video", src: url };
+    }
+    return { kind: "link", src: url };
+  }
 
   try {
     const u = new URL(url);
@@ -259,6 +310,9 @@ function getVideoTarget(rawUrl: string): VideoTarget | null {
       if (id && /^\d+$/.test(id)) {
         return { kind: "vimeo", src: `https://player.vimeo.com/video/${id}` };
       }
+    }
+    if (/\.m3u8(\?|$)/i.test(u.pathname) || u.searchParams.get("format")?.toLowerCase() === "m3u8") {
+      return { kind: "hls", src: url };
     }
     if (/\.(mp4|webm|ogg)(\?|$)/i.test(u.pathname)) {
       return { kind: "video", src: url };
@@ -295,6 +349,20 @@ interface YTNamespace {
     PLAYING: number;
     PAUSED: number;
   };
+}
+
+interface HlsLevelOption {
+  index: number;
+  height: number;
+  bitrate: number;
+  label: string;
+}
+
+function getConstrainedCapIndex(levels: HlsLevelOption[]): number {
+  if (levels.length === 0) return -1;
+  const sorted = [...levels].sort((a, b) => a.height - b.height || a.bitrate - b.bitrate);
+  const target360 = sorted.find((lvl) => lvl.height >= 360);
+  return (target360 ?? sorted[0]).index;
 }
 
 let ytApiPromise: Promise<YTNamespace | null> | null = null;
@@ -373,9 +441,15 @@ function VideoPlayerWithResume({
     opts?: { completed?: boolean; immediate?: boolean }
   ) => void;
 }) {
+  const network = useNetworkQuality();
+  const isConstrainedRef = useRef(network.isConstrained);
+  isConstrainedRef.current = network.isConstrained;
+
   const htmlVideoRef = useRef<HTMLVideoElement | null>(null);
   const ytContainerRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
+  const hlsInstanceRef = useRef<HlsType | null>(null);
+  const prevAutoLevelRef = useRef<number | null>(null);
   const latestPosRef = useRef<{ seconds: number; duration: number | null }>({
     seconds: initialVideoSeconds,
     duration: videoDurationSecs,
@@ -384,12 +458,18 @@ function VideoPlayerWithResume({
   const autoCompletedRef = useRef<boolean>(false);
   const appliedInitialSeekRef = useRef<boolean>(false);
 
+  const [ytActivated, setYtActivated] = useState(false);
   const [ytFallback, setYtFallback] = useState(false);
+  const [hlsMode, setHlsMode] = useState<"idle" | "native" | "hlsjs" | "unsupported">("idle");
+  const [hlsLevels, setHlsLevels] = useState<HlsLevelOption[]>([]);
+  const [selectedLevel, setSelectedLevel] = useState<number>(-1);
+  const [activeLevelIndex, setActiveLevelIndex] = useState<number | null>(null);
+  const [abrNotice, setAbrNotice] = useState<string | null>(null);
   const [manualInput, setManualInput] = useState(() =>
     initialVideoSeconds > 0 ? formatSecondsMmSs(initialVideoSeconds) : ""
   );
 
-  // Sync ref when saved position updates externally (without recreating YT player)
+  // Sync ref when saved position updates externally (without recreating player)
   useEffect(() => {
     latestPosRef.current = {
       seconds: initialVideoSeconds,
@@ -403,7 +483,14 @@ function VideoPlayerWithResume({
     appliedInitialSeekRef.current = false;
     autoCompletedRef.current = false;
     lastSavedAtRef.current = 0;
+    prevAutoLevelRef.current = null;
+    setYtActivated(false);
     setYtFallback(false);
+    setHlsMode("idle");
+    setHlsLevels([]);
+    setSelectedLevel(-1);
+    setActiveLevelIndex(null);
+    setAbrNotice(null);
   }, [lessonId]);
 
   const onProgressRef = useRef(onVideoProgress);
@@ -431,9 +518,158 @@ function VideoPlayerWithResume({
     });
   };
 
-  // YouTube IFrame Player API integration
+  // Lazy-loaded HLS Adaptive Bitrate Streaming integration (.m3u8)
+  const hlsSrc = video.kind === "hls" ? video.src : "";
   useEffect(() => {
-    if (video.kind !== "youtube") return;
+    if (video.kind !== "hls" || !hlsSrc) return;
+    const videoEl = htmlVideoRef.current;
+    if (!videoEl) return;
+
+    let cancelled = false;
+    let hlsInstance: HlsType | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let networkRetries = 0;
+
+    if (videoEl.canPlayType("application/vnd.apple.mpegurl")) {
+      setHlsMode("native");
+      videoEl.src = hlsSrc;
+      return () => {
+        videoEl.removeAttribute("src");
+        videoEl.load();
+      };
+    }
+
+    import("hls.js")
+      .then(({ default: Hls }) => {
+        if (cancelled || !htmlVideoRef.current) return;
+        if (!Hls.isSupported()) {
+          setHlsMode("unsupported");
+          return;
+        }
+
+        const el = htmlVideoRef.current;
+        const hls = new Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+          capLevelToPlayerSize: true,
+          startLevel: -1,
+          maxBufferLength: 20,
+          maxMaxBufferLength: 45,
+          backBufferLength: 30,
+          abrEwmaDefaultEstimate: isConstrainedRef.current ? 450_000 : 1_200_000,
+          abrBandWidthFactor: 0.85,
+          abrBandWidthUpFactor: 0.7,
+        });
+
+        hlsInstance = hls;
+        hlsInstanceRef.current = hls;
+        setHlsMode("hlsjs");
+
+        let parsedLevels: HlsLevelOption[] = [];
+
+        hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
+          if (cancelled) return;
+          parsedLevels = (data.levels ?? []).map((lvl, index) => ({
+            index,
+            height: lvl.height ?? 0,
+            bitrate: lvl.bitrate ?? 0,
+            label: lvl.height && lvl.height > 0 ? `${lvl.height}p` : `${Math.round((lvl.bitrate ?? 0) / 1000)} kbps`,
+          }));
+          setHlsLevels(parsedLevels);
+
+          if (isConstrainedRef.current) {
+            hls.autoLevelCapping = getConstrainedCapIndex(parsedLevels);
+          }
+
+          const resumeSec = latestPosRef.current.seconds;
+          if (!appliedInitialSeekRef.current && resumeSec > 0) {
+            appliedInitialSeekRef.current = true;
+            const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : null;
+            if (!dur || resumeSec < dur - 2) {
+              el.currentTime = resumeSec;
+            }
+          }
+        });
+
+        hls.on(Hls.Events.LEVEL_SWITCHED, (_event, data) => {
+          if (cancelled) return;
+          setActiveLevelIndex(data.level);
+
+          const isAuto = hls.currentLevel === -1;
+          const prevLevel = prevAutoLevelRef.current;
+          prevAutoLevelRef.current = data.level;
+
+          if (isAuto && prevLevel !== null && data.level < prevLevel) {
+            const target = parsedLevels.find((l) => l.index === data.level);
+            setAbrNotice(
+              target ? `Sinyal melemah · resolusi turun otomatis ke ${target.label}` : "Sinyal melemah · resolusi turun otomatis"
+            );
+          } else if (!isAuto || (prevLevel !== null && data.level > prevLevel)) {
+            setAbrNotice(null);
+          }
+        });
+
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (cancelled || !data.fatal) return;
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 4) {
+            networkRetries += 1;
+            const delayMs = 800 * networkRetries;
+            setAbrNotice(`Koneksi terganggu · mencoba menyambung (${networkRetries}/4)...`);
+            if (retryTimer) clearTimeout(retryTimer);
+            retryTimer = setTimeout(() => {
+              if (!cancelled) hls.startLoad();
+            }, delayMs);
+          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            hls.recoverMediaError();
+          } else {
+            setAbrNotice("Gagal memuat stream video.");
+          }
+        });
+
+        hls.loadSource(hlsSrc);
+        hls.attachMedia(el);
+      })
+      .catch(() => {
+        if (!cancelled) setHlsMode("unsupported");
+      });
+
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (hlsInstance) {
+        hlsInstance.destroy();
+      }
+      if (hlsInstanceRef.current === hlsInstance) {
+        hlsInstanceRef.current = null;
+      }
+    };
+  }, [lessonId, video.kind, hlsSrc]);
+
+  // Adjust auto resolution cap live when mobile network quality changes
+  useEffect(() => {
+    const hls = hlsInstanceRef.current;
+    if (!hls || hlsMode !== "hlsjs" || selectedLevel !== -1 || hlsLevels.length === 0) return;
+    hls.autoLevelCapping = network.isConstrained ? getConstrainedCapIndex(hlsLevels) : -1;
+  }, [network.isConstrained, hlsMode, selectedLevel, hlsLevels]);
+
+  function handleHlsLevelSelect(nextLevel: number) {
+    setSelectedLevel(nextLevel);
+    setAbrNotice(null);
+    const hls = hlsInstanceRef.current;
+    if (!hls) return;
+    if (nextLevel === -1) {
+      hls.autoLevelCapping = network.isConstrained ? getConstrainedCapIndex(hlsLevels) : -1;
+      hls.currentLevel = -1;
+    } else {
+      hls.autoLevelCapping = -1;
+      hls.currentLevel = nextLevel;
+    }
+  }
+
+  // Click-to-play YouTube IFrame Player API integration
+  const ytVideoId = video.kind === "youtube" ? video.videoId : "";
+  useEffect(() => {
+    if (video.kind !== "youtube" || !ytActivated || !ytVideoId) return;
     let cancelled = false;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     const startAt = Math.max(0, Math.floor(latestPosRef.current.seconds));
@@ -452,8 +688,9 @@ function VideoPlayerWithResume({
 
       try {
         const player = new YT.Player(hostEl, {
-          videoId: video.videoId,
+          videoId: ytVideoId,
           playerVars: {
+            autoplay: 1,
             start: startAt,
             rel: 0,
             modestbranding: 1,
@@ -515,7 +752,7 @@ function VideoPlayerWithResume({
         ytPlayerRef.current = null;
       }
     };
-  }, [lessonId, video.kind, video.kind === "youtube" ? video.videoId : ""]);
+  }, [lessonId, video.kind, ytVideoId, ytActivated]);
 
   // Flush playback position on tab hide / page unload for cross-device resume
   useEffect(() => {
@@ -577,15 +814,45 @@ function VideoPlayerWithResume({
   }
 
   const startParam = initialVideoSeconds > 0 ? `?start=${Math.floor(initialVideoSeconds)}&rel=0` : "?rel=0";
+  const activeLevelObj = activeLevelIndex !== null ? hlsLevels.find((l) => l.index === activeLevelIndex) : null;
+  const sortedLevels = [...hlsLevels].sort((a, b) => a.height - b.height || a.bitrate - b.bitrate);
 
   return (
     <div className="flex flex-col gap-3">
       {video.kind === "youtube" ? (
-        <div className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-[#1c3529]">
-          {ytFallback ? (
+        <div className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-[#1c3529] relative">
+          {!ytActivated ? (
+            <button
+              type="button"
+              onClick={() => setYtActivated(true)}
+              aria-label={`Putar video: ${title}`}
+              className="relative w-full h-full flex items-center justify-center group cursor-pointer"
+            >
+              <img
+                src={`https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`}
+                alt={title}
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-cover opacity-85 group-hover:opacity-95 transition-opacity"
+              />
+              <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
+              <span className="relative z-10 flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-[#f7e49c] group-hover:bg-[#ecd47e] text-[#1c3529] font-bold text-[13px] shadow-lg transition-transform group-hover:scale-105">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path d="M6.5 4.75L15.5 10L6.5 15.25V4.75Z" />
+                </svg>
+                <span>Putar Video</span>
+              </span>
+              {initialVideoSeconds > 0 && (
+                <span className="absolute bottom-3 left-3 z-10 px-2.5 py-1 rounded-[7px] bg-black/75 text-[#f7e49c] font-bold text-[11px]">
+                  Lanjutkan {formatSecondsMmSs(initialVideoSeconds)}
+                </span>
+              )}
+            </button>
+          ) : ytFallback ? (
             <iframe
-              src={`${video.embedSrc}${startParam}`}
+              src={`${video.embedSrc}${startParam}&autoplay=1`}
               title={title}
+              loading="lazy"
               className="w-full h-full"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
@@ -599,10 +866,95 @@ function VideoPlayerWithResume({
           <iframe
             src={initialVideoSeconds > 0 ? `${video.src}#t=${Math.floor(initialVideoSeconds)}s` : video.src}
             title={title}
+            loading="lazy"
             className="w-full h-full"
             allow="autoplay; fullscreen; picture-in-picture"
             allowFullScreen
           />
+        </div>
+      ) : video.kind === "hls" ? (
+        <div className="flex flex-col gap-2">
+          <div className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-black">
+            <video
+              ref={htmlVideoRef}
+              controls
+              playsInline
+              preload="metadata"
+              onLoadedMetadata={(e) => {
+                const el = e.currentTarget;
+                const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : null;
+                if (!appliedInitialSeekRef.current && initialVideoSeconds > 0) {
+                  appliedInitialSeekRef.current = true;
+                  if (!dur || initialVideoSeconds < dur - 2) {
+                    el.currentTime = initialVideoSeconds;
+                  }
+                }
+              }}
+              onTimeUpdate={(e) => {
+                const el = e.currentTarget;
+                emitPosition(el.currentTime, Number.isFinite(el.duration) ? el.duration : null);
+              }}
+              onPause={(e) => {
+                const el = e.currentTarget;
+                emitPosition(el.currentTime, Number.isFinite(el.duration) ? el.duration : null, { immediate: true });
+              }}
+              onSeeked={(e) => {
+                const el = e.currentTarget;
+                emitPosition(el.currentTime, Number.isFinite(el.duration) ? el.duration : null, { immediate: true });
+              }}
+              onEnded={(e) => {
+                const el = e.currentTarget;
+                const dur = Number.isFinite(el.duration) ? el.duration : el.currentTime;
+                emitPosition(dur, dur, { completed: true, immediate: true });
+              }}
+              className="w-full h-full"
+            >
+              Browser Anda tidak mendukung pemutar video HLS.
+            </video>
+          </div>
+
+          <div className="px-3.5 py-2 rounded-[10px] border border-[#dfd9c7] bg-[#fffdf8] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="px-2 py-0.5 rounded-[6px] bg-[#e5efe7] text-[#214a38] font-bold">
+                {hlsMode === "native"
+                  ? "HLS Native (Adaptif)"
+                  : hlsMode === "unsupported"
+                  ? "HLS Tidak Didukung"
+                  : selectedLevel === -1
+                  ? `HLS Adaptif · Auto${activeLevelObj ? ` (${activeLevelObj.label})` : ""}`
+                  : `HLS Manual (${activeLevelObj?.label ?? "Dipilih"})`}
+              </span>
+              {!network.online ? (
+                <span className="font-semibold text-rose-700">Offline</span>
+              ) : abrNotice ? (
+                <span className="font-semibold text-[#8a541e]">{abrNotice}</span>
+              ) : network.isConstrained ? (
+                <span className="font-semibold text-[#8a541e]">Sinyal lemah · resolusi turun otomatis</span>
+              ) : null}
+            </div>
+
+            {hlsMode === "hlsjs" && sortedLevels.length > 0 && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <label htmlFor={`hls-quality-${lessonId ?? "video"}`} className="font-semibold text-[#56635b]">
+                  Kualitas:
+                </label>
+                <select
+                  id={`hls-quality-${lessonId ?? "video"}`}
+                  aria-label="Pilih kualitas video"
+                  value={selectedLevel}
+                  onChange={(e) => handleHlsLevelSelect(Number(e.target.value))}
+                  className="px-2 py-1 rounded-[7px] border border-[#dfd9c7] bg-[#f3efe2] text-[11px] font-bold text-[#1e2c25] cursor-pointer"
+                >
+                  <option value={-1}>Auto (Adaptif)</option>
+                  {sortedLevels.map((lvl) => (
+                    <option key={lvl.index} value={lvl.index}>
+                      {lvl.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
         </div>
       ) : video.kind === "video" ? (
         <div className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-black">
@@ -610,6 +962,8 @@ function VideoPlayerWithResume({
             ref={htmlVideoRef}
             src={video.src}
             controls
+            playsInline
+            preload="metadata"
             onLoadedMetadata={(e) => {
               const el = e.currentTarget;
               const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : null;
@@ -718,6 +1072,45 @@ function VideoPlayerWithResume({
   );
 }
 
+function ConstrainedIframeGate({
+  kindLabel,
+  host,
+  isConstrained,
+  resetKey,
+  children,
+}: {
+  kindLabel: string;
+  host: string;
+  isConstrained: boolean;
+  resetKey: string;
+  children: ReactNode;
+}) {
+  const [unlockedKey, setUnlockedKey] = useState<string | null>(null);
+  const showIframe = !isConstrained || unlockedKey === resetKey;
+
+  if (showIframe) {
+    return <>{children}</>;
+  }
+
+  return (
+    <div className="p-6 flex flex-col items-center justify-center gap-2.5 text-center bg-[#fffdf8]">
+      <span className="px-2.5 py-0.5 rounded-[6px] bg-[#faecd6] text-[#8a541e] font-bold text-[11px]">
+        Mode Hemat Data
+      </span>
+      <p className="text-[13px] font-semibold text-[#1e2c25]">
+        {kindLabel} ({host}) ditunda agar kuota & koneksi tetap ringan.
+      </p>
+      <button
+        type="button"
+        onClick={() => setUnlockedKey(resetKey)}
+        className="px-3.5 py-2 rounded-[9px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[12px] transition-colors cursor-pointer"
+      >
+        Muat {kindLabel}
+      </button>
+    </div>
+  );
+}
+
 export function LessonContentRenderer({
   lessonId,
   contentType,
@@ -743,6 +1136,7 @@ export function LessonContentRenderer({
     opts?: { completed?: boolean; immediate?: boolean }
   ) => void;
 }) {
+  const network = useNetworkQuality();
   const safeMedia = mediaUrl ? mediaUrl.trim() : "";
 
   if (contentType === "video") {
@@ -768,13 +1162,14 @@ export function LessonContentRenderer({
 
   if (contentType === "pdf") {
     const validPdf = safeMedia && isSafeHttpsOrRelativeUrl(safeMedia);
+    const host = getSafeHost(safeMedia);
     return (
       <div className="flex flex-col gap-4">
         {validPdf ? (
           <div className="rounded-[12px] border border-[#dfd9c7] overflow-hidden bg-[#fffdf8]">
             <div className="px-4 py-2.5 bg-[#f3efe2] border-b border-[#dfd9c7] flex flex-wrap items-center justify-between gap-2">
               <span className="text-[12px] font-bold text-[#1e2c25] truncate">
-                Dokumen PDF · {getSafeHost(safeMedia)}
+                Dokumen PDF · {host}
               </span>
               <div className="flex items-center gap-2 shrink-0">
                 <a
@@ -794,11 +1189,19 @@ export function LessonContentRenderer({
                 </a>
               </div>
             </div>
-            <iframe
-              src={safeMedia}
-              title={`PDF: ${title}`}
-              className="w-full h-[460px] md:h-[540px] bg-white"
-            />
+            <ConstrainedIframeGate
+              kindLabel="Dokumen PDF"
+              host={host}
+              isConstrained={network.isConstrained}
+              resetKey={`${lessonId ?? "pdf"}:${safeMedia}`}
+            >
+              <iframe
+                src={safeMedia}
+                title={`PDF: ${title}`}
+                loading="lazy"
+                className="w-full h-[460px] md:h-[540px] bg-white"
+              />
+            </ConstrainedIframeGate>
           </div>
         ) : (
           <div className="p-4 rounded-[12px] border border-[#dfd9c7] bg-[#f3efe2] text-[13px] text-[#56635b]">
@@ -813,13 +1216,14 @@ export function LessonContentRenderer({
 
   if (contentType === "embed") {
     const validEmbed = safeMedia && isSafeHttpUrl(safeMedia) && safeMedia.startsWith("https://");
+    const host = getSafeHost(safeMedia);
     return (
       <div className="flex flex-col gap-4">
         {validEmbed ? (
           <div className="rounded-[12px] border border-[#dfd9c7] overflow-hidden bg-[#fffdf8]">
             <div className="px-4 py-2.5 bg-[#f3efe2] border-b border-[#dfd9c7] flex flex-wrap items-center justify-between gap-2">
               <span className="text-[12px] font-bold text-[#1e2c25] truncate">
-                Embed Eksternal · {getSafeHost(safeMedia)}
+                Embed Eksternal · {host}
               </span>
               <a
                 href={safeMedia}
@@ -830,15 +1234,23 @@ export function LessonContentRenderer({
                 Buka di Tab Baru ↗
               </a>
             </div>
-            <div className="w-full aspect-video bg-white">
-              <iframe
-                src={safeMedia}
-                title={`Embed: ${title}`}
-                sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
-                allowFullScreen
-                className="w-full h-full"
-              />
-            </div>
+            <ConstrainedIframeGate
+              kindLabel="Embed"
+              host={host}
+              isConstrained={network.isConstrained}
+              resetKey={`${lessonId ?? "embed"}:${safeMedia}`}
+            >
+              <div className="w-full aspect-video bg-white">
+                <iframe
+                  src={safeMedia}
+                  title={`Embed: ${title}`}
+                  loading="lazy"
+                  sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
+                  allowFullScreen
+                  className="w-full h-full"
+                />
+              </div>
+            </ConstrainedIframeGate>
           </div>
         ) : (
           <div className="p-4 rounded-[12px] border border-[#dfd9c7] bg-[#f3efe2] text-[13px] text-[#56635b]">

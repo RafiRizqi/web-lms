@@ -77,6 +77,10 @@ function mapAdminLesson(l: {
 
 export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPayload> {
   const dateLabel = formatDateLabelId();
+  const dismissedRowsPromise = prisma.notificationDismissal.findMany({
+    where: { userId: user.id },
+    select: { notifKey: true },
+  });
 
   if (user.role === "admin") {
     const [categories, users, courses, modules, lessons, enrollments, assignments, schedules, announcements, discussions, totalSubmissions] =
@@ -263,6 +267,7 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
           createdAt: r.createdAt,
         })),
       })),
+      dismissedNotificationIds: (await dismissedRowsPromise).map((d) => d.notifKey),
     };
 
     return payload;
@@ -514,6 +519,7 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
           createdAt: r.createdAt,
         })),
       })),
+      dismissedNotificationIds: (await dismissedRowsPromise).map((d) => d.notifKey),
     };
 
     return payload;
@@ -787,6 +793,7 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
           createdAt: r.createdAt,
         })),
       })),
+      dismissedNotificationIds: (await dismissedRowsPromise).map((d) => d.notifKey),
     };
 
     return payload;

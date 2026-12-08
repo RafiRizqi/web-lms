@@ -192,6 +192,7 @@ export interface SiswaBootstrap {
   schedules: ScheduleItem[];
   announcements: AnnouncementItem[];
   discussions: DiscussionPostItem[];
+  dismissedNotificationIds: string[];
 }
 
 // --- GURU ---
@@ -274,6 +275,7 @@ export interface GuruBootstrap {
   schedules: ScheduleItem[];
   announcements: AnnouncementItem[];
   discussions: DiscussionPostItem[];
+  dismissedNotificationIds: string[];
 }
 
 // --- ADMIN ---
@@ -352,6 +354,7 @@ export interface AdminBootstrap {
   schedules: ScheduleItem[];
   announcements: AnnouncementItem[];
   discussions: AdminDiscussionItem[];
+  dismissedNotificationIds: string[];
 }
 
 export type BootstrapPayload = SiswaBootstrap | GuruBootstrap | AdminBootstrap;
