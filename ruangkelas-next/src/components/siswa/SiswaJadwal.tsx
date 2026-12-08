@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { getToneClasses } from "@/lib/format";
+import { DashboardPageHeader } from "@/components/shared/DashboardUI";
 import type { SiswaBootstrap } from "@/types/lms";
 
 interface Props {
@@ -16,12 +17,8 @@ export function SiswaJadwal({ data, onOpenCourse }: Props) {
   const items = data.schedules.filter((s) => filter === "Semua" || s.type === filter);
 
   return (
-    <div className="flex flex-col gap-[20px] px-[16px] py-[20px] md:px-[28px] md:pt-[28px] md:pb-[32px] lg:px-[36px] w-full fade-in">
-      <div>
-        <p className="font-bold text-[11px] tracking-[1.1px] text-[#214a38] uppercase">KALENDER BELAJAR</p>
-        <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#1e2c25] mt-1">Jadwal &amp; Agenda</h1>
-        <p className="text-[14px] text-[#56635b] mt-1">Jadwal kelas dan sesi bimbingan dari guru Anda.</p>
-      </div>
+    <div className="flex flex-col gap-5 px-[16px] py-[20px] md:px-[28px] md:py-[26px] lg:px-[36px] w-full fade-in">
+      <DashboardPageHeader icon="calendar" title="Jadwal" count={items.length} />
 
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (
@@ -40,28 +37,28 @@ export function SiswaJadwal({ data, onOpenCourse }: Props) {
         ))}
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2.5">
         {items.length > 0 ? (
           items.map((item) => {
             const toneCls = getToneClasses(item.tone);
             return (
               <div
                 key={item.id}
-                className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-[14px] flex items-center justify-between gap-3"
+                className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] px-3.5 py-3 flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className={`${toneCls} w-[46px] shrink-0 rounded-[10px] py-2 flex flex-col items-center font-bold leading-[1.2]`}>
-                    <span className="text-[16px]">{item.day}</span>
-                    <span className="text-[9px]">{item.month}</span>
+                  <div className={`${toneCls} w-[42px] shrink-0 rounded-[9px] py-1.5 flex flex-col items-center font-bold leading-[1.15]`}>
+                    <span className="text-[15px] tabular-nums">{item.day}</span>
+                    <span className="text-[8px] uppercase">{item.month}</span>
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <h3 className="font-bold text-[14px] text-[#1e2c25] truncate">{item.title}</h3>
-                      <span className={`${toneCls} px-[7px] py-[3px] rounded-[6px] font-semibold text-[10px] shrink-0`}>
+                      <span className={`${toneCls} px-2 py-0.5 rounded-[6px] font-semibold text-[10px] shrink-0`}>
                         {item.type}
                       </span>
                     </div>
-                    <p className="text-[12px] text-[#56635b] mt-1">
+                    <p className="text-[12px] text-[#56635b] truncate mt-0.5">
                       {item.courseTitle} · {item.timeLabel}
                     </p>
                   </div>
@@ -71,14 +68,14 @@ export function SiswaJadwal({ data, onOpenCourse }: Props) {
                   onClick={() => onOpenCourse(item.courseId)}
                   className="px-3.5 py-2 rounded-[9px] bg-[#e5efe7] hover:bg-[#d5e5d8] text-[#214a38] font-bold text-[12px] shrink-0 transition-colors cursor-pointer"
                 >
-                  Buka Kelas
+                  Buka
                 </button>
               </div>
             );
           })
         ) : (
           <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-6 text-center text-[13px] text-[#56635b]">
-            Belum ada jadwal pada kategori ini.
+            Belum ada jadwal
           </div>
         )}
       </div>

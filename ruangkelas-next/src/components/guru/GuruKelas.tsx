@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { ASSESSMENT_KIND_META } from "@/lib/assessment";
 import { CourseDiscussionTab } from "@/components/shared/CourseDiscussionTab";
 import { CurriculumTree } from "@/components/shared/CurriculumTree";
+import { DashboardIcon, DashboardPageHeader } from "@/components/shared/DashboardUI";
 import type { GuruBootstrap } from "@/types/lms";
 
 type GuruClassTab = "modul" | "tugas" | "diskusi" | "siswa";
@@ -57,42 +58,39 @@ export function GuruKelas({
     }
   }
 
+  const headerActions = (
+    <>
+      <button
+        type="button"
+        onClick={onOpenCategoryModal}
+        className="bg-[#fffdf8] border border-[#dfd9c7] hover:border-[#214a38] text-[#1e2c25] font-bold text-[13px] px-3.5 py-2 rounded-[10px] transition-colors cursor-pointer"
+      >
+        Kategori ({data.categories.length})
+      </button>
+      <button
+        type="button"
+        onClick={onCreateClass}
+        className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-3.5 py-2 rounded-[10px] inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+      >
+        <DashboardIcon name="plus" className="w-[15px] h-[15px]" />
+        <span>Kelas</span>
+      </button>
+    </>
+  );
+
   if (!selected) {
     return (
-      <div className="flex flex-col gap-[18px] px-[16px] py-[20px] md:px-[28px] md:pt-[28px] md:pb-[32px] lg:px-[36px] w-full fade-in">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <p className="font-bold text-[11px] tracking-[1.1px] text-[#214a38] uppercase">RUANG MENGAJAR</p>
-            <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#1e2c25] mt-1">Kelas yang diajar</h1>
-            <p className="text-[14px] text-[#56635b] mt-1">
-              Kelola kelas, modul, asesmen, dan pantau progres siswa pada kelas milik Anda.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 self-start shrink-0">
-            <button
-              type="button"
-              onClick={onOpenCategoryModal}
-              className="bg-[#fffdf8] border border-[#dfd9c7] hover:border-[#214a38] text-[#1e2c25] font-bold text-[13px] px-4 py-2.5 rounded-[10px] transition-colors cursor-pointer"
-            >
-              Kelola Kategori ({data.categories.length})
-            </button>
-            <button
-              type="button"
-              onClick={onCreateClass}
-              className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-4 py-2.5 rounded-[10px] transition-colors cursor-pointer"
-            >
-              + Buat kelas pertama
-            </button>
-          </div>
-        </div>
+      <div className="flex flex-col gap-5 px-[16px] py-[20px] md:px-[28px] md:py-[26px] lg:px-[36px] w-full fade-in">
+        <DashboardPageHeader icon="book" title="Kelas" count={data.classes.length} actions={headerActions} />
         <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-8 text-center flex flex-col items-center gap-3">
-          <p className="text-[14px] text-[#56635b]">Belum ada kelas yang Anda ajar saat ini.</p>
+          <p className="text-[14px] text-[#56635b]">Belum ada kelas.</p>
           <button
             type="button"
             onClick={onCreateClass}
-            className="px-4 py-2.5 rounded-[10px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] cursor-pointer"
+            className="px-4 py-2 rounded-[10px] bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] inline-flex items-center gap-1.5 cursor-pointer"
           >
-            + Buat Kelas Baru
+            <DashboardIcon name="plus" className="w-[15px] h-[15px]" />
+            <span>Buat Kelas</span>
           </button>
         </div>
       </div>
@@ -175,76 +173,46 @@ export function GuruKelas({
     key: GuruClassTab;
     title: string;
     metric: string;
-    subtitle: string;
     icon: string;
     iconBg: string;
     alert?: boolean;
   }[] = [
     {
       key: "modul",
-      title: "Kurikulum & Materi",
-      metric: `${selected.moduleCount} modul · ${selected.lessonCount} pelajaran`,
-      subtitle: "Modul, pelajaran & drip content",
+      title: "Kurikulum",
+      metric: `${selected.moduleCount} modul · ${selected.lessonCount} materi`,
       icon: "/assets/ikon-stat-book.svg",
       iconBg: "bg-[#e5efe7]",
     },
     {
       key: "tugas",
-      title: "Tugas Kelas",
-      metric: pendingGrading > 0 ? `${pendingGrading} perlu dinilai` : `${classTasks.length} tugas`,
-      subtitle: "Buat & nilai tugas",
+      title: "Tugas",
+      metric: pendingGrading > 0 ? `${pendingGrading} belum dinilai` : `${classTasks.length} tugas`,
       icon: "/assets/ikon-stat-task.svg",
       iconBg: "bg-[#faecd6]",
       alert: pendingGrading > 0,
     },
     {
       key: "diskusi",
-      title: "Forum Diskusi",
+      title: "Diskusi",
       metric: `${classDiscussions.length} topik`,
-      subtitle: "Jawab & moderasi",
       icon: "/assets/ikon-class-chat.svg",
       iconBg: "bg-[#eaecf5]",
     },
     {
       key: "siswa",
-      title: "Siswa & Info",
+      title: "Siswa",
       metric: `${selected.studentCount} siswa · ${selected.avgProgress}%`,
-      subtitle: "Progres & pengumuman",
       icon: "/assets/ikon-people.svg",
       iconBg: "bg-[#eaf0dc]",
     },
   ];
 
   return (
-    <div className="flex flex-col gap-[18px] px-[16px] py-[20px] md:px-[28px] md:pt-[28px] md:pb-[32px] lg:px-[36px] w-full fade-in">
-      {/* Header Halaman */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <p className="font-bold text-[11px] tracking-[1.1px] text-[#214a38] uppercase">RUANG MENGAJAR</p>
-          <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#1e2c25] mt-1">Kelas yang diajar</h1>
-          <p className="text-[14px] text-[#56635b] mt-1">
-            Kelola kelas milik sendiri, susun modul &amp; tugas, koreksi pengumpulan, dan pantau progres siswa.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 self-start shrink-0">
-          <button
-            type="button"
-            onClick={onOpenCategoryModal}
-            className="bg-[#fffdf8] border border-[#dfd9c7] hover:border-[#214a38] text-[#1e2c25] font-bold text-[13px] px-4 py-2.5 rounded-[10px] transition-colors cursor-pointer"
-          >
-            Kelola Kategori ({data.categories.length})
-          </button>
-          <button
-            type="button"
-            onClick={onCreateClass}
-            className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-4 py-2.5 rounded-[10px] transition-colors cursor-pointer shrink-0"
-          >
-            + Buat kelas
-          </button>
-        </div>
-      </div>
+    <div className="flex flex-col gap-5 px-[16px] py-[20px] md:px-[28px] md:py-[26px] lg:px-[36px] w-full fade-in">
+      <DashboardPageHeader icon="book" title="Kelas" count={data.classes.length} actions={headerActions} />
 
-      {/* Pemilih Kelas (Ringkas & Jelas Mana yang Aktif) */}
+      {/* Pemilih Kelas */}
       {data.classes.length > 1 && (
         <div className="flex flex-wrap gap-2">
           {data.classes.map((cls) => {
@@ -264,7 +232,15 @@ export function GuruKelas({
                 }`}
               >
                 <span className="p-1.5 rounded-[7px] shrink-0" style={{ backgroundColor: cls.coverBg }}>
-                  <img src={cls.icon} width={15} height={15} className="svg-exact w-[15px] h-[15px]" alt="" />
+                  <img
+                    src={cls.icon}
+                    width={15}
+                    height={15}
+                    loading="lazy"
+                    decoding="async"
+                    className="svg-exact w-[15px] h-[15px]"
+                    alt=""
+                  />
                 </span>
                 <div className="min-w-0">
                   <p className="font-bold text-[13px] leading-[1.2] truncate">{cls.title}</p>
@@ -350,7 +326,6 @@ export function GuruKelas({
                 <p className={`font-bold text-[11px] leading-[1.25] ${card.alert ? "text-[#8a541e]" : "text-[#214a38]"}`}>
                   {card.metric}
                 </p>
-                <p className="text-[10px] text-[#56635b] hidden sm:block truncate">{card.subtitle}</p>
               </div>
             </button>
           );
@@ -360,8 +335,7 @@ export function GuruKelas({
       {/* TAB 1: KURIKULUM 3 TINGKAT (COURSE -> MODULE -> LESSON) */}
       {tab === "modul" && (
         <CurriculumTree
-          title="Struktur Kurikulum (Modul & Pelajaran)"
-          subtitle="Susun Modul (Level 2) dan Pelajaran multi-tipe: Teks/Markdown, Video, PDF, atau Embed beserta Drip Content."
+          title="Kurikulum"
           modules={selected.modules}
           onAddModule={() => onOpenModuleModal(selected.id, null)}
           onEditModule={(modId) => onOpenModuleModal(selected.id, modId)}
@@ -426,8 +400,8 @@ export function GuruKelas({
               </div>
             ))
           ) : (
-            <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-8 text-center text-[13px] text-[#56635b]">
-              Belum ada tugas di kelas ini. Klik &quot;+ Buat tugas&quot; pada header kelas untuk menambahkan.
+            <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-6 text-center text-[13px] text-[#56635b]">
+              Belum ada tugas.
             </div>
           )}
         </div>
@@ -451,10 +425,7 @@ export function GuruKelas({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-[18px] items-start">
           <div className="lg:col-span-2 bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[18px] md:p-[22px]">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#dfd9c7]">
-              <div>
-                <h3 className="font-bold text-[17px] text-[#1e2c25]">Daftar Siswa</h3>
-                <p className="text-[12px] text-[#56635b]">Progres belajar siswa secara realtime</p>
-              </div>
+              <h3 className="font-bold text-[17px] text-[#1e2c25]">Daftar Siswa</h3>
               <span className="px-2.5 py-1 rounded-[7px] bg-[#e5efe7] text-[#214a38] font-bold text-[11px]">
                 {selected.studentCount} siswa
               </span>
@@ -512,9 +483,7 @@ export function GuruKelas({
                   </div>
                 ))
               ) : (
-                <p className="py-4 text-[12px] text-[#56635b]">
-                  Belum ada siswa terdaftar di kelas ini (pendaftaran peserta dikelola oleh Admin).
-                </p>
+                <p className="py-4 text-[12px] text-[#56635b]">Belum ada siswa.</p>
               )}
             </div>
           </div>
@@ -557,7 +526,7 @@ export function GuruKelas({
                   </div>
                 ))
               ) : (
-                <p className="text-[12px] text-[#56635b]">Belum ada pengumuman untuk kelas ini.</p>
+                <p className="text-[12px] text-[#56635b]">Belum ada pengumuman.</p>
               )}
             </div>
           </div>

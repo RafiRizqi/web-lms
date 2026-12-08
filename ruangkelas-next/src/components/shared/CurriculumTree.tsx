@@ -32,7 +32,7 @@ export function CurriculumTree({
   onDeleteLesson,
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   modules: AdminModuleItem[];
   onAddModule: () => void;
   onEditModule: (moduleId: string) => void;
@@ -46,7 +46,7 @@ export function CurriculumTree({
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#dfd9c7]">
         <div>
           <h3 className="font-bold text-[17px] text-[#1e2c25]">{title}</h3>
-          <p className="text-[12px] text-[#56635b]">{subtitle}</p>
+          {subtitle && <p className="text-[12px] text-[#56635b]">{subtitle}</p>}
         </div>
         <button
           type="button"

@@ -1,6 +1,7 @@
 "use client";
 
 import { ASSESSMENT_KIND_META } from "@/lib/assessment";
+import { DashboardPageHeader, DashboardSectionHeader } from "@/components/shared/DashboardUI";
 import { StudentAssessmentRunner } from "@/components/shared/StudentAssessmentRunner";
 import type { SiswaAssignment, SiswaBootstrap } from "@/types/lms";
 
@@ -25,28 +26,27 @@ export function SiswaTugas({ data, activeAssignmentId, onSelectAssignment, onRef
     const kindMeta = ASSESSMENT_KIND_META[task.assessmentKind];
 
     const statusText = isGraded
-      ? `Nilai: ${sub.score}/100 · ${passed ? "✓ Lulus" : `Belum Lulus (KKM ${task.passingGrade})`}`
+      ? `Nilai ${sub.score}/100 · ${passed ? "✓ Lulus" : "Belum Lulus"}`
       : isDone
-      ? "Terkumpul · Menunggu penilaian guru"
+      ? "Menunggu nilai"
       : `Tenggat: ${task.dueLabel}`;
 
     return (
       <div
         key={task.id}
-        className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-[16px] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
-        <div className="flex flex-col gap-1.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`px-[7px] py-[4px] rounded-[6px] font-semibold text-[10px] ${kindMeta.badgeCls}`}>
-              {kindMeta.label}
+        <div className="flex flex-col gap-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={`px-2 py-0.5 rounded-[6px] font-bold text-[10px] ${kindMeta.badgeCls}`}>
+              {kindMeta.shortLabel}
             </span>
-            <span className="bg-[#1c3529] text-[#f7e49c] px-[7px] py-[4px] rounded-[6px] font-bold text-[10px]">
+            <span className="bg-[#1c3529] text-[#f7e49c] px-2 py-0.5 rounded-[6px] font-bold text-[10px]">
               KKM {task.passingGrade}
             </span>
-            <span className="text-[12px] font-medium text-[#56635b]">{task.courseTitle}</span>
+            <span className="text-[11px] font-medium text-[#56635b] truncate">{task.courseTitle}</span>
           </div>
-          <h3 className="font-bold text-[15px] text-[#1e2c25]">{task.title}</h3>
-          <p className="text-[12px] text-[#56635b]">{task.description}</p>
+          <h3 className="font-bold text-[14px] md:text-[15px] text-[#1e2c25] truncate">{task.title}</h3>
           <p
             className={`text-[11px] font-semibold ${
               isGraded
@@ -64,25 +64,19 @@ export function SiswaTugas({ data, activeAssignmentId, onSelectAssignment, onRef
         <button
           type="button"
           onClick={() => onSelectAssignment(task.id)}
-          className={`px-4 py-2.5 rounded-[10px] font-bold text-[12px] shrink-0 transition-colors cursor-pointer ${
+          className={`px-4 py-2 rounded-[10px] font-bold text-[12px] shrink-0 self-start sm:self-center transition-colors cursor-pointer ${
             isDone ? "bg-[#e5efe7] text-[#214a38] hover:bg-[#d5e5d8]" : "bg-[#214a38] text-white hover:bg-[#1c3529]"
           }`}
         >
-          {isDone ? "Lihat Hasil / Ubah" : "Kerjakan"}
+          {isDone ? "Detail" : "Kerjakan"}
         </button>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-[20px] px-[16px] py-[20px] md:px-[28px] md:pt-[28px] md:pb-[32px] lg:px-[36px] w-full fade-in">
-      <div>
-        <p className="font-bold text-[11px] tracking-[1.1px] text-[#214a38] uppercase">SISTEM ASESMEN</p>
-        <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#1e2c25] mt-1">Kuis &amp; Tugas</h1>
-        <p className="text-[14px] text-[#56635b] mt-1">
-          Kerjakan kuis pilihan ganda, esai, atau unggah file tugas dan pantau kelulusan passing grade (KKM).
-        </p>
-      </div>
+    <div className="flex flex-col gap-5 px-[16px] py-[20px] md:px-[28px] md:py-[26px] lg:px-[36px] w-full fade-in">
+      <DashboardPageHeader icon="task" title="Tugas" count={data.assignments.length} />
 
       {activeTask && (
         <StudentAssessmentRunner
@@ -94,23 +88,23 @@ export function SiswaTugas({ data, activeAssignmentId, onSelectAssignment, onRef
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-bold text-[18px] text-[#1e2c25]">Asesmen mendatang ({upcomingList.length})</h2>
+        <DashboardSectionHeader icon="task" title="Belum Dikumpulkan" count={upcomingList.length} />
         {upcomingList.length > 0 ? (
-          upcomingList.map((t) => renderCard(t, false))
+          <div className="flex flex-col gap-2.5">{upcomingList.map((t) => renderCard(t, false))}</div>
         ) : (
-          <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-6 text-center text-[13px] text-[#56635b]">
-            Tidak ada asesmen tertunda saat ini.
+          <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-5 text-center text-[13px] text-[#56635b]">
+            Tidak ada tugas
           </div>
         )}
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-bold text-[18px] text-[#1e2c25]">Sudah dikumpulkan ({submittedList.length})</h2>
+        <DashboardSectionHeader icon="check" title="Sudah Dikumpulkan" count={submittedList.length} />
         {submittedList.length > 0 ? (
-          submittedList.map((t) => renderCard(t, true))
+          <div className="flex flex-col gap-2.5">{submittedList.map((t) => renderCard(t, true))}</div>
         ) : (
-          <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-6 text-center text-[13px] text-[#56635b]">
-            Belum ada asesmen yang dikumpulkan.
+          <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] p-5 text-center text-[13px] text-[#56635b]">
+            Belum ada pengumpulan
           </div>
         )}
       </section>

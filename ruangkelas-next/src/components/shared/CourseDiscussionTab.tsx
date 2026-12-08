@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { DashboardSectionHeader } from "@/components/shared/DashboardUI";
 import type { AuthUser, DiscussionPostItem, Role } from "@/types/lms";
 
 interface Props {
@@ -26,7 +27,6 @@ function AuthorRoleTag({ role }: { role: Role }) {
 
 export function CourseDiscussionTab({
   courseId,
-  courseTitle,
   currentUser,
   posts,
   canModerate,
@@ -119,12 +119,7 @@ export function CourseDiscussionTab({
     <div className="flex flex-col gap-5">
       {/* Form Buat Topik Baru */}
       <section className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[18px] md:p-[22px] flex flex-col gap-3">
-        <div>
-          <p className="font-bold text-[11px] tracking-[0.8px] text-[#214a38] uppercase">MULAI DISKUSI BARU</p>
-          <p className="text-[12px] text-[#56635b] mt-0.5">
-            Ajukan pertanyaan atau bahas materi di kelas {courseTitle}. Pesan muncul realtime untuk semua anggota kelas.
-          </p>
-        </div>
+        <DashboardSectionHeader icon="chat" title="Topik Baru" />
         <input
           type="text"
           value={title}

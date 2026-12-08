@@ -2,6 +2,7 @@
 
 import { apiFetch } from "@/lib/api";
 import { ROLE_METADATA, VALID_ROLES } from "@/lib/rbac-policy";
+import { DashboardPageHeader, DashboardSectionHeader } from "@/components/shared/DashboardUI";
 import { RoleBadge } from "./AdminDasbor";
 import type { AdminBootstrap } from "@/types/lms";
 
@@ -51,34 +52,24 @@ export function AdminAktivitas({ data, onRefresh, onResetComplete, onToast }: Pr
   }
 
   return (
-    <div className="flex flex-col gap-[20px] px-[16px] py-[20px] md:px-[28px] md:pt-[28px] md:pb-[32px] lg:px-[36px] w-full fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <p className="font-bold text-[11px] tracking-[1.1px] text-[#214a38] uppercase">PENGAWASAN SISTEM</p>
-          <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#1e2c25] mt-1">
-            Aktivitas &amp; Pemeliharaan
-          </h1>
-          <p className="text-[14px] text-[#56635b] mt-1">
-            Moderasi tugas, jadwal, pengumuman, atau reset database ke kondisi awal.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleReset}
-          className="px-4 py-2.5 rounded-[10px] border border-rose-200 bg-[#fffdf8] hover:bg-rose-50 text-rose-700 font-bold text-[12px] self-start transition-colors cursor-pointer"
-        >
-          Reset Database ke Awal
-        </button>
-      </div>
+    <div className="flex flex-col gap-5 px-[16px] py-[20px] md:px-[28px] md:py-[26px] lg:px-[36px] w-full fade-in">
+      <DashboardPageHeader
+        icon="shield"
+        title="Aktivitas"
+        actions={
+          <button
+            type="button"
+            onClick={handleReset}
+            className="px-3.5 py-2 rounded-[10px] border border-rose-200 bg-[#fffdf8] hover:bg-rose-50 text-rose-700 font-bold text-[12px] transition-colors cursor-pointer"
+          >
+            Reset DB
+          </button>
+        }
+      />
 
-      {/* Matriks Hak Akses RBAC (Kontrol Keseluruhan Web) */}
+      {/* Matriks Hak Akses RBAC */}
       <section className="flex flex-col gap-3">
-        <div>
-          <h2 className="font-bold text-[17px] text-[#1e2c25]">Matriks Hak Akses (RBAC)</h2>
-          <p className="text-[12px] text-[#56635b]">
-            Pemisahan otorisasi ketat untuk peran Admin, Guru, dan Siswa pada portal &amp; API.
-          </p>
-        </div>
+        <DashboardSectionHeader icon="shield" title="Hak Akses" count={VALID_ROLES.length} />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
           {VALID_ROLES.map((roleKey) => {
             const meta = ROLE_METADATA[roleKey];
@@ -127,7 +118,7 @@ export function AdminAktivitas({ data, onRefresh, onResetComplete, onToast }: Pr
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-[18px]">
         <section className="flex flex-col gap-3">
-          <h2 className="font-bold text-[17px] text-[#1e2c25]">Semua Tugas ({data.assignments.length})</h2>
+          <DashboardSectionHeader icon="task" title="Tugas" count={data.assignments.length} />
           <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] overflow-hidden">
             {data.assignments.length > 0 ? (
               data.assignments.map((a, idx) => (
@@ -157,7 +148,7 @@ export function AdminAktivitas({ data, onRefresh, onResetComplete, onToast }: Pr
         </section>
 
         <section className="flex flex-col gap-3">
-          <h2 className="font-bold text-[17px] text-[#1e2c25]">Semua Jadwal ({data.schedules.length})</h2>
+          <DashboardSectionHeader icon="calendar" title="Jadwal" count={data.schedules.length} />
           <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] overflow-hidden">
             {data.schedules.length > 0 ? (
               data.schedules.map((s, idx) => (
@@ -190,7 +181,7 @@ export function AdminAktivitas({ data, onRefresh, onResetComplete, onToast }: Pr
       </div>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-bold text-[17px] text-[#1e2c25]">Semua Pengumuman ({data.announcements.length})</h2>
+        <DashboardSectionHeader icon="megaphone" title="Pengumuman" count={data.announcements.length} />
         <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] overflow-hidden">
           {data.announcements.length > 0 ? (
             data.announcements.map((a, idx) => (
@@ -220,9 +211,7 @@ export function AdminAktivitas({ data, onRefresh, onResetComplete, onToast }: Pr
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-bold text-[17px] text-[#1e2c25]">
-          Moderasi Diskusi Seluruh Kelas ({data.discussions.length})
-        </h2>
+        <DashboardSectionHeader icon="chat" title="Diskusi" count={data.discussions.length} />
         <div className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[14px] overflow-hidden">
           {data.discussions.length > 0 ? (
             data.discussions.map((d, idx) => (

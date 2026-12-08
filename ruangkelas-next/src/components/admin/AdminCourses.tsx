@@ -4,6 +4,7 @@ import { useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { CourseDiscussionTab } from "@/components/shared/CourseDiscussionTab";
 import { CurriculumTree } from "@/components/shared/CurriculumTree";
+import { DashboardIcon, DashboardPageHeader } from "@/components/shared/DashboardUI";
 import type { AdminBootstrap } from "@/types/lms";
 
 interface Props {
@@ -104,33 +105,31 @@ export function AdminCourses({
   }
 
   return (
-    <div className="flex flex-col gap-[20px] px-[16px] py-[20px] md:px-[28px] md:pt-[28px] md:pb-[32px] lg:px-[36px] w-full fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <p className="font-bold text-[11px] tracking-[1.1px] text-[#214a38] uppercase">MANAJEMEN KELAS</p>
-          <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#1e2c25] mt-1">Kelola Kelas &amp; Modul</h1>
-          <p className="text-[14px] text-[#56635b] mt-1">
-            Buat atau ubah kelas, tugaskan pengajar, daftarkan siswa, dan kelola modul materi.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 self-start shrink-0">
-          <button
-            type="button"
-            onClick={onOpenCategoryModal}
-            className="bg-[#fffdf8] border border-[#dfd9c7] hover:border-[#214a38] text-[#1e2c25] font-bold text-[13px] px-[14px] py-[11px] rounded-[10px] transition-colors cursor-pointer"
-          >
-            Kelola Kategori ({data.categories.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenCourseModal(null)}
-            className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-[14px] py-[11px] rounded-[10px] inline-flex items-center gap-[8px] transition-colors cursor-pointer"
-          >
-            <img src="/assets/ikon-plus.svg" width={17} height={17} className="svg-exact w-[17px] h-[17px]" alt="" />
-            <span>Buat kelas</span>
-          </button>
-        </div>
-      </div>
+    <div className="flex flex-col gap-5 px-[16px] py-[20px] md:px-[28px] md:py-[26px] lg:px-[36px] w-full fade-in">
+      <DashboardPageHeader
+        icon="book"
+        title="Kelas"
+        count={data.courses.length}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={onOpenCategoryModal}
+              className="bg-[#fffdf8] border border-[#dfd9c7] hover:border-[#214a38] text-[#1e2c25] font-bold text-[13px] px-3.5 py-2 rounded-[10px] transition-colors cursor-pointer"
+            >
+              Kategori ({data.categories.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenCourseModal(null)}
+              className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-3.5 py-2 rounded-[10px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <DashboardIcon name="plus" className="w-[15px] h-[15px]" />
+              <span>Kelas</span>
+            </button>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[14px]">
         {data.courses.length > 0 ? (
@@ -145,7 +144,15 @@ export function AdminCourses({
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="p-[9px] rounded-[9px]" style={{ backgroundColor: c.coverBg }}>
-                    <img src={c.icon} width={17} height={17} className="svg-exact w-[17px] h-[17px]" alt="" />
+                    <img
+                      src={c.icon}
+                      width={17}
+                      height={17}
+                      loading="lazy"
+                      decoding="async"
+                      className="svg-exact w-[17px] h-[17px]"
+                      alt=""
+                    />
                   </div>
                   <span className="font-bold text-[10px] tracking-[0.8px] uppercase" style={{ color: c.catColor }}>
                     {c.category}
@@ -195,11 +202,8 @@ export function AdminCourses({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-[18px] items-start">
           <section className="bg-[#fffdf8] border border-[#dfd9c7] rounded-[16px] p-[18px] md:p-[22px] flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#dfd9c7]">
-              <div>
-                <h2 className="font-bold text-[16px] text-[#1e2c25]">Peserta — {selected.title}</h2>
-                <p className="text-[12px] text-[#56635b]">Atur siswa yang dapat mengakses kelas ini.</p>
-              </div>
-              <span className="px-2.5 py-1 rounded-[7px] bg-[#e5efe7] text-[#214a38] font-bold text-[11px]">
+              <h2 className="font-bold text-[16px] text-[#1e2c25] truncate">Peserta — {selected.title}</h2>
+              <span className="px-2.5 py-1 rounded-[7px] bg-[#e5efe7] text-[#214a38] font-bold text-[11px] shrink-0">
                 {enrolledStudents.length} siswa
               </span>
             </div>
@@ -221,7 +225,7 @@ export function AdminCourses({
                   </div>
                 ))
               ) : (
-                <p className="text-[12px] text-[#56635b] py-2">Belum ada siswa terdaftar di kelas ini.</p>
+                <p className="text-[12px] text-[#56635b] py-2">Belum ada siswa.</p>
               )}
             </div>
             {availableStudents.length > 0 ? (
@@ -246,15 +250,12 @@ export function AdminCourses({
                 </button>
               </div>
             ) : (
-              <p className="text-[11px] text-[#56635b] pt-2">
-                Seluruh akun siswa sudah terdaftar di kelas ini (tambah akun siswa baru di menu Pengguna jika perlu).
-              </p>
+              <p className="text-[11px] text-[#56635b] pt-2">Semua siswa sudah terdaftar.</p>
             )}
           </section>
 
           <CurriculumTree
             title={`Kurikulum — ${selected.title}`}
-            subtitle="Kelola Modul/Bagian (Level 2), Pelajaran (Level 3), tipe konten, dan aturan Drip Content."
             modules={selected.modules}
             onAddModule={() => onOpenModuleModal(selected.id, null)}
             onEditModule={(modId) => onOpenModuleModal(selected.id, modId)}

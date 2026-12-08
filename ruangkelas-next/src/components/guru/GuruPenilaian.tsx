@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { ASSESSMENT_KIND_META, formatFileSize } from "@/lib/assessment";
+import { DashboardIcon, DashboardPageHeader } from "@/components/shared/DashboardUI";
 import type { GuruBootstrap, GuruGradingTask, GuruSubmissionItem } from "@/types/lms";
 
 interface Props {
@@ -185,24 +186,22 @@ export function GuruPenilaian({
   }
 
   return (
-    <div className="flex flex-col gap-[20px] px-[16px] py-[20px] md:px-[28px] md:pt-[28px] md:pb-[32px] lg:px-[36px] w-full fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <p className="font-bold text-[11px] tracking-[1.1px] text-[#214a38] uppercase">SISTEM ASESMEN &amp; PENILAIAN</p>
-          <h1 className="font-bold text-[26px] md:text-[32px] leading-[1.25] text-[#1e2c25] mt-1">Kuis &amp; Penilaian Tugas</h1>
-          <p className="text-[14px] text-[#56635b] mt-1">
-            Kelola kuis pilihan ganda, esai, serta tugas upload file lengkap dengan passing grade (KKM).
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onCreateTask}
-          className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-[14px] py-[11px] rounded-[10px] inline-flex items-center gap-[8px] self-start transition-colors cursor-pointer"
-        >
-          <img src="/assets/ikon-plus.svg" width={17} height={17} className="svg-exact w-[17px] h-[17px]" alt="" />
-          <span>Buat Asesmen</span>
-        </button>
-      </div>
+    <div className="flex flex-col gap-5 px-[16px] py-[20px] md:px-[28px] md:py-[26px] lg:px-[36px] w-full fade-in">
+      <DashboardPageHeader
+        icon="task"
+        title="Penilaian"
+        count={data.gradingQueue.length}
+        actions={
+          <button
+            type="button"
+            onClick={onCreateTask}
+            className="bg-[#214a38] hover:bg-[#1c3529] text-white font-bold text-[13px] px-3.5 py-2 rounded-[10px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <DashboardIcon name="plus" className="w-[15px] h-[15px]" />
+            <span>Tugas</span>
+          </button>
+        }
+      />
 
       <div className="flex flex-col gap-3">
         {data.gradingQueue.map((t) => {
@@ -217,7 +216,15 @@ export function GuruPenilaian({
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="p-[9px] rounded-[8px] shrink-0" style={{ backgroundColor: t.bg }}>
-                  <img src={t.iconDesktop} width={19} height={19} className="svg-exact w-[19px] h-[19px]" alt="" />
+                  <img
+                    src={t.iconDesktop}
+                    width={19}
+                    height={19}
+                    loading="lazy"
+                    decoding="async"
+                    className="svg-exact w-[19px] h-[19px]"
+                    alt=""
+                  />
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -303,8 +310,8 @@ export function GuruPenilaian({
                 <SubmissionRow key={sub.id} task={selectedTask} sub={sub} onGrade={handleGrade} />
               ))
             ) : (
-              <div className="p-6 text-center text-[13px] text-[#56635b] border border-[#dfd9c7] rounded-[12px] bg-[#f3efe2]">
-                Belum ada siswa yang mengumpulkan asesmen ini. Jawaban akan tampil di sini segera setelah siswa mengumpulkannya.
+              <div className="p-5 text-center text-[13px] text-[#56635b] border border-[#dfd9c7] rounded-[12px] bg-[#f3efe2]">
+                Belum ada pengumpulan.
               </div>
             )}
           </div>

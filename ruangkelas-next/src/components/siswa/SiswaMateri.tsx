@@ -544,41 +544,36 @@ export function SiswaMateri({
     key: CourseTab;
     title: string;
     metric: string;
-    subtitle: string;
     icon: string;
     iconBg: string;
     alert?: boolean;
   }[] = [
     {
       key: "materi",
-      title: "Materi & Pelajaran",
+      title: "Materi",
       metric: `${prog.done}/${prog.total} selesai`,
-      subtitle: `${course.modules.length} modul terstruktur`,
       icon: "/assets/ikon-stat-book.svg",
       iconBg: "bg-[#e5efe7]",
     },
     {
       key: "tugas",
-      title: "Tugas Kelas",
-      metric: pendingTasksCount > 0 ? `${pendingTasksCount} belum dikumpul` : `${courseTasks.length} tugas`,
-      subtitle: "Kerjakan & lihat nilai",
+      title: "Tugas",
+      metric: pendingTasksCount > 0 ? `${pendingTasksCount} belum` : `${courseTasks.length} tugas`,
       icon: "/assets/ikon-stat-task.svg",
       iconBg: "bg-[#faecd6]",
       alert: pendingTasksCount > 0,
     },
     {
       key: "diskusi",
-      title: "Forum Diskusi",
+      title: "Diskusi",
       metric: `${courseDiscussions.length} topik`,
-      subtitle: "Tanya jawab realtime",
       icon: "/assets/ikon-class-chat.svg",
       iconBg: "bg-[#eaecf5]",
     },
     {
       key: "info",
-      title: "Pengumuman",
+      title: "Info",
       metric: `${courseAnnouncements.length} info`,
-      subtitle: "Info & detail kelas",
       icon: "/assets/ikon-bell.svg",
       iconBg: "bg-[#eaf0dc]",
     },
@@ -681,7 +676,7 @@ export function SiswaMateri({
               onClick={onBack}
               className="inline-flex items-center gap-2 text-[13px] font-bold text-[#214a38] hover:underline self-start cursor-pointer"
             >
-              ← Kembali ke daftar Kelas saya
+              ← Kelas Saya
             </button>
             {currentLesson && (
               <button
@@ -705,7 +700,7 @@ export function SiswaMateri({
                     {course.category}
                   </span>
                   <span className="text-[12px] text-[#dce6dd]">
-                    Pengajar: <strong className="text-white">{course.instructor}</strong> · {course.modules.length} modul · {prog.total} pelajaran · {course.duration}
+                    {course.instructor} · {prog.done}/{prog.total} materi
                   </span>
                 </div>
                 <h1 className="font-bold text-[22px] md:text-[28px] leading-[1.25] mt-1.5">{course.title}</h1>
@@ -751,7 +746,6 @@ export function SiswaMateri({
                     >
                       {card.metric}
                     </p>
-                    <p className="text-[10px] text-[#56635b] hidden sm:block truncate">{card.subtitle}</p>
                   </div>
                 </button>
               );
