@@ -4,6 +4,7 @@ import { normalizeCategoryTone } from "@/lib/category";
 import { ensureDefaultCategories } from "@/lib/category-server";
 import { evaluateCourseDrip, normalizeContentType, normalizeDripMode } from "@/lib/drip";
 import { formatDateLabelId, getTaskVisuals, safeJsonParse } from "@/lib/format";
+import { resolveProtectedMediaForUser } from "@/lib/media-protection";
 import type {
   AdminBootstrap,
   AdminModuleItem,
@@ -370,6 +371,15 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
             if (!isLocked) {
               unlockedLessonIds.add(l.id);
             }
+            const normalizedType = normalizeContentType(l.contentType);
+            const protectedMedia = isLocked
+              ? { playbackUrl: null, protection: null }
+              : resolveProtectedMediaForUser({
+                  userId: user.id,
+                  lessonId: l.id,
+                  contentType: normalizedType,
+                  rawMediaUrl: l.mediaUrl,
+                });
             const progRow = progressByLesson.get(l.id);
             const progressStatus: LessonProgressStatus =
               progRow?.status === "completed"
@@ -384,9 +394,10 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
               title: l.title,
               duration: l.duration,
               summary: isLocked ? "" : l.summary,
-              contentType: normalizeContentType(l.contentType),
+              contentType: normalizedType,
               contentBody: isLocked ? "" : l.contentBody,
-              mediaUrl: isLocked ? null : l.mediaUrl,
+              mediaUrl: protectedMedia.playbackUrl,
+              mediaProtection: protectedMedia.protection,
               points: isLocked ? [] : safeJsonParse<string[]>(l.pointsJson, []),
               tip: isLocked ? null : l.tip,
               dripMode: normalizeDripMode(l.dripMode),

@@ -958,6 +958,12 @@ export function SiswaMateri({
                         contentType={currentLesson.contentType}
                         contentBody={currentLesson.contentBody}
                         mediaUrl={currentLesson.mediaUrl}
+                        mediaProtection={currentLesson.mediaProtection}
+                        viewerWatermark={{
+                          id: data.user.id,
+                          email: data.user.email,
+                          name: data.user.name,
+                        }}
                         title={currentLesson.title}
                         initialVideoSeconds={videoPosMap[currentLesson.id]?.seconds ?? currentLesson.lastVideoSeconds}
                         videoDurationSecs={videoPosMap[currentLesson.id]?.duration ?? currentLesson.videoDurationSecs}

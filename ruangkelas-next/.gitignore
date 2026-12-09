@@ -47,3 +47,6 @@ next-env.d.ts
 
 # uploaded student submissions
 /uploads/
+
+# private protected video & media vault
+/storage/protected-media/

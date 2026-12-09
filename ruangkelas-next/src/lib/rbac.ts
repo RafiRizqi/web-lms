@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSession, type SessionContext } from "@/lib/auth";
+import { verifyStudentLessonAccess } from "@/lib/student-lesson";
 import {
   getRoleHomePath,
   hasAnyPermission,
@@ -298,6 +299,34 @@ export async function assertStudentOwnsSubmission(studentId: number, submissionI
     };
   }
   return { ok: true as const, submission };
+}
+
+export async function verifyRoleLessonMediaAccess(user: AuthUser, lessonId: string) {
+  if (user.role === "siswa") {
+    return verifyStudentLessonAccess(user.id, lessonId);
+  }
+  if (user.role === "guru") {
+    const owned = await assertTeacherOwnsLesson(user.id, lessonId);
+    if (!owned.ok) return owned;
+    return { ok: true as const, lesson: { id: owned.lesson.id, courseId: owned.lesson.courseId } };
+  }
+  if (hasPermission(user.role, "courses:moderate_all")) {
+    const lesson = await prisma.lesson.findUnique({
+      where: { id: lessonId },
+      select: { id: true, courseId: true },
+    });
+    if (!lesson) {
+      return {
+        ok: false as const,
+        response: NextResponse.json({ error: "Pelajaran tidak ditemukan." }, { status: 404 }),
+      };
+    }
+    return { ok: true as const, lesson };
+  }
+  return {
+    ok: false as const,
+    response: NextResponse.json({ error: "Akses ditolak." }, { status: 403 }),
+  };
 }
 
 export async function assertCanAccessCourse(user: AuthUser, courseId: string) {

@@ -76,6 +76,26 @@ export interface DiscussionPostItem {
 // --- LEVEL 3: LESSON ---
 export type LessonProgressStatus = "not_started" | "in_progress" | "completed";
 
+export type MediaProtectionProvider =
+  | "bunny"
+  | "mux"
+  | "cloudflare"
+  | "private_vault"
+  | "hls"
+  | "youtube"
+  | "vimeo"
+  | "pdf_protected"
+  | "embed"
+  | "external";
+
+export interface LessonMediaProtection {
+  provider: MediaProtectionProvider;
+  isSigned: boolean;
+  isEncryptedHls: boolean;
+  expiresAt: string | null;
+  ttlSeconds: number | null;
+}
+
 export interface LessonItem {
   id: string;
   moduleId: string;
@@ -103,6 +123,7 @@ export interface SiswaLesson {
   contentType: ContentType;
   contentBody: string;
   mediaUrl: string | null;
+  mediaProtection?: LessonMediaProtection | null;
   points: string[];
   tip: string | null;
   dripMode: DripMode;

@@ -4,6 +4,34 @@ export const MAX_JSON_BODY_BYTES = 512 * 1024; // 512 KB
 export const MAX_PASSWORD_LENGTH = 128;
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const RAW_VIDEO_EXT_RE = /\.(mp4|webm|ogg|mov|mkv|avi)$/i;
+
+export function isRawVideoExtension(rawPath: string): boolean {
+  const pathOnly = String(rawPath || "").trim().split(/[?#]/)[0];
+  return RAW_VIDEO_EXT_RE.test(pathOnly);
+}
+
+export function isPrivateVaultUri(rawUrl: string): boolean {
+  return String(rawUrl || "").trim().startsWith("private://");
+}
+
+export function parsePrivateVaultPath(rawUrl: string): string | null {
+  const trimmed = String(rawUrl || "").trim();
+  if (!trimmed.startsWith("private://")) return null;
+  const rel = trimmed.slice("private://".length).split(/[?#]/)[0];
+  if (
+    !rel ||
+    rel.length > 512 ||
+    rel.startsWith("/") ||
+    rel.includes("\\") ||
+    rel.includes("..") ||
+    rel.includes("//") ||
+    !/^[a-zA-Z0-9._/-]+$/.test(rel)
+  ) {
+    return null;
+  }
+  return rel;
+}
 
 export function stripDangerousKeys(value: unknown): unknown {
   if (Array.isArray(value)) {
@@ -135,6 +163,16 @@ export function validateSafeMediaUrl(
     return { ok: false, error: "URL media mengandung karakter tidak valid atau terlalu panjang." };
   }
 
+  if (url.startsWith("private://")) {
+    if (contentType !== "video" && contentType !== "pdf") {
+      return { ok: false, error: "Skema private:// hanya didukung untuk materi video atau PDF." };
+    }
+    if (!parsePrivateVaultPath(url)) {
+      return { ok: false, error: "Path private:// tidak valid atau mengandung karakter terlarang." };
+    }
+    return { ok: true, url };
+  }
+
   if (url.startsWith("/")) {
     if (url.startsWith("//") || url.includes("\\") || url.includes("..")) {
       return { ok: false, error: "Path lokal tidak valid." };
@@ -142,6 +180,13 @@ export function validateSafeMediaUrl(
     const pathOnly = url.split(/[?#]/)[0];
     if (!pathOnly.startsWith("/assets/")) {
       return { ok: false, error: "Path lokal hanya diizinkan di bawah direktori /assets/." };
+    }
+    if (isRawVideoExtension(pathOnly)) {
+      return {
+        ok: false,
+        error:
+          "File video mentah (.mp4/.webm/dll.) tidak boleh ditaruh di folder publik (/assets/). Gunakan HLS terenkripsi (Bunny Stream, Mux, Cloudflare Stream) atau vault private://.",
+      };
     }
     if (contentType === "embed") {
       return { ok: false, error: "URL embed eksternal wajib menggunakan protokol HTTPS publik." };

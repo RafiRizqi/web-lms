@@ -1,11 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type HlsType from "hls.js";
+import { apiFetch } from "@/lib/api";
 import { formatSecondsMmSs } from "@/lib/format";
-import { isPrivateOrBlockedHost } from "@/lib/security";
+import { isPrivateOrBlockedHost, isRawVideoExtension } from "@/lib/security";
 import { useNetworkQuality } from "@/lib/useNetworkQuality";
-import type { ContentType } from "@/types/lms";
+import type { ContentType, LessonMediaProtection } from "@/types/lms";
+
+export interface MediaViewerWatermark {
+  id: number;
+  email: string;
+  name?: string;
+}
 
 function isSafeHttpUrl(raw: string): boolean {
   try {
@@ -23,7 +30,9 @@ function isSafeHttpsOrRelativeUrl(raw: string): boolean {
   if (!url) return false;
   if (url.startsWith("/")) {
     if (url.startsWith("//") || url.includes("\\") || url.includes("..")) return false;
-    return url.split(/[?#]/)[0].startsWith("/assets/");
+    const pathOnly = url.split(/[?#]/)[0];
+    if (pathOnly.startsWith("/api/media/stream/")) return true;
+    return pathOnly.startsWith("/assets/") && !isRawVideoExtension(pathOnly);
   }
   try {
     const u = new URL(url);
@@ -282,12 +291,18 @@ type VideoTarget =
   | { kind: "video"; src: string }
   | { kind: "link"; src: string };
 
-function getVideoTarget(rawUrl: string): VideoTarget | null {
+function getVideoTarget(rawUrl: string, mediaProtection?: LessonMediaProtection | null): VideoTarget | null {
   const url = rawUrl.trim();
   if (!url || !isSafeHttpsOrRelativeUrl(url)) return null;
 
   if (url.startsWith("/")) {
     const cleanPath = url.split(/[?#]/)[0];
+    if (cleanPath.startsWith("/api/media/stream/")) {
+      if (mediaProtection?.isEncryptedHls || /\.m3u8(\?|$)/i.test(url)) {
+        return { kind: "hls", src: url };
+      }
+      return { kind: "video", src: url };
+    }
     if (/\.m3u8$/i.test(cleanPath) || /[?&]format=m3u8(&|$)/i.test(url)) {
       return { kind: "hls", src: url };
     }
@@ -321,7 +336,11 @@ function getVideoTarget(rawUrl: string): VideoTarget | null {
         return { kind: "vimeo", src: `https://player.vimeo.com/video/${id}` };
       }
     }
-    if (/\.m3u8(\?|$)/i.test(u.pathname) || u.searchParams.get("format")?.toLowerCase() === "m3u8") {
+    if (
+      mediaProtection?.isEncryptedHls ||
+      /\.m3u8(\?|$)/i.test(u.pathname) ||
+      u.searchParams.get("format")?.toLowerCase() === "m3u8"
+    ) {
       return { kind: "hls", src: url };
     }
     if (/\.(mp4|webm|ogg)(\?|$)/i.test(u.pathname)) {
@@ -421,7 +440,78 @@ function parseTimestampInput(raw: string): number | null {
   return null;
 }
 
+const WATERMARK_POSITIONS = [
+  "top-3 left-3",
+  "top-3 right-3",
+  "top-1/2 left-4 -translate-y-1/2",
+  "top-1/2 right-4 -translate-y-1/2",
+  "bottom-11 left-3",
+  "bottom-11 right-3",
+];
+
+function formatClockHhMm(): string {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function DynamicMediaWatermark({ watermark }: { watermark: MediaViewerWatermark }) {
+  const anchorRef = useRef<HTMLDivElement | null>(null);
+  const [slotIndex, setSlotIndex] = useState(0);
+  const [clockText, setClockText] = useState(() => formatClockHhMm());
+  const [mountKey, setMountKey] = useState(0);
+
+  useEffect(() => {
+    const posTimer = setInterval(() => {
+      setSlotIndex((prev) => (prev + 1) % WATERMARK_POSITIONS.length);
+    }, 12000);
+    const clockTimer = setInterval(() => {
+      setClockText(formatClockHhMm());
+    }, 30000);
+    return () => {
+      clearInterval(posTimer);
+      clearInterval(clockTimer);
+    };
+  }, []);
+
+  // Re-mount watermark if removed or hidden via DevTools inside player container
+  useEffect(() => {
+    const container = anchorRef.current?.parentElement;
+    if (!container || typeof MutationObserver === "undefined") return;
+    const obs = new MutationObserver(() => {
+      const wm = container.querySelector('[data-rk-watermark="true"]') as HTMLElement | null;
+      if (
+        !wm ||
+        wm.style.display === "none" ||
+        wm.style.visibility === "hidden" ||
+        wm.style.opacity === "0"
+      ) {
+        setMountKey((k) => k + 1);
+      }
+    });
+    obs.observe(container, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["style", "class", "hidden"],
+    });
+    return () => obs.disconnect();
+  }, [mountKey]);
+
+  return (
+    <div ref={anchorRef} className="pointer-events-none select-none contents" aria-hidden="true">
+      <div
+        key={mountKey}
+        data-rk-watermark="true"
+        className={`pointer-events-none select-none absolute ${WATERMARK_POSITIONS[slotIndex]} z-20 px-2.5 py-1 rounded-[7px] bg-black/35 backdrop-blur-[1px] border border-white/15 text-white/75 text-[10px] font-mono tracking-[0.3px] shadow-xs transition-all duration-700`}
+      >
+        ID #{watermark.id} · {watermark.email} · {clockText}
+      </div>
+    </div>
+  );
+}
+
 function getSafeHost(rawUrl: string): string {
+  if (rawUrl.startsWith("/api/media/stream/")) return "Gateway Terproteksi Ruangkelas";
   if (rawUrl.startsWith("/")) return "Server Lokal Ruangkelas";
   try {
     return new URL(rawUrl).hostname;
@@ -430,6 +520,19 @@ function getSafeHost(rawUrl: string): string {
   }
 }
 
+const PROVIDER_LABELS: Record<LessonMediaProtection["provider"], string> = {
+  bunny: "Bunny Stream (HLS Terenkripsi)",
+  mux: "Mux Video (HLS Terenkripsi)",
+  cloudflare: "Cloudflare Stream (HLS Terenkripsi)",
+  private_vault: "Vault Privat (HLS/Stream)",
+  hls: "HLS Adaptif",
+  youtube: "YouTube",
+  vimeo: "Vimeo",
+  pdf_protected: "PDF Terproteksi",
+  embed: "Embed HTTPS",
+  external: "Tautan Eksternal",
+};
+
 function VideoPlayerWithResume({
   lessonId,
   video,
@@ -437,6 +540,7 @@ function VideoPlayerWithResume({
   initialVideoSeconds,
   videoDurationSecs,
   syncState = "idle",
+  viewerWatermark,
   onVideoProgress,
 }: {
   lessonId?: string;
@@ -445,6 +549,7 @@ function VideoPlayerWithResume({
   initialVideoSeconds: number;
   videoDurationSecs: number | null;
   syncState?: "idle" | "saving" | "saved";
+  viewerWatermark?: MediaViewerWatermark | null;
   onVideoProgress?: (
     seconds: number,
     durationSecs: number | null,
@@ -870,9 +975,13 @@ function VideoPlayerWithResume({
           ) : (
             <div ref={ytContainerRef} className="w-full h-full" />
           )}
+          {viewerWatermark && <DynamicMediaWatermark watermark={viewerWatermark} />}
         </div>
       ) : video.kind === "vimeo" ? (
-        <div className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-[#1c3529]">
+        <div
+          onContextMenu={(e) => e.preventDefault()}
+          className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-[#1c3529] relative"
+        >
           <iframe
             src={initialVideoSeconds > 0 ? `${video.src}#t=${Math.floor(initialVideoSeconds)}s` : video.src}
             title={title}
@@ -881,13 +990,19 @@ function VideoPlayerWithResume({
             allow="autoplay; fullscreen; picture-in-picture"
             allowFullScreen
           />
+          {viewerWatermark && <DynamicMediaWatermark watermark={viewerWatermark} />}
         </div>
       ) : video.kind === "hls" ? (
         <div className="flex flex-col gap-2">
-          <div className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-black">
+          <div
+            onContextMenu={(e) => e.preventDefault()}
+            className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-black relative select-none"
+          >
             <video
               ref={htmlVideoRef}
               controls
+              controlsList="nodownload"
+              disablePictureInPicture
               playsInline
               preload="metadata"
               onLoadedMetadata={(e) => {
@@ -921,6 +1036,7 @@ function VideoPlayerWithResume({
             >
               Browser Anda tidak mendukung pemutar video HLS.
             </video>
+            {viewerWatermark && <DynamicMediaWatermark watermark={viewerWatermark} />}
           </div>
 
           <div className="px-3.5 py-2 rounded-[10px] border border-[#dfd9c7] bg-[#fffdf8] flex flex-wrap items-center justify-between gap-2 text-[11px]">
@@ -967,11 +1083,16 @@ function VideoPlayerWithResume({
           </div>
         </div>
       ) : video.kind === "video" ? (
-        <div className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-black">
+        <div
+          onContextMenu={(e) => e.preventDefault()}
+          className="w-full aspect-video rounded-[12px] overflow-hidden border border-[#dfd9c7] bg-black relative select-none"
+        >
           <video
             ref={htmlVideoRef}
             src={video.src}
             controls
+            controlsList="nodownload"
+            disablePictureInPicture
             playsInline
             preload="metadata"
             onLoadedMetadata={(e) => {
@@ -1005,6 +1126,7 @@ function VideoPlayerWithResume({
           >
             Browser Anda tidak mendukung pemutar video HTML5.
           </video>
+          {viewerWatermark && <DynamicMediaWatermark watermark={viewerWatermark} />}
         </div>
       ) : (
         <div className="p-4 rounded-[12px] border border-[#dfd9c7] bg-[#f3efe2] flex items-center justify-between gap-3">
@@ -1126,6 +1248,8 @@ export function LessonContentRenderer({
   contentType,
   contentBody,
   mediaUrl,
+  mediaProtection,
+  viewerWatermark,
   title,
   initialVideoSeconds = 0,
   videoDurationSecs = null,
@@ -1136,6 +1260,8 @@ export function LessonContentRenderer({
   contentType: ContentType;
   contentBody: string;
   mediaUrl: string | null;
+  mediaProtection?: LessonMediaProtection | null;
+  viewerWatermark?: MediaViewerWatermark | null;
   title: string;
   initialVideoSeconds?: number;
   videoDurationSecs?: number | null;
@@ -1147,12 +1273,105 @@ export function LessonContentRenderer({
   ) => void;
 }) {
   const network = useNetworkQuality();
-  const safeMedia = mediaUrl ? mediaUrl.trim() : "";
+  const [activeUrl, setActiveUrl] = useState<string>(mediaUrl?.trim() ?? "");
+  const [activeProtection, setActiveProtection] = useState<LessonMediaProtection | null>(
+    mediaProtection ?? null
+  );
+  const [remainingSecs, setRemainingSecs] = useState<number | null>(null);
+  const [refreshingToken, setRefreshingToken] = useState(false);
+  const refreshedForExpRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setActiveUrl(mediaUrl?.trim() ?? "");
+    setActiveProtection(mediaProtection ?? null);
+    refreshedForExpRef.current = null;
+  }, [lessonId, mediaUrl, mediaProtection]);
+
+  const refreshMediaToken = useCallback(async () => {
+    if (!lessonId || refreshingToken) return;
+    setRefreshingToken(true);
+    try {
+      const res = await apiFetch<{
+        mediaUrl?: string | null;
+        mediaProtection?: LessonMediaProtection | null;
+      }>(`/api/student/lessons/${encodeURIComponent(lessonId)}/media-token`, {
+        method: "POST",
+      });
+      if (typeof res.mediaUrl === "string") {
+        setActiveUrl(res.mediaUrl.trim());
+      }
+      if (res.mediaProtection) {
+        setActiveProtection(res.mediaProtection);
+      }
+    } catch {
+      // Keep current state if offline or refresh fails
+    } finally {
+      setRefreshingToken(false);
+    }
+  }, [lessonId, refreshingToken]);
+
+  useEffect(() => {
+    const expIso = activeProtection?.expiresAt;
+    if (!expIso) {
+      setRemainingSecs(null);
+      return;
+    }
+
+    const expMs = Date.parse(expIso);
+    if (!Number.isFinite(expMs)) {
+      setRemainingSecs(null);
+      return;
+    }
+
+    const tick = () => {
+      const left = Math.max(0, Math.floor((expMs - Date.now()) / 1000));
+      setRemainingSecs(left);
+      if (left > 0 && left <= 60 && lessonId && refreshedForExpRef.current !== expIso) {
+        refreshedForExpRef.current = expIso;
+        void refreshMediaToken();
+      }
+    };
+
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [activeProtection?.expiresAt, lessonId, refreshMediaToken]);
+
+  const safeMedia = activeUrl;
+  const protectionStrip =
+    activeProtection && (activeProtection.isSigned || activeProtection.isEncryptedHls) ? (
+      <div className="px-3.5 py-2 rounded-[10px] border border-[#dfd9c7] bg-[#f3efe2] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <span className="px-2 py-0.5 rounded-[6px] bg-[#1c3529] text-[#f7e49c] font-bold">
+            {PROVIDER_LABELS[activeProtection.provider]}
+          </span>
+          {activeProtection.isSigned && (
+            <span className="font-semibold text-[#214a38] tabular-nums">
+              {remainingSecs !== null
+                ? remainingSecs > 0
+                  ? `Tautan bertanda tangan · kedaluwarsa dalam ${formatSecondsMmSs(remainingSecs)}`
+                  : "Tautan kedaluwarsa"
+                : "Tautan bertanda tangan aktif"}
+            </span>
+          )}
+        </div>
+        {activeProtection.isSigned && lessonId && (
+          <button
+            type="button"
+            disabled={refreshingToken}
+            onClick={() => void refreshMediaToken()}
+            className="px-2.5 py-1 rounded-[7px] border border-[#dfd9c7] bg-[#fffdf8] hover:bg-[#e5efe7] text-[#214a38] font-bold text-[11px] disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            {refreshingToken ? "Memperbarui..." : "Perbarui Tautan"}
+          </button>
+        )}
+      </div>
+    ) : null;
 
   if (contentType === "video") {
-    const video = safeMedia ? getVideoTarget(safeMedia) : null;
+    const video = safeMedia ? getVideoTarget(safeMedia, activeProtection) : null;
     return (
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-4">
         {video && (
           <VideoPlayerWithResume
             lessonId={lessonId}
@@ -1161,9 +1380,11 @@ export function LessonContentRenderer({
             initialVideoSeconds={initialVideoSeconds}
             videoDurationSecs={videoDurationSecs}
             syncState={syncState}
+            viewerWatermark={viewerWatermark}
             onVideoProgress={onVideoProgress}
           />
         )}
+        {protectionStrip}
 
         {contentBody.trim() && <MarkdownContent source={contentBody} />}
       </div>
@@ -1173,31 +1394,37 @@ export function LessonContentRenderer({
   if (contentType === "pdf") {
     const validPdf = safeMedia && isSafeHttpsOrRelativeUrl(safeMedia);
     const host = getSafeHost(safeMedia);
+    const isProtectedPdf = Boolean(activeProtection?.isSigned);
     return (
       <div className="flex flex-col gap-4">
         {validPdf ? (
-          <div className="rounded-[12px] border border-[#dfd9c7] overflow-hidden bg-[#fffdf8]">
+          <div
+            onContextMenu={(e) => e.preventDefault()}
+            className="rounded-[12px] border border-[#dfd9c7] overflow-hidden bg-[#fffdf8]"
+          >
             <div className="px-4 py-2.5 bg-[#f3efe2] border-b border-[#dfd9c7] flex flex-wrap items-center justify-between gap-2">
               <span className="text-[12px] font-bold text-[#1e2c25] truncate">
                 Dokumen PDF · {host}
               </span>
-              <div className="flex items-center gap-2 shrink-0">
-                <a
-                  href={safeMedia}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-[8px] border border-[#dfd9c7] bg-[#fffdf8] hover:bg-[#e5efe7] text-[11px] font-bold text-[#214a38]"
-                >
-                  Buka PDF
-                </a>
-                <a
-                  href={safeMedia}
-                  download
-                  className="px-3 py-1.5 rounded-[8px] bg-[#214a38] hover:bg-[#1c3529] text-[11px] font-bold text-white"
-                >
-                  Unduh
-                </a>
-              </div>
+              {!isProtectedPdf && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={safeMedia}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-[8px] border border-[#dfd9c7] bg-[#fffdf8] hover:bg-[#e5efe7] text-[11px] font-bold text-[#214a38]"
+                  >
+                    Buka PDF
+                  </a>
+                  <a
+                    href={safeMedia}
+                    download
+                    className="px-3 py-1.5 rounded-[8px] bg-[#214a38] hover:bg-[#1c3529] text-[11px] font-bold text-white"
+                  >
+                    Unduh
+                  </a>
+                </div>
+              )}
             </div>
             <ConstrainedIframeGate
               kindLabel="Dokumen PDF"
@@ -1205,12 +1432,15 @@ export function LessonContentRenderer({
               isConstrained={network.isConstrained}
               resetKey={`${lessonId ?? "pdf"}:${safeMedia}`}
             >
-              <iframe
-                src={safeMedia}
-                title={`PDF: ${title}`}
-                loading="lazy"
-                className="w-full h-[460px] md:h-[540px] bg-white"
-              />
+              <div className="relative w-full">
+                <iframe
+                  src={safeMedia}
+                  title={`PDF: ${title}`}
+                  loading="lazy"
+                  className="w-full h-[460px] md:h-[540px] bg-white"
+                />
+                {viewerWatermark && <DynamicMediaWatermark watermark={viewerWatermark} />}
+              </div>
             </ConstrainedIframeGate>
           </div>
         ) : (
@@ -1218,6 +1448,7 @@ export function LessonContentRenderer({
             Tautan dokumen PDF belum tersedia atau tidak valid.
           </div>
         )}
+        {protectionStrip}
 
         {contentBody.trim() && <MarkdownContent source={contentBody} />}
       </div>

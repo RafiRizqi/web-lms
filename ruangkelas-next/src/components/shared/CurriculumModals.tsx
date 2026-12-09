@@ -270,9 +270,9 @@ export function LessonEditorModal({
 
   const mediaFieldMeta: Record<Exclude<ContentType, "markdown">, { label: string; placeholder: string; hint: string }> = {
     video: {
-      label: "URL Video (HLS .m3u8, YouTube, Vimeo, atau MP4)",
-      placeholder: "https://.../playlist.m3u8 atau https://www.youtube.com/watch?v=...",
-      hint: "Mendukung Adaptive Bitrate Streaming (.m3u8 / HLS) agar resolusi turun otomatis saat sinyal lemah, serta YouTube, Vimeo, & MP4.",
+      label: "URL Video (HLS Terenkripsi Bunny/Mux/Cloudflare, private://, YouTube, Vimeo)",
+      placeholder: "https://vz-xxxx.b-cdn.net/.../playlist.m3u8 atau private://hls/demo/index.m3u8",
+      hint: "Dilarang menaruh .mp4 mentah di folder publik (/assets/). Gunakan HLS terenkripsi atau vault private:// bertanda tangan.",
     },
     pdf: {
       label: "URL Dokumen PDF",
