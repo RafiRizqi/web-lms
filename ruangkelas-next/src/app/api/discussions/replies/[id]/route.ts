@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { hasPermission, requireAuth } from "@/lib/rbac";
+import { assertStudentEnrolled, hasPermission, requireAuth } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
 
 export async function DELETE(_req: Request, context: { params: Promise<{ id: string }> }) {
@@ -11,16 +11,22 @@ export async function DELETE(_req: Request, context: { params: Promise<{ id: str
   const { id } = await context.params;
   const reply = await prisma.discussionReply.findUnique({
     where: { id },
-    include: { post: { include: { course: { select: { teacherId: true } } } } },
+    include: { post: { include: { course: { select: { id: true, teacherId: true } } } } },
   });
   if (!reply) return NextResponse.json({ error: "Balasan tidak ditemukan." }, { status: 404 });
 
-  const canDelete =
+  const isModerator =
     hasPermission(session.user.role, "courses:moderate_all") ||
-    reply.authorId === session.user.id ||
     (hasPermission(session.user.role, "discussions:moderate_own") && reply.post.course.teacherId === session.user.id);
-  if (!canDelete) {
-    return NextResponse.json({ error: "Anda tidak berhak menghapus balasan ini." }, { status: 403 });
+
+  if (!isModerator) {
+    if (reply.authorId !== session.user.id) {
+      return NextResponse.json({ error: "Anda tidak berhak menghapus balasan ini." }, { status: 403 });
+    }
+    if (session.user.role === "siswa") {
+      const enrolled = await assertStudentEnrolled(session.user.id, reply.post.course.id);
+      if (!enrolled.ok) return enrolled.response;
+    }
   }
 
   await prisma.discussionReply.delete({ where: { id } });

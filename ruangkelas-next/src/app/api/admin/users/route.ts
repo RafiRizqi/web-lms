@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { hashPassword, parseJsonBody } from "@/lib/auth";
 import { requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
+import { isValidEmail, MAX_PASSWORD_LENGTH } from "@/lib/security";
 
 const DEFAULT_TITLES: Record<string, string> = {
   admin: "Admin · Pengelola Sistem",
@@ -23,8 +24,10 @@ export async function POST(req: Request) {
     const fullName = String(body.fullName || "").trim() || name;
     const title = String(body.title || "").trim() || DEFAULT_TITLES[role] || "Pengguna";
 
-    if (!email || !email.includes("@")) return NextResponse.json({ error: "Email tidak valid." }, { status: 400 });
-    if (password.length < 8) return NextResponse.json({ error: "Kata sandi minimal 8 karakter." }, { status: 400 });
+    if (!isValidEmail(email)) return NextResponse.json({ error: "Email tidak valid." }, { status: 400 });
+    if (password.length < 8 || password.length > MAX_PASSWORD_LENGTH) {
+      return NextResponse.json({ error: `Kata sandi harus 8–${MAX_PASSWORD_LENGTH} karakter.` }, { status: 400 });
+    }
     if (!["admin", "guru", "siswa"].includes(role)) {
       return NextResponse.json({ error: "Peran harus admin, guru, atau siswa." }, { status: 400 });
     }

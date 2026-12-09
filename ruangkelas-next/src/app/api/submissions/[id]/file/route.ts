@@ -3,6 +3,7 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, requireAuth } from "@/lib/rbac";
+import { SAFE_MIME_BY_EXT } from "@/lib/security";
 
 const UPLOAD_DIR = path.join(process.cwd(), "uploads", "submissions");
 
@@ -49,13 +50,17 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     const fullPath = path.join(UPLOAD_DIR, safeStoredName);
     const bytes = await fs.readFile(fullPath);
     const downloadName = (sub.fileName || safeStoredName).replace(/["\r\n]/g, "_");
+    const ext = path.extname(safeStoredName).toLowerCase();
+    const safeMime = SAFE_MIME_BY_EXT[ext] ?? "application/octet-stream";
 
     return new NextResponse(bytes, {
       status: 200,
       headers: {
-        "Content-Type": sub.fileMime || "application/octet-stream",
+        "Content-Type": safeMime,
         "Content-Disposition": `attachment; filename="${downloadName}"`,
         "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch {

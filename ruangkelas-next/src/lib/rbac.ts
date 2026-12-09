@@ -260,6 +260,46 @@ export async function assertStudentEnrolled(userId: number, courseId: string) {
   return { ok: true as const, enrollment };
 }
 
+export async function assertStudentOwnsSubmission(studentId: number, submissionId: string) {
+  const submission = await prisma.submission.findUnique({
+    where: { id: submissionId },
+    include: {
+      assignment: {
+        select: { id: true, courseId: true, title: true, passingGrade: true, assessmentKind: true },
+      },
+    },
+  });
+  if (!submission) {
+    return {
+      ok: false as const,
+      response: NextResponse.json({ error: "Pengumpulan tidak ditemukan." }, { status: 404 }),
+    };
+  }
+  if (submission.studentId !== studentId) {
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        { error: "Akses ditolak: Anda hanya dapat melihat pengumpulan milik sendiri." },
+        { status: 403 }
+      ),
+    };
+  }
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { courseId_studentId: { courseId: submission.assignment.courseId, studentId } },
+    select: { courseId: true },
+  });
+  if (!enrollment) {
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        { error: "Akses ditolak: Anda tidak terdaftar pada kelas ini." },
+        { status: 403 }
+      ),
+    };
+  }
+  return { ok: true as const, submission };
+}
+
 export async function assertCanAccessCourse(user: AuthUser, courseId: string) {
   const course = await prisma.course.findUnique({ where: { id: courseId } });
   if (!course) {

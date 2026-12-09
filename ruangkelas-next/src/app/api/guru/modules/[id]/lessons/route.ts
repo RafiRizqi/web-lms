@@ -5,6 +5,7 @@ import { parseJsonBody } from "@/lib/auth";
 import { normalizeContentType, normalizeDripMode, parseUnlockAt } from "@/lib/drip";
 import { assertTeacherOwnsModule, requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
+import { validateSafeMediaUrl } from "@/lib/security";
 
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const auth = await requirePermission("curriculum:manage_own");
@@ -30,8 +31,13 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     const requirePrevious = Boolean(body.requirePrevious);
 
     if (!title) return NextResponse.json({ error: "Judul pelajaran wajib diisi." }, { status: 400 });
-    if (contentType !== "markdown" && !mediaUrl) {
-      return NextResponse.json({ error: "URL media/tautan wajib diisi untuk tipe konten ini." }, { status: 400 });
+    let validatedMediaUrl: string | null = null;
+    if (contentType !== "markdown" || mediaUrl) {
+      const urlCheck = validateSafeMediaUrl(mediaUrl, contentType);
+      if (!urlCheck.ok) {
+        return NextResponse.json({ error: urlCheck.error }, { status: 400 });
+      }
+      validatedMediaUrl = urlCheck.url;
     }
 
     const agg = await prisma.lesson.aggregate({ where: { moduleId }, _max: { sortOrder: true } });
@@ -52,7 +58,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
         summary,
         contentType,
         contentBody: contentBody || summary,
-        mediaUrl: mediaUrl || null,
+        mediaUrl: validatedMediaUrl,
         pointsJson: JSON.stringify(points),
         tip: tip || null,
         dripMode,

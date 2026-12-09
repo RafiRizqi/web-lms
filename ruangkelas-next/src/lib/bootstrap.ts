@@ -337,104 +337,112 @@ export async function buildBootstrapPayload(user: AuthUser): Promise<BootstrapPa
         : Promise.resolve([]),
     ]);
 
-    const notesMap: Record<string, string> = {};
-    for (const n of notesRows) {
-      notesMap[n.lessonId] = n.note;
-    }
-
     const subsByAssign = new Map(submissions.map((s) => [s.assignmentId, s]));
     const progressByLesson = new Map(progressRows.map((p) => [p.lessonId, p]));
+    const unlockedLessonIds = new Set<string>();
     const now = new Date();
+
+    const mappedCourses = enrollments.map((e) => {
+      const c = e.course;
+      const completedIds = progressRows
+        .filter((p) => p.courseId === c.id && p.status === "completed")
+        .map((p) => p.lessonId);
+      const inProgressIds = progressRows
+        .filter((p) => p.courseId === c.id && p.status === "in_progress")
+        .map((p) => p.lessonId);
+      const drip = evaluateCourseDrip(c.modules, completedIds, now);
+
+      const mappedModules = c.modules.map((m) => {
+        const mStatus = drip.moduleStatus.get(m.id);
+        return {
+          id: m.id,
+          sortOrder: m.sortOrder,
+          title: m.title,
+          description: m.description,
+          dripMode: normalizeDripMode(m.dripMode),
+          unlockAt: m.unlockAt ? m.unlockAt.toISOString() : null,
+          requirePrevious: m.requirePrevious,
+          isLocked: mStatus?.isLocked ?? false,
+          lockReasons: mStatus?.lockReasons ?? [],
+          lessons: m.lessons.map((l) => {
+            const lStatus = drip.lessonStatus.get(l.id);
+            const isLocked = lStatus?.isLocked ?? false;
+            if (!isLocked) {
+              unlockedLessonIds.add(l.id);
+            }
+            const progRow = progressByLesson.get(l.id);
+            const progressStatus: LessonProgressStatus =
+              progRow?.status === "completed"
+                ? "completed"
+                : progRow?.status === "in_progress"
+                ? "in_progress"
+                : "not_started";
+            return {
+              id: l.id,
+              moduleId: l.moduleId,
+              sortOrder: l.sortOrder,
+              title: l.title,
+              duration: l.duration,
+              summary: isLocked ? "" : l.summary,
+              contentType: normalizeContentType(l.contentType),
+              contentBody: isLocked ? "" : l.contentBody,
+              mediaUrl: isLocked ? null : l.mediaUrl,
+              points: isLocked ? [] : safeJsonParse<string[]>(l.pointsJson, []),
+              tip: isLocked ? null : l.tip,
+              dripMode: normalizeDripMode(l.dripMode),
+              unlockAt: l.unlockAt ? l.unlockAt.toISOString() : null,
+              requirePrevious: l.requirePrevious,
+              isLocked,
+              lockedBySchedule: lStatus?.lockedBySchedule ?? false,
+              lockedByPrerequisite: lStatus?.lockedByPrerequisite ?? false,
+              lockReasons: lStatus?.lockReasons ?? [],
+              prerequisiteLessonId: lStatus?.prerequisiteLessonId ?? null,
+              prerequisiteLessonTitle: lStatus?.prerequisiteLessonTitle ?? null,
+              progressStatus,
+              lastVideoSeconds: isLocked ? 0 : progRow?.lastVideoSeconds ?? 0,
+              videoDurationSecs: isLocked ? null : progRow?.videoDurationSecs ?? null,
+              completedAt: isLocked ? null : progRow?.completedAt ?? null,
+            };
+          }),
+        };
+      });
+
+      const flatLessons = mappedModules.flatMap((m) => m.lessons);
+      const existingLast = flatLessons.find((l) => l.id === e.lastLessonId && !l.isLocked);
+      const firstUnlocked = flatLessons.find((l) => !l.isLocked);
+      const defaultLessonId = existingLast?.id ?? firstUnlocked?.id ?? flatLessons[0]?.id ?? null;
+
+      return {
+        id: c.id,
+        title: c.title,
+        category: c.category,
+        coverBg: c.coverBg,
+        catColor: c.catColor,
+        motifDesktop: c.motifDesktop,
+        motifMobile: c.motifMobile,
+        icon: c.icon,
+        duration: c.duration,
+        description: c.description,
+        instructor: c.teacher.name,
+        lastLessonId: defaultLessonId,
+        completedLessonIds: completedIds,
+        inProgressLessonIds: inProgressIds,
+        totalLessons: flatLessons.length,
+        modules: mappedModules,
+      };
+    });
+
+    const notesMap: Record<string, string> = {};
+    for (const n of notesRows) {
+      if (unlockedLessonIds.has(n.lessonId)) {
+        notesMap[n.lessonId] = n.note;
+      }
+    }
 
     const payload: SiswaBootstrap = {
       user,
       dateLabel,
-      courses: enrollments.map((e) => {
-        const c = e.course;
-        const completedIds = progressRows
-          .filter((p) => p.courseId === c.id && p.status === "completed")
-          .map((p) => p.lessonId);
-        const inProgressIds = progressRows
-          .filter((p) => p.courseId === c.id && p.status === "in_progress")
-          .map((p) => p.lessonId);
-        const drip = evaluateCourseDrip(c.modules, completedIds, now);
-
-        const mappedModules = c.modules.map((m) => {
-          const mStatus = drip.moduleStatus.get(m.id);
-          return {
-            id: m.id,
-            sortOrder: m.sortOrder,
-            title: m.title,
-            description: m.description,
-            dripMode: normalizeDripMode(m.dripMode),
-            unlockAt: m.unlockAt ? m.unlockAt.toISOString() : null,
-            requirePrevious: m.requirePrevious,
-            isLocked: mStatus?.isLocked ?? false,
-            lockReasons: mStatus?.lockReasons ?? [],
-            lessons: m.lessons.map((l) => {
-              const lStatus = drip.lessonStatus.get(l.id);
-              const isLocked = lStatus?.isLocked ?? false;
-              const progRow = progressByLesson.get(l.id);
-              const progressStatus: LessonProgressStatus =
-                progRow?.status === "completed"
-                  ? "completed"
-                  : progRow?.status === "in_progress"
-                  ? "in_progress"
-                  : "not_started";
-              return {
-                id: l.id,
-                moduleId: l.moduleId,
-                sortOrder: l.sortOrder,
-                title: l.title,
-                duration: l.duration,
-                summary: l.summary,
-                contentType: normalizeContentType(l.contentType),
-                contentBody: isLocked ? "" : l.contentBody,
-                mediaUrl: isLocked ? null : l.mediaUrl,
-                points: isLocked ? [] : safeJsonParse<string[]>(l.pointsJson, []),
-                tip: isLocked ? null : l.tip,
-                dripMode: normalizeDripMode(l.dripMode),
-                unlockAt: l.unlockAt ? l.unlockAt.toISOString() : null,
-                requirePrevious: l.requirePrevious,
-                isLocked,
-                lockedBySchedule: lStatus?.lockedBySchedule ?? false,
-                lockedByPrerequisite: lStatus?.lockedByPrerequisite ?? false,
-                lockReasons: lStatus?.lockReasons ?? [],
-                prerequisiteLessonId: lStatus?.prerequisiteLessonId ?? null,
-                prerequisiteLessonTitle: lStatus?.prerequisiteLessonTitle ?? null,
-                progressStatus,
-                lastVideoSeconds: isLocked ? 0 : progRow?.lastVideoSeconds ?? 0,
-                videoDurationSecs: isLocked ? null : progRow?.videoDurationSecs ?? null,
-                completedAt: isLocked ? null : progRow?.completedAt ?? null,
-              };
-            }),
-          };
-        });
-
-        const flatLessons = mappedModules.flatMap((m) => m.lessons);
-        const existingLast = flatLessons.find((l) => l.id === e.lastLessonId && !l.isLocked);
-        const firstUnlocked = flatLessons.find((l) => !l.isLocked);
-        const defaultLessonId = existingLast?.id ?? firstUnlocked?.id ?? flatLessons[0]?.id ?? null;
-
-        return {
-          id: c.id,
-          title: c.title,
-          category: c.category,
-          coverBg: c.coverBg,
-          catColor: c.catColor,
-          motifDesktop: c.motifDesktop,
-          motifMobile: c.motifMobile,
-          icon: c.icon,
-          duration: c.duration,
-          description: c.description,
-          instructor: c.teacher.name,
-          lastLessonId: defaultLessonId,
-          completedLessonIds: completedIds,
-          inProgressLessonIds: inProgressIds,
-          totalLessons: flatLessons.length,
-          modules: mappedModules,
-        };
-      }),
+      courses: mappedCourses,
       notes: notesMap,
       assignments: assignments.map((a) => {
         const sub = subsByAssign.get(a.id);

@@ -14,6 +14,17 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   if (!owned.ok) return owned.response;
   const sub = owned.submission;
 
+  const enrolled = await prisma.enrollment.findUnique({
+    where: { courseId_studentId: { courseId: sub.assignment.courseId, studentId: sub.studentId } },
+    select: { courseId: true },
+  });
+  if (!enrolled) {
+    return NextResponse.json(
+      { error: "Siswa pengumpul tidak terdaftar di kelas ini." },
+      { status: 403 }
+    );
+  }
+
   try {
     const body = await parseJsonBody(req);
     const score = Number(body.score);
@@ -22,13 +33,14 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     }
     const roundedScore = Math.round(score);
     const isPassed = roundedScore >= sub.assignment.passingGrade;
+    const feedback = String(body.feedback || "").trim().slice(0, 2000);
 
     await prisma.submission.update({
       where: { id },
       data: {
         score: roundedScore,
         isPassed,
-        feedback: String(body.feedback || "").trim(),
+        feedback,
         gradedAt: formatNowId(),
       },
     });

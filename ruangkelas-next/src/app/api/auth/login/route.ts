@@ -5,40 +5,55 @@ import {
   attachSessionCookie,
   clearLoginFailures,
   createSession,
+  DUMMY_PASSWORD_HASH,
   isLoginRateLimited,
   parseJsonBody,
   recordLoginFailure,
   verifyPassword,
 } from "@/lib/auth";
+import { MAX_PASSWORD_LENGTH } from "@/lib/security";
 
 export async function POST(req: Request) {
   try {
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-    if (isLoginRateLimited(ip)) {
+    const body = await parseJsonBody(req);
+    const email = String(body.email || "").trim().toLowerCase();
+    const password = String(body.password || "");
+    const ip =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip")?.trim() ||
+      "local";
+
+    if (isLoginRateLimited(ip, email)) {
       return NextResponse.json(
         { error: "Terlalu banyak percobaan login gagal. Coba lagi dalam 5 menit." },
         { status: 429 }
       );
     }
 
-    const body = await parseJsonBody(req);
-    const email = String(body.email || "").trim().toLowerCase();
-    const password = String(body.password || "");
-
     if (!email || !password) {
       return NextResponse.json({ error: "Email dan kata sandi wajib diisi." }, { status: 400 });
     }
+    if (email.length > 254 || password.length > MAX_PASSWORD_LENGTH) {
+      recordLoginFailure(ip, email);
+      return NextResponse.json({ error: "Email atau kata sandi salah." }, { status: 401 });
+    }
 
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user || !verifyPassword(password, user.passwordHash)) {
-      recordLoginFailure(ip);
+    if (!user) {
+      // Execute scrypt dummy check to equalize response timing
+      verifyPassword(password, DUMMY_PASSWORD_HASH);
+      recordLoginFailure(ip, email);
+      return NextResponse.json({ error: "Email atau kata sandi salah." }, { status: 401 });
+    }
+    if (!verifyPassword(password, user.passwordHash)) {
+      recordLoginFailure(ip, email);
       return NextResponse.json({ error: "Email atau kata sandi salah." }, { status: 401 });
     }
     if (!isValidRole(user.role)) {
       return NextResponse.json({ error: "Peran akun tidak valid." }, { status: 403 });
     }
 
-    clearLoginFailures(ip);
+    clearLoginFailures(ip, email);
     const token = await createSession(user.id);
     const res = NextResponse.json({
       ok: true,
@@ -55,6 +70,9 @@ export async function POST(req: Request) {
     attachSessionCookie(res, token, req);
     return res;
   } catch (err) {
+    if (err instanceof Error && err.message === "PAYLOAD_TOO_LARGE") {
+      return NextResponse.json({ error: "Ukuran permintaan melebihi batas." }, { status: 413 });
+    }
     if (err instanceof Error && err.message === "INVALID_JSON_OBJECT") {
       return NextResponse.json({ error: "Format JSON tidak valid." }, { status: 400 });
     }

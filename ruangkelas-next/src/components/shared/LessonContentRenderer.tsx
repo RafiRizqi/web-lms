@@ -3,23 +3,33 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type HlsType from "hls.js";
 import { formatSecondsMmSs } from "@/lib/format";
+import { isPrivateOrBlockedHost } from "@/lib/security";
 import { useNetworkQuality } from "@/lib/useNetworkQuality";
 import type { ContentType } from "@/types/lms";
 
 function isSafeHttpUrl(raw: string): boolean {
   try {
-    const u = new URL(raw);
-    return u.protocol === "https:" || u.protocol === "http:";
+    const u = new URL(raw.trim());
+    if (u.username || u.password) return false;
+    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+    return !isPrivateOrBlockedHost(u.hostname);
   } catch {
     return false;
   }
 }
 
 function isSafeHttpsOrRelativeUrl(raw: string): boolean {
-  if (raw.startsWith("/")) return !raw.startsWith("//");
+  const url = raw.trim();
+  if (!url) return false;
+  if (url.startsWith("/")) {
+    if (url.startsWith("//") || url.includes("\\") || url.includes("..")) return false;
+    return url.split(/[?#]/)[0].startsWith("/assets/");
+  }
   try {
-    const u = new URL(raw);
-    return u.protocol === "https:" || u.protocol === "http:";
+    const u = new URL(url);
+    if (u.username || u.password) return false;
+    if (u.protocol !== "https:") return false;
+    return !isPrivateOrBlockedHost(u.hostname);
   } catch {
     return false;
   }

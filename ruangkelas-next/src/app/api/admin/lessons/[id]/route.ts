@@ -5,6 +5,7 @@ import { normalizeContentType, normalizeDripMode, parseUnlockAt } from "@/lib/dr
 import { safeJsonParse } from "@/lib/format";
 import { requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
+import { validateSafeMediaUrl } from "@/lib/security";
 
 export async function PUT(req: Request, context: { params: Promise<{ id: string }> }) {
   const auth = await requirePermission("courses:moderate_all");
@@ -35,8 +36,13 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
         : dripMode === "prerequisite" || dripMode === "both";
 
     if (!title) return NextResponse.json({ error: "Judul pelajaran wajib diisi." }, { status: 400 });
-    if (contentType !== "markdown" && !mediaUrl) {
-      return NextResponse.json({ error: "URL media/tautan wajib diisi untuk tipe konten ini." }, { status: 400 });
+    let validatedMediaUrl: string | null = null;
+    if (contentType !== "markdown" || mediaUrl) {
+      const urlCheck = validateSafeMediaUrl(mediaUrl, contentType);
+      if (!urlCheck.ok) {
+        return NextResponse.json({ error: urlCheck.error }, { status: 400 });
+      }
+      validatedMediaUrl = urlCheck.url;
     }
 
     const points =
@@ -52,7 +58,7 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
         summary,
         contentType,
         contentBody,
-        mediaUrl: mediaUrl || null,
+        mediaUrl: validatedMediaUrl,
         pointsJson: JSON.stringify(points),
         tip: tip || null,
         dripMode,

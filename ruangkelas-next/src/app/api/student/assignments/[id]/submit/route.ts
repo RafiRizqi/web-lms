@@ -15,6 +15,7 @@ import {
 import { formatNowId, safeJsonParse } from "@/lib/format";
 import { assertStudentEnrolled, requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
+import { SAFE_MIME_BY_EXT, validateUploadedFileSignature } from "@/lib/security";
 
 const UPLOAD_DIR = path.join(process.cwd(), "uploads", "submissions");
 
@@ -87,9 +88,17 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
         );
       }
 
+      const buffer = Buffer.from(await rawFile.arrayBuffer());
+      if (!validateUploadedFileSignature(buffer, ext)) {
+        return NextResponse.json(
+          { error: "Isi file tidak valid atau tidak sesuai dengan ekstensi yang diizinkan." },
+          { status: 400 }
+        );
+      }
+
+      const safeMime = SAFE_MIME_BY_EXT[ext] ?? "application/octet-stream";
       await fs.mkdir(UPLOAD_DIR, { recursive: true });
       const storedName = `${assignmentId}-${session.user.id}-${crypto.randomBytes(6).toString("hex")}${ext}`;
-      const buffer = Buffer.from(await rawFile.arrayBuffer());
       await fs.writeFile(path.join(UPLOAD_DIR, storedName), buffer);
 
       if (existing?.filePath) {
@@ -106,7 +115,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
           answersJson: "[]",
           fileName: originalName,
           filePath: storedName,
-          fileMime: rawFile.type || "application/octet-stream",
+          fileMime: safeMime,
           fileSize: rawFile.size,
           submittedAt: nowStr,
         },
@@ -115,7 +124,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
           answersJson: "[]",
           fileName: originalName,
           filePath: storedName,
-          fileMime: rawFile.type || "application/octet-stream",
+          fileMime: safeMime,
           fileSize: rawFile.size,
           submittedAt: nowStr,
           score: null,

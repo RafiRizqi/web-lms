@@ -178,7 +178,7 @@ export function evaluateCourseDrip(
 
       lessonStatus.set(lesson.id, {
         isLocked: modIsLocked || lLockedBySchedule || lLockedByPrereq,
-        lockedBySchedule: modLockedBySchedule || modLockedBySchedule,
+        lockedBySchedule: modLockedBySchedule || lLockedBySchedule,
         lockedByPrerequisite: lLockedByPrereq || modLockedByPrereq,
         lockReasons: reasons,
         unlockAt: (lUnlockDate ?? modUnlockDate)?.toISOString() ?? null,

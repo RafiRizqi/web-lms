@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { hashPassword, parseJsonBody } from "@/lib/auth";
 import { requirePermission } from "@/lib/rbac";
 import { emitRealtimeUpdate } from "@/lib/realtime";
+import { isValidEmail, MAX_PASSWORD_LENGTH } from "@/lib/security";
 
 export async function PUT(req: Request, context: { params: Promise<{ id: string }> }) {
   const auth = await requirePermission("users:manage");
@@ -10,7 +11,9 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
 
   const { id } = await context.params;
   const targetId = Number(id);
-  if (!Number.isInteger(targetId)) return NextResponse.json({ error: "ID tidak valid." }, { status: 400 });
+  if (!Number.isInteger(targetId) || targetId <= 0) {
+    return NextResponse.json({ error: "ID tidak valid." }, { status: 400 });
+  }
 
   const targetUser = await prisma.user.findUnique({ where: { id: targetId } });
   if (!targetUser) return NextResponse.json({ error: "Pengguna tidak ditemukan." }, { status: 404 });
@@ -24,7 +27,7 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
     const title = String(body.title !== undefined ? body.title : targetUser.title).trim();
     const newPassword = String(body.password || "");
 
-    if (!email || !email.includes("@")) return NextResponse.json({ error: "Email tidak valid." }, { status: 400 });
+    if (!isValidEmail(email)) return NextResponse.json({ error: "Email tidak valid." }, { status: 400 });
     if (!["admin", "guru", "siswa"].includes(role)) {
       return NextResponse.json({ error: "Peran harus admin, guru, atau siswa." }, { status: 400 });
     }
@@ -50,8 +53,8 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
     const dup = await prisma.user.findFirst({ where: { email, id: { not: targetId } } });
     if (dup) return NextResponse.json({ error: "Email sudah dipakai pengguna lain." }, { status: 409 });
 
-    if (newPassword && newPassword.length < 8) {
-      return NextResponse.json({ error: "Kata sandi baru minimal 8 karakter." }, { status: 400 });
+    if (newPassword && (newPassword.length < 8 || newPassword.length > MAX_PASSWORD_LENGTH)) {
+      return NextResponse.json({ error: `Kata sandi baru harus 8–${MAX_PASSWORD_LENGTH} karakter.` }, { status: 400 });
     }
 
     await prisma.user.update({
@@ -87,6 +90,9 @@ export async function DELETE(_req: Request, context: { params: Promise<{ id: str
 
   const { id } = await context.params;
   const targetId = Number(id);
+  if (!Number.isInteger(targetId) || targetId <= 0) {
+    return NextResponse.json({ error: "ID tidak valid." }, { status: 400 });
+  }
   if (targetId === session.user.id) {
     return NextResponse.json({ error: "Anda tidak dapat menghapus akun yang sedang digunakan." }, { status: 400 });
   }
