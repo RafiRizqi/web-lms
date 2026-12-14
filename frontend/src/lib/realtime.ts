@@ -27,6 +27,24 @@ const EVENT_NAMES: RealtimeEventName[] = [
 let source: EventSource | null = null;
 let currentToken: string | null = null;
 let status: RealtimeStatus = 'disconnected';
+let networkListenersBound = false;
+
+function bindNetworkListeners() {
+  if (networkListenersBound || typeof window === 'undefined') return;
+  networkListenersBound = true;
+  window.addEventListener('offline', () => {
+    setStatus('disconnected');
+  });
+  window.addEventListener('online', () => {
+    if (currentToken && source?.readyState === EventSource.OPEN) {
+      setStatus('connected');
+    } else if (currentToken) {
+      const token = currentToken;
+      disconnectRealtime();
+      connectRealtime(token);
+    }
+  });
+}
 
 const listeners = new Map<RealtimeEventName, Set<EventHandler>>();
 const statusListeners = new Set<StatusHandler>();
@@ -64,6 +82,7 @@ export function subscribeRealtime(eventName: RealtimeEventName, handler: EventHa
 }
 
 export function connectRealtime(token: string): void {
+  bindNetworkListeners();
   if (source && currentToken === token) {
     return;
   }

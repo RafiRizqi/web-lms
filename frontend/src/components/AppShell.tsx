@@ -344,23 +344,34 @@ export function AppShell({ children }: { children: ReactNode }) {
               <p className="truncate text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
                 Portal Pembelajaran Kelas RafiLabs
               </p>
-              {realtimeStatus === 'connected' && (
+              <span
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                style={
+                  realtimeStatus === 'connected'
+                    ? {
+                        backgroundColor: 'var(--teal-tint)',
+                        borderColor: 'var(--teal-border)',
+                        color: 'var(--teal)',
+                      }
+                    : {
+                        backgroundColor: 'var(--red-bg)',
+                        borderColor: 'var(--red-border)',
+                        color: 'var(--red-text)',
+                      }
+                }
+              >
                 <span
-                  className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                  className="h-1.5 w-1.5 rounded-full"
                   style={{
-                    backgroundColor: 'var(--teal-tint)',
-                    borderColor: 'var(--teal-border)',
-                    color: 'var(--teal)',
+                    backgroundColor:
+                      realtimeStatus === 'connected' ? 'var(--teal)' : 'var(--red-text)',
                   }}
-                >
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: 'var(--teal)' }}
-                    aria-hidden="true"
-                  />
-                  <span>Real-time aktif</span>
-                </span>
-              )}
+                  aria-hidden="true"
+                />
+                <span>{realtimeStatus === 'connected' ? 'Online' : 'Offline'}</span>
+              </span>
             </div>
           </div>
 
