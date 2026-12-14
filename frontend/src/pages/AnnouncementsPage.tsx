@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { ConfirmModal } from '../components/ConfirmModal';
 import { IconPlus, IconTrash } from '../components/Icons';
 import { Modal } from '../components/Modal';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
@@ -40,6 +41,8 @@ export function AnnouncementsPage() {
   const [body, setBody] = useState('');
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AnnouncementItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadData = useCallback(async (silent = false) => {
     if (!silent) {
@@ -104,12 +107,17 @@ export function AnnouncementsPage() {
     }
   }
 
-  async function handleDelete(id: number) {
+  async function confirmDeleteAnnouncement() {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await apiRequest(`/announcements/${id}`, { method: 'DELETE' });
-      setItems((prev) => prev.filter((a) => a.id !== id));
+      await apiRequest(`/announcements/${deleteTarget.id}`, { method: 'DELETE' });
+      setItems((prev) => prev.filter((a) => a.id !== deleteTarget.id));
+      setDeleteTarget(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus pengumuman.');
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -196,7 +204,7 @@ export function AnnouncementsPage() {
                   {canDelete && (
                     <button
                       type="button"
-                      onClick={() => void handleDelete(ann.id)}
+                      onClick={() => setDeleteTarget(ann)}
                       aria-label={`Hapus pengumuman ${ann.title}`}
                       className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700"
                     >
@@ -321,6 +329,20 @@ export function AnnouncementsPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        open={deleteTarget !== null}
+        title="Hapus Pengumuman"
+        description={
+          deleteTarget
+            ? `Hapus pengumuman "${deleteTarget.title}"? Tindakan ini tidak dapat dibatalkan.`
+            : ''
+        }
+        confirmLabel="Hapus Pengumuman"
+        busy={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void confirmDeleteAnnouncement()}
+      />
     </div>
   );
 }

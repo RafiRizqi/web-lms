@@ -1,10 +1,11 @@
-import { Router } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { execute, queryAll, queryOne, runTransaction } from '../db/connection.js';
 import { authenticate, canAccessClass, canManageClass, requireRole } from '../middleware/auth.js';
-import { createUploader } from '../middleware/upload.js';
+import { createUploader, removeStoredFile, removeTempFile } from '../middleware/upload.js';
 import { toCsv } from '../utils/csv.js';
 import { createNotifications, getClassStudentIds } from '../utils/notify.js';
 import { emitToClass } from '../utils/realtime.js';
+import { closeExpiredAttendanceSessions } from './classes.js';
 import type { AttendanceStatus } from '../types.js';
 
 export const sessionsRouter = Router();
@@ -13,6 +14,60 @@ const materialUpload = createUploader('materials');
 const attendanceUpload = createUploader('attendance');
 
 sessionsRouter.use(authenticate);
+
+function guardMaterialUpload(req: Request, res: Response, next: NextFunction): void {
+  const sessionId = Number(req.params.sessionId);
+  if (!Number.isInteger(sessionId)) {
+    res.status(400).json({ error: 'ID pertemuan tidak valid.' });
+    return;
+  }
+  const session = queryOne<{ id: number; class_id: number }>(
+    'SELECT id, class_id FROM sessions WHERE id = ?',
+    sessionId,
+  );
+  if (!session) {
+    res.status(404).json({ error: 'Pertemuan tidak ditemukan.' });
+    return;
+  }
+  if (!canManageClass(req.user!, session.class_id)) {
+    res.status(403).json({ error: 'Hanya Guru pengampu atau Admin yang dapat menambah materi.' });
+    return;
+  }
+  next();
+}
+
+function guardSelfAttendanceUpload(req: Request, res: Response, next: NextFunction): void {
+  const sessionId = Number(req.params.sessionId);
+  if (!Number.isInteger(sessionId)) {
+    res.status(400).json({ error: 'ID pertemuan tidak valid.' });
+    return;
+  }
+  const session = queryOne<{
+    id: number;
+    class_id: number;
+    attendance_open: number;
+    attendance_closes_at: string | null;
+  }>('SELECT id, class_id, attendance_open, attendance_closes_at FROM sessions WHERE id = ?', sessionId);
+
+  if (!session) {
+    res.status(404).json({ error: 'Pertemuan tidak ditemukan.' });
+    return;
+  }
+  if (!canAccessClass(req.user!, session.class_id)) {
+    res.status(403).json({ error: 'Anda tidak terdaftar di kelas ini.' });
+    return;
+  }
+  if (session.attendance_open !== 1) {
+    res.status(400).json({ error: 'Sesi absensi mandiri untuk pertemuan ini sedang ditutup.' });
+    return;
+  }
+  if (session.attendance_closes_at && new Date(session.attendance_closes_at).getTime() < Date.now()) {
+    execute('UPDATE sessions SET attendance_open = 0 WHERE id = ?', sessionId);
+    res.status(400).json({ error: 'Batas waktu absensi mandiri telah berakhir.' });
+    return;
+  }
+  next();
+}
 
 // ---- SESSIONS (PERTEMUAN) ----
 
@@ -30,6 +85,10 @@ sessionsRouter.post('/classes/:classId/sessions', (req, res) => {
 
   if (!title || !sessionDate) {
     res.status(400).json({ error: 'Judul pertemuan dan tanggal wajib diisi.' });
+    return;
+  }
+  if (title.length > 200 || summary.length > 2000) {
+    res.status(400).json({ error: 'Judul pertemuan maksimal 200 karakter dan ringkasan 2000 karakter.' });
     return;
   }
 
@@ -87,9 +146,20 @@ sessionsRouter.patch('/sessions/:id', (req, res) => {
       : existing.session_date;
   const summary =
     typeof req.body?.summary === 'string' ? req.body.summary.trim() : existing.summary;
-  const meetingNumber = Number.isInteger(Number(req.body?.meetingNumber))
-    ? Number(req.body.meetingNumber)
-    : existing.meeting_number;
+  let meetingNumber = existing.meeting_number;
+  if (req.body?.meetingNumber !== undefined) {
+    const parsedNum = Number(req.body.meetingNumber);
+    if (!Number.isInteger(parsedNum) || parsedNum < 1) {
+      res.status(400).json({ error: 'Nomor pertemuan harus berupa bilangan bulat minimal 1.' });
+      return;
+    }
+    meetingNumber = parsedNum;
+  }
+
+  if (title.length > 200 || summary.length > 2000) {
+    res.status(400).json({ error: 'Judul pertemuan maksimal 200 karakter dan ringkasan 2000 karakter.' });
+    return;
+  }
 
   execute(
     `UPDATE sessions SET meeting_number = ?, title = ?, session_date = ?, summary = ? WHERE id = ?`,
@@ -119,45 +189,69 @@ sessionsRouter.delete('/sessions/:id', (req, res) => {
     res.status(403).json({ error: 'Anda tidak memiliki izin menghapus pertemuan ini.' });
     return;
   }
-  execute('DELETE FROM sessions WHERE id = ?', sessionId);
+  const filesToDelete: string[] = [];
+  runTransaction(() => {
+    const materials = queryAll<{ id: number; file_path: string | null }>(
+      'SELECT id, file_path FROM materials WHERE session_id = ?',
+      sessionId,
+    );
+    const attendance = queryAll<{ attachment_path: string | null }>(
+      'SELECT attachment_path FROM attendance_records WHERE session_id = ?',
+      sessionId,
+    );
+    for (const m of materials) {
+      if (m.file_path) filesToDelete.push(m.file_path);
+      execute("DELETE FROM comments WHERE target_type = 'material' AND target_id = ?", m.id);
+    }
+    for (const ar of attendance) {
+      if (ar.attachment_path) filesToDelete.push(ar.attachment_path);
+    }
+    execute('DELETE FROM sessions WHERE id = ?', sessionId);
+  });
+
+  for (const filePath of filesToDelete) {
+    removeStoredFile(filePath);
+  }
   emitToClass(existing.class_id, 'session:updated', { sessionId, action: 'deleted' });
   res.json({ message: 'Pertemuan berhasil dihapus.' });
 });
 
 // ---- MATERIALS ----
 
-sessionsRouter.post('/sessions/:sessionId/materials', materialUpload.single('file'), (req, res) => {
-  const sessionId = Number(req.params.sessionId);
-  const session = queryOne<{ id: number; class_id: number }>(
-    'SELECT id, class_id FROM sessions WHERE id = ?',
-    sessionId,
-  );
+sessionsRouter.post(
+  '/sessions/:sessionId/materials',
+  guardMaterialUpload,
+  materialUpload.single('file'),
+  (req, res) => {
+    const sessionId = Number(req.params.sessionId);
+    const session = queryOne<{ id: number; class_id: number }>(
+      'SELECT id, class_id FROM sessions WHERE id = ?',
+      sessionId,
+    )!;
 
-  if (!session) {
-    res.status(404).json({ error: 'Pertemuan tidak ditemukan.' });
-    return;
-  }
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+    const externalUrlRaw =
+      typeof req.body?.externalUrl === 'string' ? req.body.externalUrl.trim() : '';
+    const externalUrl = externalUrlRaw.length > 0 ? externalUrlRaw : null;
 
-  if (!canManageClass(req.user!, session.class_id)) {
-    res.status(403).json({ error: 'Hanya Guru pengampu atau Admin yang dapat menambah materi.' });
-    return;
-  }
+    if (!title) {
+      removeTempFile(req.file);
+      res.status(400).json({ error: 'Judul materi wajib diisi.' });
+      return;
+    }
 
-  const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
-  const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
-  const externalUrlRaw =
-    typeof req.body?.externalUrl === 'string' ? req.body.externalUrl.trim() : '';
-  const externalUrl = externalUrlRaw.length > 0 ? externalUrlRaw : null;
+    if (title.length > 200 || content.length > 20000 || (externalUrl && externalUrl.length > 1000)) {
+      removeTempFile(req.file);
+      res.status(400).json({ error: 'Judul, isi materi, atau tautan melebihi batas panjang.' });
+      return;
+    }
 
-  if (!title) {
-    res.status(400).json({ error: 'Judul materi wajib diisi.' });
-    return;
-  }
-
-  if (externalUrl && !/^https?:\/\//i.test(externalUrl)) {
-    res.status(400).json({ error: 'Tautan eksternal harus diawali dengan http:// atau https://.' });
-    return;
-  }
+    if (externalUrl && !/^https?:\/\//i.test(externalUrl)) {
+      removeTempFile(req.file);
+      res.status(400).json({ error: 'Tautan eksternal harus diawali dengan http:// atau https://.' });
+      return;
+    }
 
   const filePath = req.file ? `materials/${req.file.filename}` : null;
   const fileName = req.file ? req.file.originalname : null;
@@ -195,8 +289,8 @@ sessionsRouter.post('/sessions/:sessionId/materials', materialUpload.single('fil
 
 sessionsRouter.delete('/materials/:id', (req, res) => {
   const id = Number(req.params.id);
-  const existing = queryOne<{ id: number; class_id: number }>(
-    'SELECT id, class_id FROM materials WHERE id = ?',
+  const existing = queryOne<{ id: number; class_id: number; file_path: string | null }>(
+    'SELECT id, class_id, file_path FROM materials WHERE id = ?',
     id,
   );
   if (!existing) {
@@ -207,7 +301,11 @@ sessionsRouter.delete('/materials/:id', (req, res) => {
     res.status(403).json({ error: 'Anda tidak memiliki izin menghapus materi ini.' });
     return;
   }
-  execute('DELETE FROM materials WHERE id = ?', id);
+  runTransaction(() => {
+    execute("DELETE FROM comments WHERE target_type = 'material' AND target_id = ?", id);
+    execute('DELETE FROM materials WHERE id = ?', id);
+  });
+  removeStoredFile(existing.file_path);
   emitToClass(existing.class_id, 'material:updated', { materialId: id, action: 'deleted' });
   res.json({ message: 'Materi berhasil dihapus.' });
 });
@@ -271,6 +369,7 @@ sessionsRouter.patch('/sessions/:sessionId/attendance-window', (req, res) => {
 });
 
 sessionsRouter.get('/sessions/:sessionId/attendance', (req, res) => {
+  closeExpiredAttendanceSessions();
   const sessionId = Number(req.params.sessionId);
   const session = queryOne<{
     id: number;
@@ -322,47 +421,33 @@ sessionsRouter.get('/sessions/:sessionId/attendance', (req, res) => {
 sessionsRouter.post(
   '/sessions/:sessionId/attendance/self',
   requireRole('student'),
+  guardSelfAttendanceUpload,
   attendanceUpload.single('attachment'),
   (req, res) => {
     const sessionId = Number(req.params.sessionId);
     const session = queryOne<{
       id: number;
       class_id: number;
-      attendance_open: number;
-      attendance_closes_at: string | null;
-    }>('SELECT id, class_id, attendance_open, attendance_closes_at FROM sessions WHERE id = ?', sessionId);
-
-    if (!session) {
-      res.status(404).json({ error: 'Pertemuan tidak ditemukan.' });
-      return;
-    }
-
-    if (!canAccessClass(req.user!, session.class_id)) {
-      res.status(403).json({ error: 'Anda tidak terdaftar di kelas ini.' });
-      return;
-    }
-
-    if (session.attendance_open !== 1) {
-      res.status(400).json({ error: 'Sesi absensi mandiri untuk pertemuan ini sedang ditutup.' });
-      return;
-    }
-
-    if (session.attendance_closes_at && new Date(session.attendance_closes_at).getTime() < Date.now()) {
-      execute('UPDATE sessions SET attendance_open = 0 WHERE id = ?', sessionId);
-      res.status(400).json({ error: 'Batas waktu absensi mandiri telah berakhir.' });
-      return;
-    }
+    }>('SELECT id, class_id FROM sessions WHERE id = ?', sessionId)!;
 
     const status = typeof req.body?.status === 'string' ? req.body.status.trim().toLowerCase() : '';
     const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
 
     if (!['hadir', 'izin', 'sakit'].includes(status)) {
+      removeTempFile(req.file);
       res.status(400).json({ error: 'Pilih status kehadiran: Hadir, Izin, atau Sakit.' });
       return;
     }
 
     if ((status === 'izin' || status === 'sakit') && !note) {
+      removeTempFile(req.file);
       res.status(400).json({ error: 'Alasan singkat wajib diisi saat memilih Izin atau Sakit.' });
+      return;
+    }
+
+    if (note.length > 1000) {
+      removeTempFile(req.file);
+      res.status(400).json({ error: 'Catatan alasan maksimal 1000 karakter.' });
       return;
     }
 
@@ -399,6 +484,10 @@ sessionsRouter.post(
       attachmentName,
       req.user!.id,
     );
+
+    if (req.file && existing?.attachment_path) {
+      removeStoredFile(existing.attachment_path);
+    }
 
     const saved = queryOne(
       'SELECT * FROM attendance_records WHERE session_id = ? AND student_id = ?',

@@ -36,7 +36,7 @@ Hari ini kita merancang sekaligus menyelesaikan implementasi penuh versi **MVP R
 | 4. Frontend Design System | Token warna WCAG AA, tipografi `Plus Jakarta Sans` + `IBM Plex Mono`, komponen native `<dialog>` modal & drawer mobile, tablist aksesibel, tabel `@container` responsif | `frontend/src/styles/tokens.css`, `frontend/src/components/*` | Selesai |
 | 5. Halaman Aplikasi (3 Peran) | 9 halaman penuh: Login, Beranda (berbeda per peran), Daftar Kelas, Ruang Kelas (5 tab), Rekap Nilai, Pengumuman, Profil, Kelola Pengguna + Impor CSV, Semester & Kelas | `frontend/src/pages/*`, `frontend/src/App.tsx` | Selesai |
 | 6. Real-Time SSE | Implementasi broker SSE (`backend/src/utils/realtime.ts`, `GET /api/events`) dan klien `EventSource` (`frontend/src/lib/realtime.ts`) untuk pembaruan langsung notifikasi, absensi, tugas/nilai, materi, pengumuman, dan komentar | `backend/src/utils/realtime.ts`, `frontend/src/lib/realtime.ts` | Selesai |
-| 7. Verifikasi & Git Release | Kompilasi TS backend & frontend, uji integrasi 21 skenario API + uji live SSE melalui proxy Vite, penyiapan `.gitignore`, `README.md`, `docs/`, commit + push ke `RafiRizqi/web-lms` | `docs/*`, `README.md` | Selesai |
+| 8. Audit & Hardening | Perbaikan seluruh 19 temuan audit: `JWT_SECRET` produksi di Vercel, migrasi ke cookie `HttpOnly` + pencabutan sesi (`token_version`), rate limiter, proteksi formula CSV, guard pre-multer & pembersihan file yatim, upgrade `multer@2.x`, CORS & security headers, batch query N+1, dialog konfirmasi hapus, sinkronisasi tab URL & zona waktu lokal | `backend/src/*`, `frontend/src/*`, `package.json` | Selesai |
 
 ### Statistik Kode Sumber Terukur
 - **Backend (`backend/src`):** 16 file TypeScript, 3.172 baris kode.
@@ -63,8 +63,9 @@ Hari ini kita merancang sekaligus menyelesaikan implementasi penuh versi **MVP R
 9. Siswa mengumpulkan tugas melewati tenggat (tercatat `is_late = 1`), Guru menilai skor 0-100 + umpan balik, notifikasi in-app (`grade_posted`) otomatis masuk ke akun siswa, dan ekspor matriks rekap nilai CSV.
 10. Penambahan dan penghapusan komentar diskusi pada materi.
 
-### Uji Real-Time SSE Live (5/5 Event Lulus via Proxy Vite)
-- Koneksi `GET /api/events?token=...` melalui `http://localhost:5173/api/events` berhasil menerima event langsung: `connected`, `notification:new`, `attendance:updated`, `comment:updated`, dan `announcement:updated` tanpa refresh halaman.
+### Uji Hardening & Keamanan (11/11 Lulus via Proxy Vite)
+- Cookie `HttpOnly` + `SameSite=Lax`, penolakan `?token=` (`401`), pencabutan JWT lama setelah reset password (`401`), rate limiting login (`429`), proteksi formula CSV, guard pre-multer (0 file yatim saat `403`), validasi MIME spoofed (`400`), security headers (`nosniff`, `DENY`), dan streaming SSE via cookie semuanya lulus.
+- `npm audit` pada root, `backend/`, dan `frontend/` melaporkan 0 kerentanan dengan `multer@2.x` dan `package-lock.json` root terpasang.
 
 ### Audit Kualitas UI (Antislop + Modern Web Guidance)
 - 0 karakter em dash (U+2014) di seluruh kode sumber frontend & backend.

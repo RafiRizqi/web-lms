@@ -25,7 +25,7 @@ const EVENT_NAMES: RealtimeEventName[] = [
 ];
 
 let source: EventSource | null = null;
-let currentToken: string | null = null;
+let shouldStayConnected = false;
 let status: RealtimeStatus = 'disconnected';
 let networkListenersBound = false;
 
@@ -36,12 +36,11 @@ function bindNetworkListeners() {
     setStatus('disconnected');
   });
   window.addEventListener('online', () => {
-    if (currentToken && source?.readyState === EventSource.OPEN) {
+    if (shouldStayConnected && source?.readyState === EventSource.OPEN) {
       setStatus('connected');
-    } else if (currentToken) {
-      const token = currentToken;
+    } else if (shouldStayConnected) {
       disconnectRealtime();
-      connectRealtime(token);
+      connectRealtime();
     }
   });
 }
@@ -81,17 +80,17 @@ export function subscribeRealtime(eventName: RealtimeEventName, handler: EventHa
   };
 }
 
-export function connectRealtime(token: string): void {
+export function connectRealtime(): void {
   bindNetworkListeners();
-  if (source && currentToken === token) {
+  if (source && shouldStayConnected) {
     return;
   }
 
   disconnectRealtime();
-  currentToken = token;
+  shouldStayConnected = true;
   setStatus('connecting');
 
-  const es = new EventSource(`/api/events?token=${encodeURIComponent(token)}`);
+  const es = new EventSource('/api/events', { withCredentials: true });
   source = es;
 
   es.onopen = () => {
@@ -128,10 +127,10 @@ export function connectRealtime(token: string): void {
 }
 
 export function disconnectRealtime(): void {
+  shouldStayConnected = false;
   if (source) {
     source.close();
     source = null;
   }
-  currentToken = null;
   setStatus('disconnected');
 }

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { apiRequest, getStoredToken, setStoredToken } from '../lib/api';
+import { apiRequest, registerUnauthorizedHandler } from '../lib/api';
 import {
   connectRealtime,
   disconnectRealtime,
@@ -33,7 +33,7 @@ interface AuthContextValue {
   liveToast: LiveNotificationToast | null;
   dismissLiveToast: () => void;
   login: (identifier: string, password: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   setUnreadNotifications: (count: number) => void;
 }
@@ -48,23 +48,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [liveToast, setLiveToast] = useState<LiveNotificationToast | null>(null);
 
   const refreshUser = useCallback(async () => {
-    const token = getStoredToken();
-    if (!token) {
-      disconnectRealtime();
-      setUser(null);
-      setUnreadNotifications(0);
-      setLoading(false);
-      return;
-    }
-
     try {
       const data = await apiRequest<{ user: User; unreadNotifications: number }>('/auth/me');
       setUser(data.user);
       setUnreadNotifications(data.unreadNotifications);
-      connectRealtime(token);
+      connectRealtime();
     } catch {
       disconnectRealtime();
-      setStoredToken(null);
       setUser(null);
       setUnreadNotifications(0);
     } finally {
@@ -75,6 +65,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refreshUser();
   }, [refreshUser]);
+
+  useEffect(() => {
+    return registerUnauthorizedHandler(() => {
+      disconnectRealtime();
+      setUser(null);
+      setUnreadNotifications(0);
+      setLiveToast(null);
+    });
+  }, []);
 
   useEffect(() => {
     const unsubStatus = subscribeRealtimeStatus(setRealtimeStatus);
@@ -109,23 +108,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [liveToast]);
 
   const login = useCallback(async (identifier: string, password: string) => {
-    const data = await apiRequest<{ token: string; user: User }>('/auth/login', {
+    const data = await apiRequest<{ user: User }>('/auth/login', {
       method: 'POST',
       body: { identifier, password },
     });
-    setStoredToken(data.token);
     setUser(data.user);
-    connectRealtime(data.token);
+    connectRealtime();
     const me = await apiRequest<{ user: User; unreadNotifications: number }>('/auth/me');
     setUnreadNotifications(me.unreadNotifications);
   }, []);
 
-  const logout = useCallback(() => {
-    disconnectRealtime();
-    setStoredToken(null);
-    setUser(null);
-    setUnreadNotifications(0);
-    setLiveToast(null);
+  const logout = useCallback(async () => {
+    try {
+      await apiRequest('/auth/logout', { method: 'POST' });
+    } catch {
+      // Clear local session state even if logout network call fails
+    } finally {
+      disconnectRealtime();
+      setUser(null);
+      setUnreadNotifications(0);
+      setLiveToast(null);
+    }
   }, []);
 
   const dismissLiveToast = useCallback(() => {

@@ -133,6 +133,11 @@ communicationsRouter.post('/announcements', (req, res) => {
     return;
   }
 
+  if (title.length > 200 || body.length > 10000) {
+    res.status(400).json({ error: 'Judul maksimal 200 karakter dan isi pengumuman maksimal 10000 karakter.' });
+    return;
+  }
+
   if (scope === 'school') {
     if (req.user!.role !== 'admin') {
       res.status(403).json({ error: 'Hanya Admin yang dapat membuat pengumuman sekolah.' });
@@ -304,6 +309,11 @@ communicationsRouter.post('/comments', (req, res) => {
 
   if (!['material', 'assignment'].includes(targetType) || !Number.isInteger(targetId) || !body) {
     res.status(400).json({ error: 'Isi komentar tidak boleh kosong.' });
+    return;
+  }
+
+  if (body.length > 4000) {
+    res.status(400).json({ error: 'Komentar maksimal 4000 karakter.' });
     return;
   }
 

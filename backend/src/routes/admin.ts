@@ -2,8 +2,11 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { execute, queryAll, queryOne, runTransaction } from '../db/connection.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
+import { removeStoredFile } from '../middleware/upload.js';
 import { generateJoinCode, parseCsvRows } from '../utils/csv.js';
 import type { UserRole } from '../types.js';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const adminRouter = Router();
 
@@ -53,8 +56,18 @@ adminRouter.post('/users', (req, res) => {
     return;
   }
 
-  if (password.length < 6) {
-    res.status(400).json({ error: 'Kata sandi awal minimal 6 karakter.' });
+  if (identifier.length > 64 || fullName.length > 120) {
+    res.status(400).json({ error: 'Identifier maksimal 64 karakter dan nama maksimal 120 karakter.' });
+    return;
+  }
+
+  if (email && (email.length > 160 || !EMAIL_RE.test(email))) {
+    res.status(400).json({ error: 'Format alamat email tidak valid.' });
+    return;
+  }
+
+  if (password.trim().length < 6 || password.length > 128) {
+    res.status(400).json({ error: 'Kata sandi awal minimal 6 karakter (bukan hanya spasi).' });
     return;
   }
 
@@ -124,6 +137,16 @@ adminRouter.patch('/users/:id', (req, res) => {
   const isActive =
     typeof req.body?.isActive === 'boolean' ? (req.body.isActive ? 1 : 0) : target.is_active;
 
+  if (identifier.length > 64 || fullName.length > 120) {
+    res.status(400).json({ error: 'Identifier maksimal 64 karakter dan nama maksimal 120 karakter.' });
+    return;
+  }
+
+  if (email && (email.length > 160 || !EMAIL_RE.test(email))) {
+    res.status(400).json({ error: 'Format alamat email tidak valid.' });
+    return;
+  }
+
   if (id === req.user!.id && (isActive === 0 || role !== 'admin')) {
     res.status(400).json({ error: 'Anda tidak dapat menonaktifkan atau mencabut peran Admin milik sendiri.' });
     return;
@@ -167,8 +190,8 @@ adminRouter.post('/users/:id/reset-password', (req, res) => {
     return;
   }
 
-  if (newPassword.length < 6) {
-    res.status(400).json({ error: 'Kata sandi baru minimal 6 karakter.' });
+  if (newPassword.trim().length < 6 || newPassword.length > 128) {
+    res.status(400).json({ error: 'Kata sandi baru minimal 6 karakter (bukan hanya spasi).' });
     return;
   }
 
@@ -182,7 +205,11 @@ adminRouter.post('/users/:id/reset-password', (req, res) => {
   }
 
   const hash = bcrypt.hashSync(newPassword, 10);
-  execute('UPDATE users SET password_hash = ? WHERE id = ?', hash, id);
+  execute(
+    'UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?',
+    hash,
+    id,
+  );
   res.json({ message: `Kata sandi untuk ${target.full_name} berhasil direset.` });
 });
 
@@ -239,12 +266,20 @@ adminRouter.post('/users/import-csv', (req, res) => {
       errors.push({ row: rowNumber, identifier: identifier || '-', reason: 'Identifier atau nama lengkap kosong.' });
       continue;
     }
+    if (identifier.length > 64 || fullName.length > 120) {
+      errors.push({ row: rowNumber, identifier, reason: 'Identifier > 64 atau nama > 120 karakter.' });
+      continue;
+    }
     if (!role) {
       errors.push({ row: rowNumber, identifier, reason: `Peran "${rawRole}" tidak dikenali (gunakan admin/guru/siswa).` });
       continue;
     }
-    if (password.length < 6) {
-      errors.push({ row: rowNumber, identifier, reason: 'Kata sandi minimal 6 karakter.' });
+    if (email && (email.length > 160 || !EMAIL_RE.test(email))) {
+      errors.push({ row: rowNumber, identifier, reason: 'Format email tidak valid.' });
+      continue;
+    }
+    if (password.trim().length < 6 || password.length > 128) {
+      errors.push({ row: rowNumber, identifier, reason: 'Kata sandi minimal 6 karakter (bukan spasi).' });
       continue;
     }
     const exists = queryOne('SELECT id FROM users WHERE identifier = ?', identifier);
@@ -349,6 +384,12 @@ adminRouter.patch('/terms/:id', (req, res) => {
   const isActive =
     typeof req.body?.isActive === 'boolean' ? (req.body.isActive ? 1 : 0) : target.is_active;
 
+  const conflict = queryOne('SELECT id FROM academic_terms WHERE name = ? AND id != ?', name, id);
+  if (conflict) {
+    res.status(409).json({ error: `Semester "${name}" sudah ada.` });
+    return;
+  }
+
   runTransaction(() => {
     if (isActive === 1) {
       execute('UPDATE academic_terms SET is_active = 0 WHERE id != ?', id);
@@ -404,6 +445,11 @@ adminRouter.post('/classes', (req, res) => {
 
   if (!Number.isInteger(termId) || !name || !subject || !Number.isInteger(teacherId)) {
     res.status(400).json({ error: 'Semester, nama kelas, mata pelajaran, dan guru pengampu wajib diisi.' });
+    return;
+  }
+
+  if (name.length > 150 || subject.length > 120 || description.length > 2000) {
+    res.status(400).json({ error: 'Nama kelas, mata pelajaran, atau deskripsi terlalu panjang.' });
     return;
   }
 
@@ -504,6 +550,26 @@ adminRouter.patch('/classes/:id', (req, res) => {
   const hasSchedules = Array.isArray(req.body?.schedules);
   const schedules = hasSchedules ? normalizeSchedules(req.body.schedules) : [];
 
+  if (name.length > 150 || subject.length > 120 || description.length > 2000) {
+    res.status(400).json({ error: 'Nama kelas, mata pelajaran, atau deskripsi terlalu panjang.' });
+    return;
+  }
+
+  const teacher = queryOne<{ id: number; role: string }>(
+    'SELECT id, role FROM users WHERE id = ? AND is_active = 1',
+    teacherId,
+  );
+  if (!teacher || teacher.role !== 'teacher') {
+    res.status(400).json({ error: 'Pengguna yang dipilih bukan akun Guru aktif.' });
+    return;
+  }
+
+  const term = queryOne('SELECT id FROM academic_terms WHERE id = ?', termId);
+  if (!term) {
+    res.status(400).json({ error: 'Tahun Ajaran/Semester tidak ditemukan.' });
+    return;
+  }
+
   runTransaction(() => {
     execute(
       `UPDATE classes
@@ -548,10 +614,56 @@ adminRouter.delete('/classes/:id', (req, res) => {
     res.status(400).json({ error: 'ID kelas tidak valid.' });
     return;
   }
-  const result = execute('DELETE FROM classes WHERE id = ?', id);
-  if (result.changes === 0) {
+
+  const existing = queryOne('SELECT id FROM classes WHERE id = ?', id);
+  if (!existing) {
     res.status(404).json({ error: 'Kelas tidak ditemukan.' });
     return;
+  }
+
+  const filesToDelete: string[] = [];
+  runTransaction(() => {
+    const materials = queryAll<{ id: number; file_path: string | null }>(
+      'SELECT id, file_path FROM materials WHERE class_id = ?',
+      id,
+    );
+    const assignments = queryAll<{ id: number; attachment_path: string | null }>(
+      'SELECT id, attachment_path FROM assignments WHERE class_id = ?',
+      id,
+    );
+    const submissions = queryAll<{ file_path: string | null }>(
+      `SELECT sub.file_path FROM submissions sub
+       JOIN assignments a ON a.id = sub.assignment_id
+       WHERE a.class_id = ?`,
+      id,
+    );
+    const attendance = queryAll<{ attachment_path: string | null }>(
+      `SELECT ar.attachment_path FROM attendance_records ar
+       JOIN sessions s ON s.id = ar.session_id
+       WHERE s.class_id = ?`,
+      id,
+    );
+
+    for (const m of materials) {
+      if (m.file_path) filesToDelete.push(m.file_path);
+      execute("DELETE FROM comments WHERE target_type = 'material' AND target_id = ?", m.id);
+    }
+    for (const a of assignments) {
+      if (a.attachment_path) filesToDelete.push(a.attachment_path);
+      execute("DELETE FROM comments WHERE target_type = 'assignment' AND target_id = ?", a.id);
+    }
+    for (const s of submissions) {
+      if (s.file_path) filesToDelete.push(s.file_path);
+    }
+    for (const ar of attendance) {
+      if (ar.attachment_path) filesToDelete.push(ar.attachment_path);
+    }
+
+    execute('DELETE FROM classes WHERE id = ?', id);
+  });
+
+  for (const filePath of filesToDelete) {
+    removeStoredFile(filePath);
   }
   res.json({ message: 'Kelas berhasil dihapus.' });
 });
@@ -621,6 +733,13 @@ adminRouter.post('/classes/:id/copy-students', (req, res) => {
 
   if (targetClassId === sourceClassId) {
     res.status(400).json({ error: 'Kelas sumber dan kelas tujuan tidak boleh sama.' });
+    return;
+  }
+
+  const targetClass = queryOne('SELECT id FROM classes WHERE id = ?', targetClassId);
+  const sourceClass = queryOne('SELECT id FROM classes WHERE id = ?', sourceClassId);
+  if (!targetClass || !sourceClass) {
+    res.status(404).json({ error: 'Kelas sumber atau kelas tujuan tidak ditemukan.' });
     return;
   }
 

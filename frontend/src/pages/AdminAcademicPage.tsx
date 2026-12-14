@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { ConfirmModal } from '../components/ConfirmModal';
 import { IconCheck, IconPlus, IconTrash } from '../components/Icons';
 import { Modal } from '../components/Modal';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
@@ -95,6 +96,10 @@ export function AdminAcademicPage() {
   const [sourceClassId, setSourceClassId] = useState('');
   const [copySaving, setCopySaving] = useState(false);
   const [copyErr, setCopyErr] = useState('');
+
+  // Confirm delete class
+  const [deleteClassTarget, setDeleteClassTarget] = useState<ClassRow | null>(null);
+  const [deletingClass, setDeletingClass] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -227,13 +232,19 @@ export function AdminAcademicPage() {
     }
   }
 
-  async function handleDeleteClass(cls: ClassRow) {
+  async function confirmDeleteClass() {
+    if (!deleteClassTarget) return;
+    setDeletingClass(true);
     try {
-      await apiRequest(`/admin/classes/${cls.id}`, { method: 'DELETE' });
+      await apiRequest(`/admin/classes/${deleteClassTarget.id}`, { method: 'DELETE' });
+      const deletedName = deleteClassTarget.name;
+      setDeleteClassTarget(null);
       await loadAll();
-      flash(`Kelas "${cls.name}" telah dihapus.`);
+      flash(`Kelas "${deletedName}" telah dihapus.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus kelas.');
+    } finally {
+      setDeletingClass(false);
     }
   }
 
@@ -488,7 +499,7 @@ export function AdminAcademicPage() {
                         )}
                         <button
                           type="button"
-                          onClick={() => void handleDeleteClass(cls)}
+                          onClick={() => setDeleteClassTarget(cls)}
                           aria-label={`Hapus kelas ${cls.name}`}
                           className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700"
                         >
@@ -871,6 +882,20 @@ export function AdminAcademicPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        open={deleteClassTarget !== null}
+        title="Hapus Kelas Mata Pelajaran"
+        description={
+          deleteClassTarget
+            ? `Hapus kelas "${deleteClassTarget.name}"? Seluruh pertemuan, materi, catatan absensi, tugas, dan nilai siswa di kelas ini juga akan ikut terhapus permanen.`
+            : ''
+        }
+        confirmLabel="Ya, Hapus Kelas"
+        busy={deletingClass}
+        onCancel={() => setDeleteClassTarget(null)}
+        onConfirm={() => void confirmDeleteClass()}
+      />
     </div>
   );
 }

@@ -10,17 +10,50 @@ import { sessionsRouter } from './routes/sessions.js';
 import { assignmentsRouter } from './routes/assignments.js';
 import { communicationsRouter } from './routes/communications.js';
 import { filesRouter } from './routes/files.js';
+import { HttpError } from './utils/errors.js';
 
 const IS_VERCEL = process.env.VERCEL === '1';
 const CORS_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:5173';
+
+function getAllowedOrigins(): Set<string> {
+  const allowed = new Set<string>(
+    CORS_ORIGIN.split(',')
+      .map((o) => o.trim())
+      .filter(Boolean),
+  );
+  allowed.add('https://rafihub.vercel.app');
+  if (process.env.VERCEL_URL) {
+    allowed.add(`https://${process.env.VERCEL_URL}`);
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    allowed.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+  }
+  return allowed;
+}
+
+const allowedOrigins = getAllowedOrigins();
 
 seedDatabaseIfEmpty();
 
 export const app = express();
 
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+
 app.use(
   cors({
-    origin: IS_VERCEL ? true : CORS_ORIGIN.split(',').map((o) => o.trim()),
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new HttpError(403, 'Asal permintaan (CORS) tidak diizinkan.'));
+    },
     credentials: true,
   }),
 );
@@ -53,11 +86,12 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     res.status(400).json({ error: `Gagal mengunggah file: ${err.message}` });
     return;
   }
-  if (err instanceof Error) {
-    res.status(400).json({ error: err.message });
+  if (err instanceof HttpError) {
+    res.status(err.status).json({ error: err.message });
     return;
   }
-  res.status(500).json({ error: 'Terjadi kesalahan pada server.' });
+  console.error('Unhandled backend error:', err);
+  res.status(500).json({ error: 'Terjadi kesalahan internal pada server.' });
 });
 
 export default app;

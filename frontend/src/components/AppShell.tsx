@@ -257,8 +257,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => {
-              logout();
-              navigate('/masuk');
+              void logout().then(() => navigate('/masuk'));
             }}
             title={collapsed ? 'Keluar' : undefined}
             aria-label={collapsed ? 'Keluar dari RafiHub' : undefined}
@@ -307,8 +306,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             type="button"
             onClick={() => {
               setDrawerOpen(false);
-              logout();
-              navigate('/masuk');
+              void logout().then(() => navigate('/masuk'));
             }}
             className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-red-800 hover:bg-red-50"
           >
@@ -337,17 +335,20 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
             <div className="lg:hidden">
               <Link to="/" aria-label="Beranda RafiHub">
-                <BrandMark />
+                <BrandMark compact />
               </Link>
             </div>
-            <div className="hidden lg:flex lg:items-center lg:gap-3 min-w-0">
-              <p className="truncate text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
+            <div className="flex items-center gap-3 min-w-0">
+              <p
+                className="hidden lg:block truncate text-sm font-medium"
+                style={{ color: 'var(--text-secondary)' }}
+              >
                 Portal Pembelajaran Kelas RafiLabs
               </p>
               <span
                 role="status"
                 aria-live="polite"
-                className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold"
                 style={
                   realtimeStatus === 'connected'
                     ? {

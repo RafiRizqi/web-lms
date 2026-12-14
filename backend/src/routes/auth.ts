@@ -1,12 +1,18 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { execute, queryOne } from '../db/connection.js';
-import { authenticate, signToken } from '../middleware/auth.js';
+import {
+  authenticate,
+  clearSessionCookie,
+  setSessionCookie,
+  signToken,
+} from '../middleware/auth.js';
+import { loginRateLimiter } from '../middleware/rateLimit.js';
 import type { UserRole } from '../types.js';
 
 export const authRouter = Router();
 
-authRouter.post('/login', (req, res) => {
+authRouter.post('/login', loginRateLimiter, (req, res) => {
   const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
@@ -23,8 +29,9 @@ authRouter.post('/login', (req, res) => {
     email: string | null;
     password_hash: string;
     is_active: number;
+    token_version: number;
   }>(
-    `SELECT id, identifier, full_name, role, email, password_hash, is_active
+    `SELECT id, identifier, full_name, role, email, password_hash, is_active, token_version
      FROM users
      WHERE identifier = ?`,
     identifier,
@@ -48,8 +55,14 @@ authRouter.post('/login', (req, res) => {
     email: userRow.email,
   };
 
-  const token = signToken(user);
-  res.json({ token, user });
+  const token = signToken(user, userRow.token_version);
+  setSessionCookie(res, token);
+  res.json({ user });
+});
+
+authRouter.post('/logout', (_req, res) => {
+  clearSessionCookie(res);
+  res.json({ message: 'Berhasil keluar dari RafiHub.' });
 });
 
 authRouter.get('/me', authenticate, (req, res) => {
@@ -73,13 +86,13 @@ authRouter.post('/change-password', authenticate, (req, res) => {
     return;
   }
 
-  if (newPassword.length < 6) {
-    res.status(400).json({ error: 'Kata sandi baru minimal terdiri dari 6 karakter.' });
+  if (newPassword.trim().length < 6 || newPassword.length > 128) {
+    res.status(400).json({ error: 'Kata sandi baru minimal 6 karakter (bukan hanya spasi).' });
     return;
   }
 
-  const row = queryOne<{ password_hash: string }>(
-    'SELECT password_hash FROM users WHERE id = ?',
+  const row = queryOne<{ password_hash: string; token_version: number }>(
+    'SELECT password_hash, token_version FROM users WHERE id = ?',
     req.user!.id,
   );
 
@@ -89,16 +102,25 @@ authRouter.post('/change-password', authenticate, (req, res) => {
   }
 
   const hash = bcrypt.hashSync(newPassword, 10);
-  execute('UPDATE users SET password_hash = ? WHERE id = ?', hash, req.user!.id);
+  const nextVersion = row.token_version + 1;
+  execute(
+    'UPDATE users SET password_hash = ?, token_version = ? WHERE id = ?',
+    hash,
+    nextVersion,
+    req.user!.id,
+  );
 
-  res.json({ message: 'Kata sandi berhasil diperbarui.' });
+  const refreshedToken = signToken(req.user!, nextVersion);
+  setSessionCookie(res, refreshedToken);
+
+  res.json({ message: 'Kata sandi berhasil diperbarui. Sesi lama pada perangkat lain telah dicabut.' });
 });
 
 authRouter.patch('/profile', authenticate, (req, res) => {
   const emailRaw = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
   const email = emailRaw.length > 0 ? emailRaw : null;
 
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (email && (email.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     res.status(400).json({ error: 'Format alamat email tidak valid.' });
     return;
   }

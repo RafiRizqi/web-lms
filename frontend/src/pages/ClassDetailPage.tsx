@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { ConfirmModal } from '../components/ConfirmModal';
 import { DiscussionBox } from '../components/DiscussionBox';
 import {
   IconCheck,
@@ -25,6 +26,8 @@ import {
   formatDateTimeId,
   getAttendanceBadgeClass,
   getAttendanceLabel,
+  toLocalDateInputValue,
+  toLocalDateTimeInputValue,
 } from '../lib/format';
 
 interface MaterialItem {
@@ -189,7 +192,7 @@ export function ClassDetailPage() {
   // Modal states: Session
   const [sessionModalOpen, setSessionModalOpen] = useState(false);
   const [sessTitle, setSessTitle] = useState('');
-  const [sessDate, setSessDate] = useState(new Date().toISOString().slice(0, 10));
+  const [sessDate, setSessDate] = useState(() => toLocalDateInputValue());
   const [sessSummary, setSessSummary] = useState('');
   const [sessSubmitting, setSessSubmitting] = useState(false);
   const [sessErr, setSessErr] = useState('');
@@ -218,16 +221,16 @@ export function ClassDetailPage() {
   const [attLoading, setAttLoading] = useState(false);
   const [attSaving, setAttSaving] = useState(false);
   const [attErr, setAttErr] = useState('');
+  const [attStaleNotice, setAttStaleNotice] = useState(false);
 
   // Modal states: Create Assignment
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [assignTitle, setAssignTitle] = useState('');
   const [assignInstructions, setAssignInstructions] = useState('');
   const [assignSessionId, setAssignSessionId] = useState('');
-  const [assignDueAt, setAssignDueAt] = useState(() => {
-    const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-    return d.toISOString().slice(0, 16);
-  });
+  const [assignDueAt, setAssignDueAt] = useState(() =>
+    toLocalDateTimeInputValue(new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)),
+  );
   const [assignMaxScore, setAssignMaxScore] = useState('100');
   const [assignFile, setAssignFile] = useState<File | null>(null);
   const [assignSubmitting, setAssignSubmitting] = useState(false);
@@ -248,6 +251,15 @@ export function ClassDetailPage() {
   const [gradeDrafts, setGradeDrafts] = useState<Record<number, { score: string; feedback: string }>>({});
   const [gradeSavingId, setGradeSavingId] = useState<number | null>(null);
   const [gradeErr, setGradeErr] = useState('');
+  const [gradeStaleNotice, setGradeStaleNotice] = useState(false);
+
+  // Confirm destructive delete modal
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    kind: 'session' | 'material' | 'assignment';
+    id: number;
+    label: string;
+  } | null>(null);
+  const [deletingItem, setDeletingItem] = useState(false);
 
   // Modal states: Class Announcement
   const [annModalOpen, setAnnModalOpen] = useState(false);
@@ -286,15 +298,34 @@ export function ClassDetailPage() {
   }, [classId, loadClass]);
 
   useEffect(() => {
+    const param = searchParams.get('tab') as TabKey | null;
+    if (param && TABS.some((t) => t.key === param) && param !== activeTab) {
+      setActiveTab(param);
+    }
+  }, [searchParams, activeTab]);
+
+  useEffect(() => {
     if (!Number.isInteger(classId)) return;
     const onClassEvent = (payload: Record<string, unknown>) => {
       if (payload.classId === undefined || Number(payload.classId) === classId) {
         void loadClass(true);
       }
     };
+    const onAttendanceEvent = (payload: Record<string, unknown>) => {
+      onClassEvent(payload);
+      if (manageAttSession && Number(payload.sessionId) === manageAttSession.id) {
+        setAttStaleNotice(true);
+      }
+    };
+    const onAssignmentEvent = (payload: Record<string, unknown>) => {
+      onClassEvent(payload);
+      if (gradeTarget && Number(payload.assignmentId) === gradeTarget.id) {
+        setGradeStaleNotice(true);
+      }
+    };
     const unsubs = [
-      subscribeRealtime('attendance:updated', onClassEvent),
-      subscribeRealtime('assignment:updated', onClassEvent),
+      subscribeRealtime('attendance:updated', onAttendanceEvent),
+      subscribeRealtime('assignment:updated', onAssignmentEvent),
       subscribeRealtime('material:updated', onClassEvent),
       subscribeRealtime('session:updated', onClassEvent),
       subscribeRealtime('announcement:updated', onClassEvent),
@@ -302,7 +333,7 @@ export function ClassDetailPage() {
     return () => {
       for (const fn of unsubs) fn();
     };
-  }, [classId, loadClass]);
+  }, [classId, loadClass, manageAttSession, gradeTarget]);
 
   function selectTab(tab: TabKey) {
     setActiveTab(tab);
@@ -351,13 +382,26 @@ export function ClassDetailPage() {
     }
   }
 
-  async function handleDeleteSession(sessionId: number) {
+  async function executeDeleteConfirm() {
+    if (!deleteConfirm) return;
+    setDeletingItem(true);
     try {
-      await apiRequest(`/sessions/${sessionId}`, { method: 'DELETE' });
+      if (deleteConfirm.kind === 'session') {
+        await apiRequest(`/sessions/${deleteConfirm.id}`, { method: 'DELETE' });
+        showNotice('Pertemuan berhasil dihapus.');
+      } else if (deleteConfirm.kind === 'material') {
+        await apiRequest(`/materials/${deleteConfirm.id}`, { method: 'DELETE' });
+        showNotice('Materi berhasil dihapus.');
+      } else {
+        await apiRequest(`/assignments/${deleteConfirm.id}`, { method: 'DELETE' });
+        showNotice('Tugas berhasil dihapus.');
+      }
+      setDeleteConfirm(null);
       await loadClass();
-      showNotice('Pertemuan dihapus.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus pertemuan.');
+      setError(err instanceof Error ? err.message : 'Gagal menghapus data.');
+    } finally {
+      setDeletingItem(false);
     }
   }
 
@@ -391,15 +435,7 @@ export function ClassDetailPage() {
     }
   }
 
-  async function handleDeleteMaterial(materialId: number) {
-    try {
-      await apiRequest(`/materials/${materialId}`, { method: 'DELETE' });
-      await loadClass();
-      showNotice('Materi berhasil dihapus.');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus materi.');
-    }
-  }
+  // Material delete handled via executeDeleteConfirm
 
   async function handleToggleAttendanceWindow(session: SessionItem, open: boolean, durationMinutes = 90) {
     try {
@@ -458,6 +494,7 @@ export function ClassDetailPage() {
     setManageAttSession(session);
     setAttLoading(true);
     setAttErr('');
+    setAttStaleNotice(false);
     try {
       const res = await apiRequest<{ records: AttendanceRecord[] }>(
         `/sessions/${session.id}/attendance`,
@@ -534,15 +571,7 @@ export function ClassDetailPage() {
     }
   }
 
-  async function handleDeleteAssignment(assignmentId: number) {
-    try {
-      await apiRequest(`/assignments/${assignmentId}`, { method: 'DELETE' });
-      await loadClass();
-      showNotice('Tugas berhasil dihapus.');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus tugas.');
-    }
-  }
+  // Assignment delete handled via executeDeleteConfirm
 
   function openStudentSubmitModal(assignment: AssignmentItem) {
     setSubmitTarget(assignment);
@@ -581,6 +610,7 @@ export function ClassDetailPage() {
     setGradeTarget(assignment);
     setGradeLoading(true);
     setGradeErr('');
+    setGradeStaleNotice(false);
     try {
       const res = await apiRequest<{ submissions: SubmissionItem[] }>(
         `/assignments/${assignment.id}`,
@@ -846,7 +876,13 @@ export function ClassDetailPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleDeleteSession(sess.id)}
+                          onClick={() =>
+                            setDeleteConfirm({
+                              kind: 'session',
+                              id: sess.id,
+                              label: `Pertemuan ${sess.meeting_number}: ${sess.title}`,
+                            })
+                          }
                           aria-label={`Hapus Pertemuan ${sess.meeting_number}`}
                           className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700"
                         >
@@ -880,7 +916,13 @@ export function ClassDetailPage() {
                               {canManage && (
                                 <button
                                   type="button"
-                                  onClick={() => void handleDeleteMaterial(mat.id)}
+                                  onClick={() =>
+                                    setDeleteConfirm({
+                                      kind: 'material',
+                                      id: mat.id,
+                                      label: mat.title,
+                                    })
+                                  }
                                   aria-label={`Hapus materi ${mat.title}`}
                                   className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-red-50 hover:text-red-700"
                                 >
@@ -1206,7 +1248,13 @@ export function ClassDetailPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => void handleDeleteAssignment(assign.id)}
+                              onClick={() =>
+                                setDeleteConfirm({
+                                  kind: 'assignment',
+                                  id: assign.id,
+                                  label: assign.title,
+                                })
+                              }
                               aria-label={`Hapus tugas ${assign.title}`}
                               className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700"
                             >
@@ -1661,6 +1709,26 @@ export function ClassDetailPage() {
           <p className="py-6 text-center text-sm text-slate-600">Memuat daftar siswa...</p>
         ) : (
           <form onSubmit={handleSaveManualAttendance} className="space-y-4">
+            {attStaleNotice && manageAttSession && (
+              <div
+                role="status"
+                className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
+                style={{
+                  backgroundColor: 'var(--teal-tint)',
+                  borderColor: 'var(--teal-border)',
+                  color: 'var(--teal)',
+                }}
+              >
+                <span>Ada pembaruan absensi terbaru dari siswa.</span>
+                <button
+                  type="button"
+                  onClick={() => void openManageAttendance(manageAttSession)}
+                  className="font-bold underline"
+                >
+                  Muat Ulang
+                </button>
+              </div>
+            )}
             <div className="divide-y divide-slate-200 rounded-lg border border-slate-200">
               {attRecords.map((rec) => {
                 const draft = attDraft[rec.student_id] || { status: 'hadir', note: '' };
@@ -1956,6 +2024,26 @@ export function ClassDetailPage() {
           <p className="py-6 text-center text-sm text-slate-600">Memuat pengumpulan siswa...</p>
         ) : (
           <div className="space-y-4">
+            {gradeStaleNotice && gradeTarget && (
+              <div
+                role="status"
+                className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
+                style={{
+                  backgroundColor: 'var(--teal-tint)',
+                  borderColor: 'var(--teal-border)',
+                  color: 'var(--teal)',
+                }}
+              >
+                <span>Ada kiriman tugas terbaru dari siswa.</span>
+                <button
+                  type="button"
+                  onClick={() => void openGradeModal(gradeTarget)}
+                  className="font-bold underline"
+                >
+                  Muat Ulang
+                </button>
+              </div>
+            )}
             {gradeErr && (
               <p role="alert" className="text-sm font-medium" style={{ color: 'var(--red-text)' }}>
                 {gradeErr}
@@ -2133,6 +2221,28 @@ export function ClassDetailPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        open={deleteConfirm !== null}
+        title={
+          deleteConfirm?.kind === 'session'
+            ? 'Hapus Pertemuan'
+            : deleteConfirm?.kind === 'material'
+              ? 'Hapus Materi'
+              : 'Hapus Tugas'
+        }
+        description={
+          deleteConfirm
+            ? deleteConfirm.kind === 'session'
+              ? `Hapus "${deleteConfirm.label}"? Materi, catatan absensi, dan komentar pada pertemuan ini juga akan ikut terhapus.`
+              : `Hapus "${deleteConfirm.label}"? Lampiran dan komentar diskusi terkait juga akan ikut terhapus permanen.`
+            : ''
+        }
+        confirmLabel="Ya, Hapus"
+        busy={deletingItem}
+        onCancel={() => setDeleteConfirm(null)}
+        onConfirm={() => void executeDeleteConfirm()}
+      />
     </div>
   );
 }

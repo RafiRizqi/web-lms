@@ -1,7 +1,7 @@
-import { Router } from 'express';
-import { execute, queryAll, queryOne } from '../db/connection.js';
+import { Router, type NextFunction, type Request, type Response } from 'express';
+import { execute, queryAll, queryOne, runTransaction } from '../db/connection.js';
 import { authenticate, canAccessClass, canManageClass, requireRole } from '../middleware/auth.js';
-import { createUploader } from '../middleware/upload.js';
+import { createUploader, removeStoredFile, removeTempFile } from '../middleware/upload.js';
 import { toCsv } from '../utils/csv.js';
 import { createNotifications, getClassStudentIds } from '../utils/notify.js';
 import { emitToClass } from '../utils/realtime.js';
@@ -13,15 +13,51 @@ const submissionUpload = createUploader('submissions');
 
 assignmentsRouter.use(authenticate);
 
+function guardAssignmentCreate(req: Request, res: Response, next: NextFunction): void {
+  const classId = Number(req.params.classId);
+  if (!Number.isInteger(classId) || !canManageClass(req.user!, classId)) {
+    res.status(403).json({ error: 'Hanya Guru pengampu atau Admin yang dapat membuat tugas.' });
+    return;
+  }
+  next();
+}
+
+function guardStudentSubmit(req: Request, res: Response, next: NextFunction): void {
+  const assignmentId = Number(req.params.id);
+  if (!Number.isInteger(assignmentId)) {
+    res.status(400).json({ error: 'ID tugas tidak valid.' });
+    return;
+  }
+  const assignment = queryOne<{ id: number; class_id: number }>(
+    'SELECT id, class_id FROM assignments WHERE id = ?',
+    assignmentId,
+  );
+  if (!assignment) {
+    res.status(404).json({ error: 'Tugas tidak ditemukan.' });
+    return;
+  }
+  if (!canAccessClass(req.user!, assignment.class_id)) {
+    res.status(403).json({ error: 'Anda tidak terdaftar di kelas ini.' });
+    return;
+  }
+  const existing = queryOne<{ score: number | null }>(
+    'SELECT score FROM submissions WHERE assignment_id = ? AND student_id = ?',
+    assignmentId,
+    req.user!.id,
+  );
+  if (existing && existing.score !== null) {
+    res.status(400).json({ error: 'Tugas ini sudah dinilai oleh Guru dan tidak dapat diubah lagi.' });
+    return;
+  }
+  next();
+}
+
 assignmentsRouter.post(
   '/classes/:classId/assignments',
+  guardAssignmentCreate,
   assignmentUpload.single('attachment'),
   (req, res) => {
     const classId = Number(req.params.classId);
-    if (!Number.isInteger(classId) || !canManageClass(req.user!, classId)) {
-      res.status(403).json({ error: 'Hanya Guru pengampu atau Admin yang dapat membuat tugas.' });
-      return;
-    }
 
     const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
     const instructions =
@@ -32,7 +68,14 @@ assignmentsRouter.post(
     const maxScore = Math.max(1, Math.min(1000, Number(req.body?.maxScore || 100)));
 
     if (!title || !dueAt) {
+      removeTempFile(req.file);
       res.status(400).json({ error: 'Judul tugas dan batas waktu pengumpulan wajib diisi.' });
+      return;
+    }
+
+    if (title.length > 200 || instructions.length > 20000) {
+      removeTempFile(req.file);
+      res.status(400).json({ error: 'Judul tugas atau instruksi melebihi batas panjang.' });
       return;
     }
 
@@ -43,6 +86,7 @@ assignmentsRouter.post(
         classId,
       );
       if (!sess) {
+        removeTempFile(req.file);
         res.status(400).json({ error: 'Pertemuan yang dipilih tidak termasuk dalam kelas ini.' });
         return;
       }
@@ -87,8 +131,8 @@ assignmentsRouter.post(
 
 assignmentsRouter.delete('/assignments/:id', (req, res) => {
   const id = Number(req.params.id);
-  const existing = queryOne<{ id: number; class_id: number }>(
-    'SELECT id, class_id FROM assignments WHERE id = ?',
+  const existing = queryOne<{ id: number; class_id: number; attachment_path: string | null }>(
+    'SELECT id, class_id, attachment_path FROM assignments WHERE id = ?',
     id,
   );
   if (!existing) {
@@ -99,7 +143,25 @@ assignmentsRouter.delete('/assignments/:id', (req, res) => {
     res.status(403).json({ error: 'Anda tidak memiliki izin menghapus tugas ini.' });
     return;
   }
-  execute('DELETE FROM assignments WHERE id = ?', id);
+
+  const filesToDelete: string[] = [];
+  if (existing.attachment_path) filesToDelete.push(existing.attachment_path);
+
+  runTransaction(() => {
+    const subs = queryAll<{ file_path: string | null }>(
+      'SELECT file_path FROM submissions WHERE assignment_id = ?',
+      id,
+    );
+    for (const s of subs) {
+      if (s.file_path) filesToDelete.push(s.file_path);
+    }
+    execute("DELETE FROM comments WHERE target_type = 'assignment' AND target_id = ?", id);
+    execute('DELETE FROM assignments WHERE id = ?', id);
+  });
+
+  for (const filePath of filesToDelete) {
+    removeStoredFile(filePath);
+  }
   emitToClass(existing.class_id, 'assignment:updated', { assignmentId: id, action: 'deleted' });
   res.json({ message: 'Tugas berhasil dihapus.' });
 });
@@ -157,6 +219,7 @@ assignmentsRouter.get('/assignments/:id', (req, res) => {
 assignmentsRouter.post(
   '/assignments/:id/submit',
   requireRole('student'),
+  guardStudentSubmit,
   submissionUpload.single('file'),
   (req, res) => {
     const assignmentId = Number(req.params.id);
@@ -165,22 +228,19 @@ assignmentsRouter.post(
       class_id: number;
       title: string;
       due_at: string;
-    }>('SELECT id, class_id, title, due_at FROM assignments WHERE id = ?', assignmentId);
-
-    if (!assignment) {
-      res.status(404).json({ error: 'Tugas tidak ditemukan.' });
-      return;
-    }
-
-    if (!canAccessClass(req.user!, assignment.class_id)) {
-      res.status(403).json({ error: 'Anda tidak terdaftar di kelas ini.' });
-      return;
-    }
+    }>('SELECT id, class_id, title, due_at FROM assignments WHERE id = ?', assignmentId)!;
 
     const textAnswer = typeof req.body?.textAnswer === 'string' ? req.body.textAnswer.trim() : '';
     const linkUrl = typeof req.body?.linkUrl === 'string' ? req.body.linkUrl.trim() : '';
 
+    if (textAnswer.length > 20000 || linkUrl.length > 1000) {
+      removeTempFile(req.file);
+      res.status(400).json({ error: 'Jawaban teks atau tautan melebihi batas panjang.' });
+      return;
+    }
+
     if (linkUrl && !/^https?:\/\//i.test(linkUrl)) {
+      removeTempFile(req.file);
       res.status(400).json({ error: 'Tautan jawaban harus diawali http:// atau https://.' });
       return;
     }
@@ -196,15 +256,11 @@ assignmentsRouter.post(
       req.user!.id,
     );
 
-    if (existing && existing.score !== null) {
-      res.status(400).json({ error: 'Tugas ini sudah dinilai oleh Guru dan tidak dapat diubah lagi.' });
-      return;
-    }
-
     const filePath = req.file ? `submissions/${req.file.filename}` : (existing?.file_path ?? null);
     const fileName = req.file ? req.file.originalname : (existing?.file_name ?? null);
 
     if (!textAnswer && !linkUrl && !filePath) {
+      removeTempFile(req.file);
       res.status(400).json({
         error: 'Kirim minimal salah satu: teks jawaban, tautan, atau file lampiran.',
       });
@@ -235,6 +291,10 @@ assignmentsRouter.post(
       now.toISOString(),
       isLate,
     );
+
+    if (req.file && existing?.file_path) {
+      removeStoredFile(existing.file_path);
+    }
 
     const saved = queryOne(
       'SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?',
@@ -289,6 +349,11 @@ assignmentsRouter.patch('/submissions/:id/grade', (req, res) => {
 
   if (!Number.isFinite(score) || score < 0 || score > sub.max_score) {
     res.status(400).json({ error: `Nilai harus berupa angka antara 0 sampai ${sub.max_score}.` });
+    return;
+  }
+
+  if (feedback.length > 2000) {
+    res.status(400).json({ error: 'Umpan balik maksimal 2000 karakter.' });
     return;
   }
 

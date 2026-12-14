@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
 import { formatDateTimeId, getInitials, getRoleLabel } from '../lib/format';
 import { subscribeRealtime } from '../lib/realtime';
+import { ConfirmModal } from './ConfirmModal';
 import { IconChat, IconTrash } from './Icons';
 
 interface CommentItem {
@@ -36,6 +37,17 @@ export function DiscussionBox({
   const [error, setError] = useState('');
   const [body, setBody] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<CommentItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const seenIdsRef = useRef<Set<number>>(new Set());
+  const deletedIdsRef = useRef<Set<number>>(new Set());
+
+  useEffect(() => {
+    if (!expanded) {
+      setCount(initialCount);
+    }
+  }, [initialCount, expanded]);
 
   const loadComments = useCallback(async () => {
     setLoading(true);
@@ -44,6 +56,7 @@ export function DiscussionBox({
       const data = await apiRequest<{ comments: CommentItem[] }>(
         `/comments?targetType=${targetType}&targetId=${targetId}`,
       );
+      seenIdsRef.current = new Set(data.comments.map((c) => c.id));
       setComments(data.comments);
       setCount(data.comments.length);
     } catch (err) {
@@ -66,24 +79,27 @@ export function DiscussionBox({
       }
       if (payload.action === 'created' && payload.comment) {
         const incoming = payload.comment as CommentItem;
+        if (seenIdsRef.current.has(incoming.id)) {
+          return;
+        }
+        seenIdsRef.current.add(incoming.id);
         setComments((prev) => {
           if (prev.some((c) => c.id === incoming.id)) return prev;
           return [...prev, incoming];
         });
-        setCount((prev) => {
-          if (!expanded) return prev + 1;
-          return prev;
-        });
-        if (expanded) {
-          void loadComments();
-        }
+        setCount((prev) => prev + 1);
       } else if (payload.action === 'deleted') {
         const deletedId = Number(payload.commentId);
+        if (deletedIdsRef.current.has(deletedId)) {
+          deletedIdsRef.current.delete(deletedId);
+          return;
+        }
+        seenIdsRef.current.delete(deletedId);
         setComments((prev) => prev.filter((c) => c.id !== deletedId));
         setCount((c) => Math.max(0, c - 1));
       }
     });
-  }, [targetType, targetId, expanded, loadComments]);
+  }, [targetType, targetId]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -97,8 +113,14 @@ export function DiscussionBox({
         method: 'POST',
         body: { targetType, targetId, body: text },
       });
-      setComments((prev) => [...prev, data.comment]);
-      setCount((c) => c + 1);
+      if (!seenIdsRef.current.has(data.comment.id)) {
+        seenIdsRef.current.add(data.comment.id);
+        setComments((prev) => {
+          if (prev.some((c) => c.id === data.comment.id)) return prev;
+          return [...prev, data.comment];
+        });
+        setCount((c) => c + 1);
+      }
       setBody('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengirim komentar.');
@@ -107,13 +129,22 @@ export function DiscussionBox({
     }
   }
 
-  async function handleDelete(commentId: number) {
+  async function confirmDeleteComment() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setError('');
     try {
-      await apiRequest(`/comments/${commentId}`, { method: 'DELETE' });
-      setComments((prev) => prev.filter((c) => c.id !== commentId));
+      deletedIdsRef.current.add(deleteTarget.id);
+      await apiRequest(`/comments/${deleteTarget.id}`, { method: 'DELETE' });
+      seenIdsRef.current.delete(deleteTarget.id);
+      setComments((prev) => prev.filter((c) => c.id !== deleteTarget.id));
       setCount((c) => Math.max(0, c - 1));
+      setDeleteTarget(null);
     } catch (err) {
+      deletedIdsRef.current.delete(deleteTarget.id);
       setError(err instanceof Error ? err.message : 'Gagal menghapus komentar.');
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -179,7 +210,7 @@ export function DiscussionBox({
                         {canDelete && (
                           <button
                             type="button"
-                            onClick={() => void handleDelete(cm.id)}
+                            onClick={() => setDeleteTarget(cm)}
                             aria-label={`Hapus komentar dari ${cm.author_name}`}
                             className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-500 hover:bg-red-50 hover:text-red-700"
                           >
@@ -206,6 +237,7 @@ export function DiscussionBox({
               onChange={(e) => setBody(e.target.value)}
               placeholder="Tulis pertanyaan atau tanggapan..."
               className="w-full flex-1"
+              maxLength={4000}
               required
             />
             <button
@@ -218,6 +250,20 @@ export function DiscussionBox({
           </form>
         </div>
       )}
+
+      <ConfirmModal
+        open={deleteTarget !== null}
+        title="Hapus Komentar"
+        description={
+          deleteTarget
+            ? `Hapus komentar dari ${deleteTarget.author_name}? Tindakan ini tidak dapat dibatalkan.`
+            : ''
+        }
+        confirmLabel="Hapus Komentar"
+        busy={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void confirmDeleteComment()}
+      />
     </div>
   );
 }

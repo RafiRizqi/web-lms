@@ -3,28 +3,91 @@ import jwt from 'jsonwebtoken';
 import { queryOne } from '../db/connection.js';
 import type { AuthUser, UserRole } from '../types.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'rafihub-dev-secret-change-in-production';
+const IS_PROD = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
+
+function resolveJwtSecret(): string {
+  const configured = process.env.JWT_SECRET?.trim();
+  if (configured) return configured;
+  if (IS_PROD) {
+    throw new Error('JWT_SECRET environment variable is required in production.');
+  }
+  return 'rafihub-dev-secret-local-only';
+}
+
+const JWT_SECRET = resolveJwtSecret();
+export const SESSION_COOKIE_NAME = 'rafihub_session';
 
 interface TokenPayload {
   userId: number;
   role: UserRole;
+  tokenVersion: number;
 }
 
-export function signToken(user: AuthUser): string {
-  return jwt.sign({ userId: user.id, role: user.role } satisfies TokenPayload, JWT_SECRET, {
-    expiresIn: '7d',
-  });
+export function parseCookies(cookieHeader: string | undefined): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (!cookieHeader) return result;
+
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const name = part.slice(0, idx).trim();
+    const rawVal = part.slice(idx + 1).trim();
+    if (!name) continue;
+    try {
+      result[name] = decodeURIComponent(rawVal);
+    } catch {
+      result[name] = rawVal;
+    }
+  }
+  return result;
+}
+
+export function setSessionCookie(res: Response, token: string): void {
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'HttpOnly',
+    'Path=/',
+    'SameSite=Lax',
+    'Max-Age=604800',
+  ];
+  if (IS_PROD) {
+    parts.push('Secure');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+export function clearSessionCookie(res: Response): void {
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'HttpOnly',
+    'Path=/',
+    'SameSite=Lax',
+    'Max-Age=0',
+  ];
+  if (IS_PROD) {
+    parts.push('Secure');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+export function signToken(user: AuthUser, tokenVersion: number): string {
+  return jwt.sign(
+    { userId: user.id, role: user.role, tokenVersion } satisfies TokenPayload,
+    JWT_SECRET,
+    { expiresIn: '7d' },
+  );
 }
 
 export function authenticate(req: Request, res: Response, next: NextFunction): void {
+  const cookies = parseCookies(req.headers.cookie);
+  const cookieToken = cookies[SESSION_COOKIE_NAME];
   const header = req.headers.authorization;
   let token = '';
 
-  if (header && header.startsWith('Bearer ')) {
+  if (cookieToken) {
+    token = cookieToken;
+  } else if (header && header.startsWith('Bearer ')) {
     token = header.slice(7).trim();
-  } else if (typeof req.query.token === 'string' && req.query.token.trim()) {
-    // Supported for direct browser file downloads and CSV exports
-    token = req.query.token.trim();
   }
 
   if (!token) {
@@ -41,13 +104,14 @@ export function authenticate(req: Request, res: Response, next: NextFunction): v
       role: UserRole;
       email: string | null;
       is_active: number;
+      token_version: number;
     }>(
-      'SELECT id, identifier, full_name, role, email, is_active FROM users WHERE id = ?',
+      'SELECT id, identifier, full_name, role, email, is_active, token_version FROM users WHERE id = ?',
       decoded.userId,
     );
 
-    if (!row || row.is_active !== 1) {
-      res.status(401).json({ error: 'Akun tidak ditemukan atau sedang dinonaktifkan.' });
+    if (!row || row.is_active !== 1 || decoded.tokenVersion !== row.token_version) {
+      res.status(401).json({ error: 'Sesi telah kedaluwarsa atau dicabut. Silakan masuk kembali.' });
       return;
     }
 

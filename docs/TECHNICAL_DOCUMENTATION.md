@@ -105,10 +105,11 @@ Terpasang 10 indeks pada kolom pencarian dan relasi utama: `classes(term_id)`, `
 ### 2. Spesifikasi Endpoint REST API (`backend/src/routes/`)
 
 #### Auth & Profil (`auth.ts`)
-- `POST /api/auth/login` : Validasi `identifier` + `password` via `bcryptjs`, kembalikan `{ token, user }`.
+- `POST /api/auth/login` : Dilindungi rate limiter (`loginRateLimiter`), validasi `identifier` + `password` via `bcryptjs`, set cookie `rafihub_session` (`HttpOnly`, `SameSite=Lax`, `Secure` di produksi), kembalikan `{ user }`.
+- `POST /api/auth/logout` : Hapus cookie sesi `rafihub_session`.
 - `GET /api/auth/me` : Ambil profil aktif + jumlah notifikasi belum dibaca.
 - `PATCH /api/auth/profile` : Perbarui email opsional (validasi format email).
-- `POST /api/auth/change-password` : Ganti kata sandi sendiri (wajib validasi `currentPassword`, minimal 6 karakter).
+- `POST /api/auth/change-password` : Ganti kata sandi sendiri (wajib validasi `currentPassword`, minimal 6 karakter non-spasi), naikkan `token_version` untuk mencabut sesi lama, dan terbitkan cookie baru.
 
 #### Administrasi (`admin.ts`, seluruhnya dilindungi `requireRole('admin')`)
 - `GET /api/admin/users?role=&search=` : Daftar user dengan filter peran & pencarian `LIKE`.
@@ -147,8 +148,9 @@ Terpasang 10 indeks pada kolom pencarian dan relasi utama: `classes(term_id)`, `
 
 ### 3. Keamanan & Validasi Berkas (`backend/src/middleware/`)
 - **Hashing Kata Sandi:** `bcryptjs` (cost factor 10).
-- **JWT Auth (`auth.ts`):** Header `Authorization: Bearer <token>` untuk API JSON dan query `?token=` khusus tautan unduhan file & ekspor CSV langsung di browser.
-- **Upload Multer (`upload.ts`):** Batas ukuran 10 MB per file, nama file diacak (`timestamp-randomhex.ext`), dan filter ekstensi ketat (`.pdf`, `.doc`, `.docx`, `.ppt`, `.pptx`, `.xls`, `.xlsx`, `.txt`, `.jpg`, `.jpeg`, `.png`, `.webp`).
+- **JWT Cookie Auth & Revocation (`auth.ts`):** Cookie `rafihub_session` (`HttpOnly; SameSite=Lax`, ditambah `Secure` di produksi) untuk API, SSE (`/api/events`), unduhan file, dan ekspor CSV (tanpa token di `localStorage` atau query URL). Wajib `JWT_SECRET` di produksi (`VERCEL=1` / `NODE_ENV=production`) serta mendukung pencabutan sesi instan melalui kolom `token_version` saat ganti/reset sandi.
+- **Rate Limiting & Security Headers (`rateLimit.ts`, `app.ts`):** Pembatasan percobaan gagal pada login (`429`) dan kode kelas, CORS whitelist ketat, serta header `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, dan `Permissions-Policy`.
+- **Upload Multer v2 (`upload.ts`):** Guard otorisasi sebelum penulisan disk, pembersihan file yatim otomatis, batas ukuran 10 MB lokal (4 MB di Vercel), nama file acak, dan filter ketat ekstensi + MIME type (`ALLOWED_EXTENSIONS` & `ALLOWED_MIME_TYPES`), plus proteksi formula CSV (`'=`, `'+`, `'-`, `'@`) di `csv.ts`.
 
 ---
 

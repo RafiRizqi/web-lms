@@ -77,5 +77,7 @@ filesRouter.get('/:category/:filename', (req, res) => {
     return;
   }
 
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, no-store');
   res.download(absolutePath, downloadName);
 });

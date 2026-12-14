@@ -1,13 +1,26 @@
 import { Router } from 'express';
 import { execute, queryAll, queryOne } from '../db/connection.js';
 import { authenticate, canAccessClass, canManageClass, requireRole } from '../middleware/auth.js';
+import { joinCodeRateLimiter } from '../middleware/rateLimit.js';
 import { generateJoinCode } from '../utils/csv.js';
 
 export const classesRouter = Router();
 
+export function closeExpiredAttendanceSessions(): void {
+  execute(
+    `UPDATE sessions
+     SET attendance_open = 0
+     WHERE attendance_open = 1
+       AND attendance_closes_at IS NOT NULL
+       AND attendance_closes_at < ?`,
+    new Date().toISOString(),
+  );
+}
+
 classesRouter.use(authenticate);
 
 classesRouter.get('/dashboard', (req, res) => {
+  closeExpiredAttendanceSessions();
   const user = req.user!;
 
   const activeTerm = queryOne<{ id: number; name: string; start_date: string; end_date: string }>(
@@ -243,18 +256,31 @@ classesRouter.get('/classes', (req, res) => {
   sql += ' ORDER BY t.is_active DESC, c.name ASC';
   const rows = queryAll<Record<string, unknown>>(sql, ...params);
 
+  const schedulesByClass = new Map<number, Array<Record<string, unknown>>>();
+  if (rows.length > 0) {
+    const classIds = rows.map((c) => Number(c.id));
+    const placeholders = classIds.map(() => '?').join(',');
+    const allSchedules = queryAll<Record<string, unknown>>(
+      `SELECT * FROM class_schedules WHERE class_id IN (${placeholders}) ORDER BY day_of_week ASC, start_time ASC`,
+      ...classIds,
+    );
+    for (const s of allSchedules) {
+      const cid = Number(s.class_id);
+      const list = schedulesByClass.get(cid) || [];
+      list.push(s);
+      schedulesByClass.set(cid, list);
+    }
+  }
+
   const classes = rows.map((cls) => ({
     ...cls,
-    schedules: queryAll(
-      'SELECT * FROM class_schedules WHERE class_id = ? ORDER BY day_of_week ASC, start_time ASC',
-      Number(cls.id),
-    ),
+    schedules: schedulesByClass.get(Number(cls.id)) || [],
   }));
 
   res.json({ classes });
 });
 
-classesRouter.post('/classes/join', requireRole('student'), (req, res) => {
+classesRouter.post('/classes/join', requireRole('student'), joinCodeRateLimiter, (req, res) => {
   const code = typeof req.body?.code === 'string' ? req.body.code.trim().toUpperCase() : '';
   if (!code) {
     res.status(400).json({ error: 'Masukkan kode kelas terlebih dahulu.' });
@@ -300,6 +326,7 @@ classesRouter.post('/classes/join', requireRole('student'), (req, res) => {
 });
 
 classesRouter.get('/classes/:id', (req, res) => {
+  closeExpiredAttendanceSessions();
   const classId = Number(req.params.id);
   if (!Number.isInteger(classId)) {
     res.status(400).json({ error: 'ID kelas tidak valid.' });
@@ -344,58 +371,22 @@ classesRouter.get('/classes/:id', (req, res) => {
     classId,
   );
 
-  const enrichedSessions = sessions.map((session) => {
-    const sid = Number(session.id);
-    const materials = queryAll(
-      `SELECT m.*, u.full_name AS author_name,
-        (SELECT COUNT(*) FROM comments cm WHERE cm.target_type = 'material' AND cm.target_id = m.id) AS comment_count
-       FROM materials m
-       JOIN users u ON u.id = m.created_by
-       WHERE m.session_id = ?
-       ORDER BY m.created_at ASC`,
-      sid,
-    );
-
-    const assignments = queryAll(
-      `SELECT a.*,
-        (SELECT COUNT(*) FROM submissions sub WHERE sub.assignment_id = a.id) AS submission_count,
-        (SELECT COUNT(*) FROM comments cm WHERE cm.target_type = 'assignment' AND cm.target_id = a.id) AS comment_count
-       FROM assignments a
-       WHERE a.session_id = ?
-       ORDER BY a.due_at ASC`,
-      sid,
-    );
-
-    let myAttendance = null;
-    if (req.user!.role === 'student') {
-      myAttendance =
-        queryOne(
-          'SELECT * FROM attendance_records WHERE session_id = ? AND student_id = ?',
-          sid,
-          req.user!.id,
-        ) || null;
-    }
-
-    const attendanceSummary = queryOne(
-      `SELECT
-        SUM(CASE WHEN status = 'hadir' THEN 1 ELSE 0 END) AS hadir,
-        SUM(CASE WHEN status = 'izin' THEN 1 ELSE 0 END) AS izin,
-        SUM(CASE WHEN status = 'sakit' THEN 1 ELSE 0 END) AS sakit,
-        SUM(CASE WHEN status = 'alpha' THEN 1 ELSE 0 END) AS alpha,
-        COUNT(*) AS marked
-       FROM attendance_records
-       WHERE session_id = ?`,
-      sid,
-    );
-
-    return {
-      ...session,
-      materials,
-      assignments,
-      myAttendance,
-      attendanceSummary,
-    };
-  });
+  const allMaterials = queryAll<Record<string, unknown>>(
+    `SELECT m.*, u.full_name AS author_name,
+      (SELECT COUNT(*) FROM comments cm WHERE cm.target_type = 'material' AND cm.target_id = m.id) AS comment_count
+     FROM materials m
+     JOIN users u ON u.id = m.created_by
+     WHERE m.class_id = ?
+     ORDER BY m.created_at ASC`,
+    classId,
+  );
+  const materialsBySession = new Map<number, Array<Record<string, unknown>>>();
+  for (const m of allMaterials) {
+    const sid = Number(m.session_id);
+    const list = materialsBySession.get(sid) || [];
+    list.push(m);
+    materialsBySession.set(sid, list);
+  }
 
   const assignments = queryAll<Record<string, unknown>>(
     `SELECT a.*, s.meeting_number, s.title AS session_title,
@@ -409,15 +400,89 @@ classesRouter.get('/classes/:id', (req, res) => {
     classId,
   );
 
+  const assignmentsBySession = new Map<number, Array<Record<string, unknown>>>();
+  for (const a of assignments) {
+    if (a.session_id !== null && a.session_id !== undefined) {
+      const sid = Number(a.session_id);
+      const list = assignmentsBySession.get(sid) || [];
+      list.push(a);
+      assignmentsBySession.set(sid, list);
+    }
+  }
+
+  const attendanceSummaryRows = queryAll<{
+    session_id: number;
+    hadir: number | null;
+    izin: number | null;
+    sakit: number | null;
+    alpha: number | null;
+    marked: number;
+  }>(
+    `SELECT ar.session_id,
+      SUM(CASE WHEN ar.status = 'hadir' THEN 1 ELSE 0 END) AS hadir,
+      SUM(CASE WHEN ar.status = 'izin' THEN 1 ELSE 0 END) AS izin,
+      SUM(CASE WHEN ar.status = 'sakit' THEN 1 ELSE 0 END) AS sakit,
+      SUM(CASE WHEN ar.status = 'alpha' THEN 1 ELSE 0 END) AS alpha,
+      COUNT(*) AS marked
+     FROM attendance_records ar
+     JOIN sessions s ON s.id = ar.session_id
+     WHERE s.class_id = ?
+     GROUP BY ar.session_id`,
+    classId,
+  );
+  const summaryBySession = new Map(attendanceSummaryRows.map((row) => [row.session_id, row]));
+
+  const myAttendanceBySession = new Map<number, Record<string, unknown>>();
+  if (req.user!.role === 'student') {
+    const myRows = queryAll<Record<string, unknown>>(
+      `SELECT ar.*
+       FROM attendance_records ar
+       JOIN sessions s ON s.id = ar.session_id
+       WHERE s.class_id = ? AND ar.student_id = ?`,
+      classId,
+      req.user!.id,
+    );
+    for (const r of myRows) {
+      myAttendanceBySession.set(Number(r.session_id), r);
+    }
+  }
+
+  const enrichedSessions = sessions.map((session) => {
+    const sid = Number(session.id);
+    return {
+      ...session,
+      materials: materialsBySession.get(sid) || [],
+      assignments: assignmentsBySession.get(sid) || [],
+      myAttendance:
+        req.user!.role === 'student' ? myAttendanceBySession.get(sid) || null : null,
+      attendanceSummary: summaryBySession.get(sid) || {
+        hadir: 0,
+        izin: 0,
+        sakit: 0,
+        alpha: 0,
+        marked: 0,
+      },
+    };
+  });
+
+  const mySubmissionByAssignment = new Map<number, Record<string, unknown>>();
+  if (req.user!.role === 'student') {
+    const mySubs = queryAll<Record<string, unknown>>(
+      `SELECT sub.*
+       FROM submissions sub
+       JOIN assignments a ON a.id = sub.assignment_id
+       WHERE a.class_id = ? AND sub.student_id = ?`,
+      classId,
+      req.user!.id,
+    );
+    for (const s of mySubs) {
+      mySubmissionByAssignment.set(Number(s.assignment_id), s);
+    }
+  }
+
   const enrichedAssignments = assignments.map((a) => {
     if (req.user!.role !== 'student') return a;
-    const mySubmission =
-      queryOne(
-        'SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?',
-        Number(a.id),
-        req.user!.id,
-      ) || null;
-    return { ...a, mySubmission };
+    return { ...a, mySubmission: mySubmissionByAssignment.get(Number(a.id)) || null };
   });
 
   const announcements = queryAll(
