@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
+import { subscribeRealtime } from '../lib/realtime';
 import { formatDateTimeId, getInitials, getRoleLabel } from '../lib/format';
 import {
   BrandMark,
@@ -41,7 +42,15 @@ interface NotificationItem {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, unreadNotifications, setUnreadNotifications, logout } = useAuth();
+  const {
+    user,
+    unreadNotifications,
+    realtimeStatus,
+    liveToast,
+    dismissLiveToast,
+    setUnreadNotifications,
+    logout,
+  } = useAuth();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -112,6 +121,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     setNotifOpen(true);
     void loadNotifications();
   }
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    return subscribeRealtime('notification:new', () => {
+      void loadNotifications();
+    });
+  }, [notifOpen, loadNotifications]);
 
   async function handleNotificationClick(item: NotificationItem) {
     if (item.is_read === 0) {
@@ -324,10 +340,27 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <BrandMark />
               </Link>
             </div>
-            <div className="hidden lg:block min-w-0">
+            <div className="hidden lg:flex lg:items-center lg:gap-3 min-w-0">
               <p className="truncate text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
                 Portal Pembelajaran Kelas RafiLabs
               </p>
+              {realtimeStatus === 'connected' && (
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                  style={{
+                    backgroundColor: 'var(--teal-tint)',
+                    borderColor: 'var(--teal-border)',
+                    color: 'var(--teal)',
+                  }}
+                >
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: 'var(--teal)' }}
+                    aria-hidden="true"
+                  />
+                  <span>Real-time aktif</span>
+                </span>
+              )}
             </div>
           </div>
 
@@ -382,6 +415,44 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
+          {liveToast && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mb-5 flex flex-col gap-2 rounded-[10px] border bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+              style={{ borderColor: 'var(--teal-border)' }}
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-bold" style={{ color: 'var(--navy)' }}>
+                  {liveToast.title}
+                </p>
+                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                  {liveToast.message}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetUrl = liveToast.linkUrl;
+                    dismissLiveToast();
+                    navigate(targetUrl);
+                  }}
+                  className="rf-btn rf-btn-primary rf-btn-sm"
+                >
+                  Lihat
+                </button>
+                <button
+                  type="button"
+                  onClick={dismissLiveToast}
+                  aria-label="Tutup pemberitahuan"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+                >
+                  <IconClose size={16} />
+                </button>
+              </div>
+            </div>
+          )}
           {children}
         </main>
 

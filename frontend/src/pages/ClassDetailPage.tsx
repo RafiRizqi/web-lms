@@ -17,6 +17,7 @@ import {
   getAuthenticatedDownloadUrl,
   getAuthenticatedFileUrl,
 } from '../lib/api';
+import { subscribeRealtime } from '../lib/realtime';
 import {
   DAY_NAMES,
   extractYouTubeEmbedUrl,
@@ -255,9 +256,11 @@ export function ClassDetailPage() {
   const [annSubmitting, setAnnSubmitting] = useState(false);
   const [annErr, setAnnErr] = useState('');
 
-  const loadClass = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const loadClass = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const [detailRes, recapRes] = await Promise.all([
         apiRequest<ClassDetailPayload>(`/classes/${classId}`),
@@ -266,9 +269,13 @@ export function ClassDetailPage() {
       setData(detailRes);
       setRecap(recapRes.recap);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat detail kelas.');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Gagal memuat detail kelas.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [classId]);
 
@@ -276,6 +283,25 @@ export function ClassDetailPage() {
     if (Number.isInteger(classId)) {
       void loadClass();
     }
+  }, [classId, loadClass]);
+
+  useEffect(() => {
+    if (!Number.isInteger(classId)) return;
+    const onClassEvent = (payload: Record<string, unknown>) => {
+      if (payload.classId === undefined || Number(payload.classId) === classId) {
+        void loadClass(true);
+      }
+    };
+    const unsubs = [
+      subscribeRealtime('attendance:updated', onClassEvent),
+      subscribeRealtime('assignment:updated', onClassEvent),
+      subscribeRealtime('material:updated', onClassEvent),
+      subscribeRealtime('session:updated', onClassEvent),
+      subscribeRealtime('announcement:updated', onClassEvent),
+    ];
+    return () => {
+      for (const fn of unsubs) fn();
+    };
   }, [classId, loadClass]);
 
   function selectTab(tab: TabKey) {

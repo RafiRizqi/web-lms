@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
 import { formatDateTimeId, getInitials, getRoleLabel } from '../lib/format';
+import { subscribeRealtime } from '../lib/realtime';
 import { IconChat, IconTrash } from './Icons';
 
 interface CommentItem {
@@ -57,6 +58,32 @@ export function DiscussionBox({
       void loadComments();
     }
   }, [expanded, loadComments]);
+
+  useEffect(() => {
+    return subscribeRealtime('comment:updated', (payload) => {
+      if (payload.targetType !== targetType || Number(payload.targetId) !== targetId) {
+        return;
+      }
+      if (payload.action === 'created' && payload.comment) {
+        const incoming = payload.comment as CommentItem;
+        setComments((prev) => {
+          if (prev.some((c) => c.id === incoming.id)) return prev;
+          return [...prev, incoming];
+        });
+        setCount((prev) => {
+          if (!expanded) return prev + 1;
+          return prev;
+        });
+        if (expanded) {
+          void loadComments();
+        }
+      } else if (payload.action === 'deleted') {
+        const deletedId = Number(payload.commentId);
+        setComments((prev) => prev.filter((c) => c.id !== deletedId));
+        setCount((c) => Math.max(0, c - 1));
+      }
+    });
+  }, [targetType, targetId, expanded, loadComments]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

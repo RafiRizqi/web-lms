@@ -4,6 +4,7 @@ import { authenticate, canAccessClass, canManageClass, requireRole } from '../mi
 import { createUploader } from '../middleware/upload.js';
 import { toCsv } from '../utils/csv.js';
 import { createNotifications, getClassStudentIds } from '../utils/notify.js';
+import { emitToClass } from '../utils/realtime.js';
 
 export const assignmentsRouter = Router();
 
@@ -76,6 +77,10 @@ assignmentsRouter.post(
     );
 
     const created = queryOne('SELECT * FROM assignments WHERE id = ?', inserted.lastInsertRowid);
+    emitToClass(classId, 'assignment:updated', {
+      assignmentId: inserted.lastInsertRowid,
+      action: 'created',
+    });
     res.status(201).json({ assignment: created });
   },
 );
@@ -95,6 +100,7 @@ assignmentsRouter.delete('/assignments/:id', (req, res) => {
     return;
   }
   execute('DELETE FROM assignments WHERE id = ?', id);
+  emitToClass(existing.class_id, 'assignment:updated', { assignmentId: id, action: 'deleted' });
   res.json({ message: 'Tugas berhasil dihapus.' });
 });
 
@@ -236,6 +242,12 @@ assignmentsRouter.post(
       req.user!.id,
     );
 
+    emitToClass(assignment.class_id, 'assignment:updated', {
+      assignmentId,
+      studentId: req.user!.id,
+      action: 'submitted',
+    });
+
     res.json({
       submission: saved,
       message: isLate
@@ -299,6 +311,12 @@ assignmentsRouter.patch('/submissions/:id/grade', (req, res) => {
   );
 
   const updated = queryOne('SELECT * FROM submissions WHERE id = ?', submissionId);
+  emitToClass(sub.class_id, 'assignment:updated', {
+    assignmentId: sub.assignment_id,
+    submissionId,
+    studentId: sub.student_id,
+    action: 'graded',
+  });
   res.json({ submission: updated, message: 'Nilai dan umpan balik berhasil disimpan.' });
 });
 

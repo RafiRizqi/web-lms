@@ -5,6 +5,7 @@ import { Modal } from '../components/Modal';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
+import { subscribeRealtime } from '../lib/realtime';
 import {
   DAY_NAMES,
   formatDateId,
@@ -108,21 +109,39 @@ export function DashboardPage() {
   const [joinSuccess, setJoinSuccess] = useState('');
   const [joining, setJoining] = useState(false);
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const loadDashboard = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const res = await apiRequest<DashboardData>('/dashboard');
       setData(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat beranda.');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Gagal memuat beranda.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void loadDashboard();
+  }, [loadDashboard]);
+
+  useEffect(() => {
+    const refresh = () => void loadDashboard(true);
+    const unsubs = [
+      subscribeRealtime('attendance:updated', refresh),
+      subscribeRealtime('assignment:updated', refresh),
+      subscribeRealtime('announcement:updated', refresh),
+    ];
+    return () => {
+      for (const fn of unsubs) fn();
+    };
   }, [loadDashboard]);
 
   async function handleJoinClass(e: FormEvent) {

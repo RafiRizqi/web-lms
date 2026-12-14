@@ -1,4 +1,5 @@
-import { execute, queryAll } from '../db/connection.js';
+import { execute, queryAll, queryOne } from '../db/connection.js';
+import { emitToUsers } from './realtime.js';
 
 export type NotificationType =
   | 'assignment_new'
@@ -24,7 +25,7 @@ export function createNotifications(
 ): void {
   const uniqueIds = Array.from(new Set(userIds)).filter((id) => Number.isInteger(id) && id > 0);
   for (const userId of uniqueIds) {
-    execute(
+    const inserted = execute(
       `INSERT INTO notifications (user_id, type, title, message, link_url)
        VALUES (?, ?, ?, ?, ?)`,
       userId,
@@ -33,5 +34,17 @@ export function createNotifications(
       message,
       linkUrl,
     );
+    const unread = queryOne<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND is_read = 0',
+      userId,
+    );
+    emitToUsers([userId], 'notification:new', {
+      id: inserted.lastInsertRowid,
+      type,
+      title,
+      message,
+      linkUrl,
+      unreadCount: unread?.count ?? 1,
+    });
   }
 }

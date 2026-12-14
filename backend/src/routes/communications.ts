@@ -2,10 +2,26 @@ import { Router } from 'express';
 import { execute, queryAll, queryOne } from '../db/connection.js';
 import { authenticate, canAccessClass, canManageClass } from '../middleware/auth.js';
 import { createNotifications, getClassStudentIds } from '../utils/notify.js';
+import { emitToAll, emitToClass, registerSseClient } from '../utils/realtime.js';
 
 export const communicationsRouter = Router();
 
 communicationsRouter.use(authenticate);
+
+// ---- REALTIME SSE STREAM ----
+
+communicationsRouter.get('/events', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders();
+
+  const cleanup = registerSseClient(req.user!.id, res);
+  req.on('close', () => {
+    cleanup();
+  });
+});
 
 // ---- ANNOUNCEMENTS ----
 
@@ -135,6 +151,7 @@ communicationsRouter.post('/announcements', (req, res) => {
        FROM announcements a JOIN users u ON u.id = a.created_by WHERE a.id = ?`,
       inserted.lastInsertRowid,
     );
+    emitToAll('announcement:updated', { scope: 'school', classId: null, action: 'created' });
     res.status(201).json({ announcement: created });
     return;
   }
@@ -171,6 +188,7 @@ communicationsRouter.post('/announcements', (req, res) => {
      WHERE a.id = ?`,
     inserted.lastInsertRowid,
   );
+  emitToClass(classId, 'announcement:updated', { scope: 'class', action: 'created' });
   res.status(201).json({ announcement: created });
 });
 
@@ -199,6 +217,11 @@ communicationsRouter.delete('/announcements/:id', (req, res) => {
   }
 
   execute('DELETE FROM announcements WHERE id = ?', id);
+  if (existing.scope === 'school') {
+    emitToAll('announcement:updated', { scope: 'school', classId: null, action: 'deleted' });
+  } else if (existing.class_id !== null) {
+    emitToClass(existing.class_id, 'announcement:updated', { scope: 'class', action: 'deleted' });
+  }
   res.json({ message: 'Pengumuman berhasil dihapus.' });
 });
 
@@ -310,6 +333,12 @@ communicationsRouter.post('/comments', (req, res) => {
      FROM comments cm JOIN users u ON u.id = cm.user_id WHERE cm.id = ?`,
     inserted.lastInsertRowid,
   );
+  emitToClass(target.classId, 'comment:updated', {
+    targetType,
+    targetId,
+    action: 'created',
+    comment: created,
+  });
   res.status(201).json({ comment: created });
 });
 
@@ -336,6 +365,14 @@ communicationsRouter.delete('/comments/:id', (req, res) => {
   }
 
   execute('DELETE FROM comments WHERE id = ?', id);
+  if (target) {
+    emitToClass(target.classId, 'comment:updated', {
+      targetType: existing.target_type,
+      targetId: existing.target_id,
+      action: 'deleted',
+      commentId: id,
+    });
+  }
   res.json({ message: 'Komentar berhasil dihapus.' });
 });
 

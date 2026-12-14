@@ -4,6 +4,7 @@ import { authenticate, canAccessClass, canManageClass, requireRole } from '../mi
 import { createUploader } from '../middleware/upload.js';
 import { toCsv } from '../utils/csv.js';
 import { createNotifications, getClassStudentIds } from '../utils/notify.js';
+import { emitToClass } from '../utils/realtime.js';
 import type { AttendanceStatus } from '../types.js';
 
 export const sessionsRouter = Router();
@@ -51,6 +52,7 @@ sessionsRouter.post('/classes/:classId/sessions', (req, res) => {
   );
 
   const session = queryOne('SELECT * FROM sessions WHERE id = ?', inserted.lastInsertRowid);
+  emitToClass(classId, 'session:updated', { sessionId: inserted.lastInsertRowid, action: 'created' });
   res.status(201).json({ session });
 });
 
@@ -99,6 +101,7 @@ sessionsRouter.patch('/sessions/:id', (req, res) => {
   );
 
   const updated = queryOne('SELECT * FROM sessions WHERE id = ?', sessionId);
+  emitToClass(existing.class_id, 'session:updated', { sessionId, action: 'updated' });
   res.json({ session: updated });
 });
 
@@ -117,6 +120,7 @@ sessionsRouter.delete('/sessions/:id', (req, res) => {
     return;
   }
   execute('DELETE FROM sessions WHERE id = ?', sessionId);
+  emitToClass(existing.class_id, 'session:updated', { sessionId, action: 'deleted' });
   res.json({ message: 'Pertemuan berhasil dihapus.' });
 });
 
@@ -181,6 +185,11 @@ sessionsRouter.post('/sessions/:sessionId/materials', materialUpload.single('fil
     inserted.lastInsertRowid,
   );
 
+  emitToClass(session.class_id, 'material:updated', {
+    sessionId,
+    materialId: inserted.lastInsertRowid,
+    action: 'created',
+  });
   res.status(201).json({ material });
 });
 
@@ -199,6 +208,7 @@ sessionsRouter.delete('/materials/:id', (req, res) => {
     return;
   }
   execute('DELETE FROM materials WHERE id = ?', id);
+  emitToClass(existing.class_id, 'material:updated', { materialId: id, action: 'deleted' });
   res.json({ message: 'Materi berhasil dihapus.' });
 });
 
@@ -256,6 +266,7 @@ sessionsRouter.patch('/sessions/:sessionId/attendance-window', (req, res) => {
   }
 
   const updated = queryOne('SELECT * FROM sessions WHERE id = ?', sessionId);
+  emitToClass(session.class_id, 'attendance:updated', { sessionId, action: 'window', open });
   res.json({ session: updated });
 });
 
@@ -394,6 +405,11 @@ sessionsRouter.post(
       sessionId,
       req.user!.id,
     );
+    emitToClass(session.class_id, 'attendance:updated', {
+      sessionId,
+      studentId: req.user!.id,
+      action: 'self',
+    });
     res.json({ record: saved, message: 'Absensi Anda berhasil dicatat.' });
   },
 );
@@ -458,6 +474,7 @@ sessionsRouter.put('/sessions/:sessionId/attendance/manual', (req, res) => {
     }
   });
 
+  emitToClass(session.class_id, 'attendance:updated', { sessionId, action: 'manual' });
   res.json({ updated, message: `Status kehadiran ${updated} siswa berhasil disimpan.` });
 });
 

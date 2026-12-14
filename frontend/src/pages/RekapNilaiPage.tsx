@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest, getAuthenticatedDownloadUrl } from '../lib/api';
 import { formatDateId } from '../lib/format';
+import { subscribeRealtime } from '../lib/realtime';
 
 interface GradebookPayload {
   class: { id: number; name: string; subject: string };
@@ -31,16 +32,22 @@ export function RekapNilaiPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const loadGradebook = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const loadGradebook = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const res = await apiRequest<GradebookPayload>(`/classes/${classId}/gradebook`);
       setData(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat rekap nilai.');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Gagal memuat rekap nilai.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [classId]);
 
@@ -48,6 +55,15 @@ export function RekapNilaiPage() {
     if (Number.isInteger(classId)) {
       void loadGradebook();
     }
+  }, [classId, loadGradebook]);
+
+  useEffect(() => {
+    if (!Number.isInteger(classId)) return;
+    return subscribeRealtime('assignment:updated', (payload) => {
+      if (Number(payload.classId) === classId) {
+        void loadGradebook(true);
+      }
+    });
   }, [classId, loadGradebook]);
 
   if (loading) return <LoadingState label="Memuat rekap nilai kelas..." />;

@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
 import { formatDateTimeId, getRoleLabel } from '../lib/format';
+import { subscribeRealtime } from '../lib/realtime';
 
 interface AnnouncementItem {
   id: number;
@@ -40,9 +41,11 @@ export function AnnouncementsPage() {
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const [annRes, clsRes] = await Promise.all([
         apiRequest<{ announcements: AnnouncementItem[] }>('/announcements'),
@@ -56,14 +59,24 @@ export function AnnouncementsPage() {
         setClassId(String(clsRes.classes[0].id));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat pengumuman.');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Gagal memuat pengumuman.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [user?.role, classId]);
 
   useEffect(() => {
     void loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    return subscribeRealtime('announcement:updated', () => {
+      void loadData(true);
+    });
   }, [loadData]);
 
   async function handleCreate(e: FormEvent) {
