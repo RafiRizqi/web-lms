@@ -1,0 +1,466 @@
+import { Router } from 'express';
+import { execute, queryAll, queryOne } from '../db/connection.js';
+import { authenticate, canAccessClass, canManageClass, requireRole } from '../middleware/auth.js';
+import { createUploader } from '../middleware/upload.js';
+import { toCsv } from '../utils/csv.js';
+import { createNotifications, getClassStudentIds } from '../utils/notify.js';
+
+export const assignmentsRouter = Router();
+
+const assignmentUpload = createUploader('assignments');
+const submissionUpload = createUploader('submissions');
+
+assignmentsRouter.use(authenticate);
+
+assignmentsRouter.post(
+  '/classes/:classId/assignments',
+  assignmentUpload.single('attachment'),
+  (req, res) => {
+    const classId = Number(req.params.classId);
+    if (!Number.isInteger(classId) || !canManageClass(req.user!, classId)) {
+      res.status(403).json({ error: 'Hanya Guru pengampu atau Admin yang dapat membuat tugas.' });
+      return;
+    }
+
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    const instructions =
+      typeof req.body?.instructions === 'string' ? req.body.instructions.trim() : '';
+    const dueAt = typeof req.body?.dueAt === 'string' ? req.body.dueAt.trim() : '';
+    const sessionIdRaw = req.body?.sessionId ? Number(req.body.sessionId) : null;
+    const sessionId = sessionIdRaw && Number.isInteger(sessionIdRaw) ? sessionIdRaw : null;
+    const maxScore = Math.max(1, Math.min(1000, Number(req.body?.maxScore || 100)));
+
+    if (!title || !dueAt) {
+      res.status(400).json({ error: 'Judul tugas dan batas waktu pengumpulan wajib diisi.' });
+      return;
+    }
+
+    if (sessionId) {
+      const sess = queryOne(
+        'SELECT id FROM sessions WHERE id = ? AND class_id = ?',
+        sessionId,
+        classId,
+      );
+      if (!sess) {
+        res.status(400).json({ error: 'Pertemuan yang dipilih tidak termasuk dalam kelas ini.' });
+        return;
+      }
+    }
+
+    const attachmentPath = req.file ? `assignments/${req.file.filename}` : null;
+    const attachmentName = req.file ? req.file.originalname : null;
+
+    const inserted = execute(
+      `INSERT INTO assignments
+         (class_id, session_id, title, instructions, attachment_path, attachment_name, due_at, max_score, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      classId,
+      sessionId,
+      title,
+      instructions,
+      attachmentPath,
+      attachmentName,
+      dueAt,
+      maxScore,
+      req.user!.id,
+    );
+
+    const cls = queryOne<{ name: string }>('SELECT name FROM classes WHERE id = ?', classId);
+    const studentIds = getClassStudentIds(classId);
+    createNotifications(
+      studentIds,
+      'assignment_new',
+      `Tugas baru: ${title}`,
+      `${cls?.name || 'Kelas'} menambahkan tugas baru. Periksa batas pengumpulannya.`,
+      `/kelas/${classId}?tab=tugas`,
+    );
+
+    const created = queryOne('SELECT * FROM assignments WHERE id = ?', inserted.lastInsertRowid);
+    res.status(201).json({ assignment: created });
+  },
+);
+
+assignmentsRouter.delete('/assignments/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const existing = queryOne<{ id: number; class_id: number }>(
+    'SELECT id, class_id FROM assignments WHERE id = ?',
+    id,
+  );
+  if (!existing) {
+    res.status(404).json({ error: 'Tugas tidak ditemukan.' });
+    return;
+  }
+  if (!canManageClass(req.user!, existing.class_id)) {
+    res.status(403).json({ error: 'Anda tidak memiliki izin menghapus tugas ini.' });
+    return;
+  }
+  execute('DELETE FROM assignments WHERE id = ?', id);
+  res.json({ message: 'Tugas berhasil dihapus.' });
+});
+
+assignmentsRouter.get('/assignments/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const assignment = queryOne<Record<string, unknown>>(
+    `SELECT a.*, c.name AS class_name, u.full_name AS author_name, s.meeting_number, s.title AS session_title
+     FROM assignments a
+     JOIN classes c ON c.id = a.class_id
+     JOIN users u ON u.id = a.created_by
+     LEFT JOIN sessions s ON s.id = a.session_id
+     WHERE a.id = ?`,
+    id,
+  );
+
+  if (!assignment) {
+    res.status(404).json({ error: 'Tugas tidak ditemukan.' });
+    return;
+  }
+
+  const classId = Number(assignment.class_id);
+  if (!canAccessClass(req.user!, classId)) {
+    res.status(403).json({ error: 'Anda tidak memiliki akses ke tugas ini.' });
+    return;
+  }
+
+  if (req.user!.role === 'student') {
+    const mySubmission =
+      queryOne(
+        'SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?',
+        id,
+        req.user!.id,
+      ) || null;
+    res.json({ assignment, mySubmission });
+    return;
+  }
+
+  const submissions = queryAll(
+    `SELECT u.id AS student_id, u.identifier, u.full_name,
+            sub.id AS submission_id, sub.text_answer, sub.link_url, sub.file_path, sub.file_name,
+            sub.submitted_at, sub.is_late, sub.score, sub.feedback, sub.graded_at
+     FROM class_enrollments ce
+     JOIN users u ON u.id = ce.student_id
+     LEFT JOIN submissions sub ON sub.assignment_id = ? AND sub.student_id = u.id
+     WHERE ce.class_id = ?
+     ORDER BY CASE WHEN sub.id IS NOT NULL THEN 0 ELSE 1 END, u.full_name ASC`,
+    id,
+    classId,
+  );
+
+  res.json({ assignment, submissions });
+});
+
+assignmentsRouter.post(
+  '/assignments/:id/submit',
+  requireRole('student'),
+  submissionUpload.single('file'),
+  (req, res) => {
+    const assignmentId = Number(req.params.id);
+    const assignment = queryOne<{
+      id: number;
+      class_id: number;
+      title: string;
+      due_at: string;
+    }>('SELECT id, class_id, title, due_at FROM assignments WHERE id = ?', assignmentId);
+
+    if (!assignment) {
+      res.status(404).json({ error: 'Tugas tidak ditemukan.' });
+      return;
+    }
+
+    if (!canAccessClass(req.user!, assignment.class_id)) {
+      res.status(403).json({ error: 'Anda tidak terdaftar di kelas ini.' });
+      return;
+    }
+
+    const textAnswer = typeof req.body?.textAnswer === 'string' ? req.body.textAnswer.trim() : '';
+    const linkUrl = typeof req.body?.linkUrl === 'string' ? req.body.linkUrl.trim() : '';
+
+    if (linkUrl && !/^https?:\/\//i.test(linkUrl)) {
+      res.status(400).json({ error: 'Tautan jawaban harus diawali http:// atau https://.' });
+      return;
+    }
+
+    const existing = queryOne<{
+      id: number;
+      file_path: string | null;
+      file_name: string | null;
+      score: number | null;
+    }>(
+      'SELECT id, file_path, file_name, score FROM submissions WHERE assignment_id = ? AND student_id = ?',
+      assignmentId,
+      req.user!.id,
+    );
+
+    if (existing && existing.score !== null) {
+      res.status(400).json({ error: 'Tugas ini sudah dinilai oleh Guru dan tidak dapat diubah lagi.' });
+      return;
+    }
+
+    const filePath = req.file ? `submissions/${req.file.filename}` : (existing?.file_path ?? null);
+    const fileName = req.file ? req.file.originalname : (existing?.file_name ?? null);
+
+    if (!textAnswer && !linkUrl && !filePath) {
+      res.status(400).json({
+        error: 'Kirim minimal salah satu: teks jawaban, tautan, atau file lampiran.',
+      });
+      return;
+    }
+
+    const now = new Date();
+    const dueTime = new Date(assignment.due_at).getTime();
+    const isLate = Number.isFinite(dueTime) && now.getTime() > dueTime ? 1 : 0;
+
+    execute(
+      `INSERT INTO submissions
+         (assignment_id, student_id, text_answer, link_url, file_path, file_name, submitted_at, is_late)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(assignment_id, student_id) DO UPDATE SET
+         text_answer = excluded.text_answer,
+         link_url = excluded.link_url,
+         file_path = excluded.file_path,
+         file_name = excluded.file_name,
+         submitted_at = excluded.submitted_at,
+         is_late = excluded.is_late`,
+      assignmentId,
+      req.user!.id,
+      textAnswer,
+      linkUrl,
+      filePath,
+      fileName,
+      now.toISOString(),
+      isLate,
+    );
+
+    const saved = queryOne(
+      'SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?',
+      assignmentId,
+      req.user!.id,
+    );
+
+    res.json({
+      submission: saved,
+      message: isLate
+        ? 'Tugas berhasil dikumpulkan dengan status Terlambat.'
+        : 'Tugas berhasil dikumpulkan tepat waktu.',
+    });
+  },
+);
+
+assignmentsRouter.patch('/submissions/:id/grade', (req, res) => {
+  const submissionId = Number(req.params.id);
+  const sub = queryOne<{
+    id: number;
+    assignment_id: number;
+    student_id: number;
+    class_id: number;
+    assignment_title: string;
+    max_score: number;
+  }>(
+    `SELECT sub.id, sub.assignment_id, sub.student_id, a.class_id, a.title AS assignment_title, a.max_score
+     FROM submissions sub
+     JOIN assignments a ON a.id = sub.assignment_id
+     WHERE sub.id = ?`,
+    submissionId,
+  );
+
+  if (!sub) {
+    res.status(404).json({ error: 'Pengumpulan tugas tidak ditemukan.' });
+    return;
+  }
+
+  if (!canManageClass(req.user!, sub.class_id)) {
+    res.status(403).json({ error: 'Hanya Guru pengampu atau Admin yang dapat memberi nilai.' });
+    return;
+  }
+
+  const score = Number(req.body?.score);
+  const feedback = typeof req.body?.feedback === 'string' ? req.body.feedback.trim() : '';
+
+  if (!Number.isFinite(score) || score < 0 || score > sub.max_score) {
+    res.status(400).json({ error: `Nilai harus berupa angka antara 0 sampai ${sub.max_score}.` });
+    return;
+  }
+
+  execute(
+    `UPDATE submissions
+     SET score = ?, feedback = ?, graded_by = ?, graded_at = datetime('now')
+     WHERE id = ?`,
+    score,
+    feedback,
+    req.user!.id,
+    submissionId,
+  );
+
+  createNotifications(
+    [sub.student_id],
+    'grade_posted',
+    `Nilai masuk: ${sub.assignment_title}`,
+    `Guru telah menilai tugas Anda dengan skor ${score}/${sub.max_score}.`,
+    `/kelas/${sub.class_id}?tab=tugas`,
+  );
+
+  const updated = queryOne('SELECT * FROM submissions WHERE id = ?', submissionId);
+  res.json({ submission: updated, message: 'Nilai dan umpan balik berhasil disimpan.' });
+});
+
+assignmentsRouter.get('/classes/:classId/gradebook', (req, res) => {
+  const classId = Number(req.params.classId);
+  if (!Number.isInteger(classId) || !canAccessClass(req.user!, classId)) {
+    res.status(403).json({ error: 'Anda tidak memiliki akses ke rekap nilai kelas ini.' });
+    return;
+  }
+
+  const cls = queryOne<{ id: number; name: string; subject: string }>(
+    'SELECT id, name, subject FROM classes WHERE id = ?',
+    classId,
+  );
+  if (!cls) {
+    res.status(404).json({ error: 'Kelas tidak ditemukan.' });
+    return;
+  }
+
+  const assignments = queryAll<{ id: number; title: string; due_at: string; max_score: number }>(
+    'SELECT id, title, due_at, max_score FROM assignments WHERE class_id = ? ORDER BY due_at ASC',
+    classId,
+  );
+
+  const studentFilter = req.user!.role === 'student' ? 'AND u.id = ?' : '';
+  const params: (string | number)[] =
+    req.user!.role === 'student' ? [classId, req.user!.id] : [classId];
+
+  const students = queryAll<{ id: number; identifier: string; full_name: string }>(
+    `SELECT u.id, u.identifier, u.full_name
+     FROM class_enrollments ce
+     JOIN users u ON u.id = ce.student_id
+     WHERE ce.class_id = ? ${studentFilter}
+     ORDER BY u.full_name ASC`,
+    ...params,
+  );
+
+  const submissions = queryAll<{
+    assignment_id: number;
+    student_id: number;
+    score: number | null;
+    is_late: number;
+    submitted_at: string;
+    feedback: string;
+  }>(
+    `SELECT sub.assignment_id, sub.student_id, sub.score, sub.is_late, sub.submitted_at, sub.feedback
+     FROM submissions sub
+     JOIN assignments a ON a.id = sub.assignment_id
+     WHERE a.class_id = ?`,
+    classId,
+  );
+
+  const subMap = new Map<string, (typeof submissions)[number]>();
+  for (const s of submissions) {
+    subMap.set(`${s.student_id}:${s.assignment_id}`, s);
+  }
+
+  const rows = students.map((st) => {
+    const scores: Record<
+      number,
+      { submitted: boolean; score: number | null; isLate: boolean; feedback: string }
+    > = {};
+    let gradedSum = 0;
+    let gradedCount = 0;
+    let submittedCount = 0;
+
+    for (const a of assignments) {
+      const found = subMap.get(`${st.id}:${a.id}`);
+      if (found) {
+        submittedCount++;
+        if (found.score !== null) {
+          gradedSum += found.score;
+          gradedCount++;
+        }
+        scores[a.id] = {
+          submitted: true,
+          score: found.score,
+          isLate: found.is_late === 1,
+          feedback: found.feedback,
+        };
+      } else {
+        scores[a.id] = {
+          submitted: false,
+          score: null,
+          isLate: false,
+          feedback: '',
+        };
+      }
+    }
+
+    const average = gradedCount > 0 ? Math.round((gradedSum / gradedCount) * 10) / 10 : null;
+    return {
+      studentId: st.id,
+      identifier: st.identifier,
+      fullName: st.full_name,
+      submittedCount,
+      totalAssignments: assignments.length,
+      average,
+      scores,
+    };
+  });
+
+  res.json({ class: cls, assignments, rows });
+});
+
+assignmentsRouter.get('/classes/:classId/gradebook/export.csv', (req, res) => {
+  const classId = Number(req.params.classId);
+  if (!Number.isInteger(classId) || !canManageClass(req.user!, classId)) {
+    res.status(403).json({ error: 'Hanya Guru pengampu atau Admin yang dapat mengekspor rekap nilai.' });
+    return;
+  }
+
+  const cls = queryOne<{ name: string }>('SELECT name FROM classes WHERE id = ?', classId);
+  const assignments = queryAll<{ id: number; title: string }>(
+    'SELECT id, title FROM assignments WHERE class_id = ? ORDER BY due_at ASC',
+    classId,
+  );
+  const students = queryAll<{ id: number; identifier: string; full_name: string }>(
+    `SELECT u.id, u.identifier, u.full_name
+     FROM class_enrollments ce
+     JOIN users u ON u.id = ce.student_id
+     WHERE ce.class_id = ?
+     ORDER BY u.full_name ASC`,
+    classId,
+  );
+  const submissions = queryAll<{
+    assignment_id: number;
+    student_id: number;
+    score: number | null;
+    is_late: number;
+  }>(
+    `SELECT sub.assignment_id, sub.student_id, sub.score, sub.is_late
+     FROM submissions sub
+     JOIN assignments a ON a.id = sub.assignment_id
+     WHERE a.class_id = ?`,
+    classId,
+  );
+
+  const subMap = new Map<string, (typeof submissions)[number]>();
+  for (const s of submissions) {
+    subMap.set(`${s.student_id}:${s.assignment_id}`, s);
+  }
+
+  const headers = ['NIS', 'Nama Siswa', ...assignments.map((a) => a.title), 'Rata-Rata'];
+  const csvRows = students.map((st) => {
+    let sum = 0;
+    let count = 0;
+    const cells = assignments.map((a) => {
+      const sub = subMap.get(`${st.id}:${a.id}`);
+      if (!sub) return 'Belum kumpul';
+      if (sub.score === null) return sub.is_late ? 'Belum dinilai (Terlambat)' : 'Belum dinilai';
+      sum += sub.score;
+      count++;
+      return sub.is_late ? `${sub.score} (Terlambat)` : String(sub.score);
+    });
+    const avg = count > 0 ? String(Math.round((sum / count) * 10) / 10) : '-';
+    return [st.identifier, st.full_name, ...cells, avg];
+  });
+
+  const csv = toCsv(headers, csvRows);
+  const safeName = (cls?.name || 'kelas').replace(/[^a-zA-Z0-9_-]+/g, '_');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="rekap-nilai-${safeName}.csv"`);
+  res.send(csv);
+});

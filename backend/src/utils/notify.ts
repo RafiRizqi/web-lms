@@ -1,0 +1,37 @@
+import { execute, queryAll } from '../db/connection.js';
+
+export type NotificationType =
+  | 'assignment_new'
+  | 'attendance_open'
+  | 'grade_posted'
+  | 'announcement'
+  | 'comment';
+
+export function getClassStudentIds(classId: number): number[] {
+  const rows = queryAll<{ student_id: number }>(
+    'SELECT student_id FROM class_enrollments WHERE class_id = ?',
+    classId,
+  );
+  return rows.map((r) => r.student_id);
+}
+
+export function createNotifications(
+  userIds: number[],
+  type: NotificationType,
+  title: string,
+  message: string,
+  linkUrl: string,
+): void {
+  const uniqueIds = Array.from(new Set(userIds)).filter((id) => Number.isInteger(id) && id > 0);
+  for (const userId of uniqueIds) {
+    execute(
+      `INSERT INTO notifications (user_id, type, title, message, link_url)
+       VALUES (?, ?, ?, ?, ?)`,
+      userId,
+      type,
+      title,
+      message,
+      linkUrl,
+    );
+  }
+}

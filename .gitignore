@@ -1,2 +1,7 @@
-# Local daily report documentation (not pushed to GitHub)
-/docs/daily-reports/
+node_modules/
+dist/
+backend/data/*.sqlite
+backend/data/*.sqlite-wal
+backend/data/*.sqlite-shm
+backend/uploads/
+.env
