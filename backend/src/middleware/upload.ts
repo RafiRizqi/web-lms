@@ -32,10 +32,12 @@ export function createUploader(category: UploadCategory) {
     },
   });
 
+  const maxBytes = process.env.VERCEL === '1' ? 4 * 1024 * 1024 : 10 * 1024 * 1024;
+
   return multer({
     storage,
     limits: {
-      fileSize: 10 * 1024 * 1024, // 10 MB
+      fileSize: maxBytes,
     },
     fileFilter: (_req, file, cb) => {
       const ext = path.extname(file.originalname).toLowerCase();

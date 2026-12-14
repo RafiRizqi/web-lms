@@ -18,7 +18,20 @@ communicationsRouter.get('/events', (req, res) => {
   res.flushHeaders();
 
   const cleanup = registerSseClient(req.user!.id, res);
+  let vercelTimer: ReturnType<typeof setTimeout> | null = null;
+
+  if (process.env.VERCEL === '1') {
+    // Gracefully close before Hobby 300s limit so EventSource reconnects cleanly
+    vercelTimer = setTimeout(() => {
+      cleanup();
+      if (!res.writableEnded) {
+        res.end();
+      }
+    }, 240_000);
+  }
+
   req.on('close', () => {
+    if (vercelTimer) clearTimeout(vercelTimer);
     cleanup();
   });
 });

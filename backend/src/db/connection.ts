@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
@@ -6,9 +7,15 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const IS_VERCEL = process.env.VERCEL === '1';
+
 export const BACKEND_ROOT = path.resolve(__dirname, '..', '..');
-export const DATA_DIR = path.join(BACKEND_ROOT, 'data');
-export const UPLOADS_DIR = path.join(BACKEND_ROOT, 'uploads');
+export const DATA_DIR = IS_VERCEL
+  ? path.join(os.tmpdir(), 'rafihub', 'data')
+  : path.join(BACKEND_ROOT, 'data');
+export const UPLOADS_DIR = IS_VERCEL
+  ? path.join(os.tmpdir(), 'rafihub', 'uploads')
+  : path.join(BACKEND_ROOT, 'uploads');
 export const DB_PATH = path.join(DATA_DIR, 'rafihub.sqlite');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
