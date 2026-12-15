@@ -154,6 +154,10 @@ html[data-time-phase='malam'] .rf-table tbody tr:hover {
   background-color: #1e2f4d;
 }
 
+html[data-time-phase='malam'] .rf-btn-danger:hover:not(:disabled) {
+  background-color: #5c1b22;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
@@ -658,6 +662,24 @@ dialog.rf-drawer[open]::backdrop {
   transition: background 500ms ease, border-color 350ms ease;
 }
 
+.rf-hero-scrim {
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0.86) 0%,
+    rgb(255 255 255 / 0.56) 44%,
+    rgb(255 255 255 / 0.04) 78%
+  );
+}
+
+html[data-time-phase='malam'] .rf-hero-scrim {
+  background: linear-gradient(
+    90deg,
+    rgb(19 31 53 / 0.88) 0%,
+    rgb(19 31 53 / 0.54) 44%,
+    rgb(19 31 53 / 0.04) 78%
+  );
+}
+
 .rf-card-accent-navy {
   border-top: 2px solid var(--navy);
 }
@@ -702,6 +724,17 @@ dialog.rf-drawer[open]::backdrop {
   to {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+@keyframes rf-depth-zoom-in {
+  from {
+    opacity: 0.25;
+    transform: scale(0.96) translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
   }
 }
 
@@ -1083,6 +1116,10 @@ dialog.rf-drawer[open]::backdrop {
 
   .rf-bar-fill {
     animation: rf-bar-grow 680ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+  }
+
+  .rf-depth-zoom-in {
+    animation: rf-depth-zoom-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   @supports ((animation-timeline: view()) and (animation-range: entry)) {

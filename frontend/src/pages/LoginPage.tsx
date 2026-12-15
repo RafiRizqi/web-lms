@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { Atmosphere3D } from '../components/Atmosphere3D';
 import { CardCornerMotif, LoginBackdropOrnaments } from '../components/CalmOrnaments';
 import { BrandMark, IconEye, IconEyeOff } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
+import { usePortal3D } from '../context/Portal3DContext';
 import { TimeAtmospherePill } from '../context/TimeAtmosphereContext';
 
 const DEMO_ACCOUNTS = [
@@ -13,14 +15,26 @@ const DEMO_ACCOUNTS = [
 
 export function LoginPage() {
   const { user, login } = useAuth();
+  const { beginLoginCharge, cancelLoginCharge, startLoginWarp, stageState } = usePortal3D();
   const navigate = useNavigate();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [launching, setLaunching] = useState(false);
+  const [warpExiting, setWarpExiting] = useState(false);
+  const warpTimerRef = useRef<number | null>(null);
 
-  if (user) {
+  useEffect(() => {
+    return () => {
+      if (warpTimerRef.current !== null) {
+        window.clearTimeout(warpTimerRef.current);
+      }
+    };
+  }, []);
+
+  if (user && !launching) {
     return <Navigate to="/" replace />;
   }
 
@@ -28,10 +42,24 @@ export function LoginPage() {
     e.preventDefault();
     setError('');
     setSubmitting(true);
+    setLaunching(true);
+    beginLoginCharge();
     try {
       await login(identifier.trim(), password);
-      navigate('/', { replace: true });
+      const warped = startLoginWarp();
+      if (warped) {
+        setWarpExiting(true);
+        warpTimerRef.current = window.setTimeout(() => {
+          warpTimerRef.current = null;
+          navigate('/', { replace: true });
+        }, 140);
+      } else {
+        navigate('/', { replace: true });
+      }
     } catch (err) {
+      cancelLoginCharge();
+      setLaunching(false);
+      setWarpExiting(false);
       setError(err instanceof Error ? err.message : 'Gagal masuk ke RafiHub.');
     } finally {
       setSubmitting(false);
@@ -46,11 +74,19 @@ export function LoginPage() {
 
   return (
     <div className="relative flex min-h-dvh flex-col justify-center overflow-hidden bg-[var(--bg-page)] px-4 py-10 sm:px-6">
-      <LoginBackdropOrnaments />
+      <Atmosphere3D variant="login" fallback={<LoginBackdropOrnaments />} />
       <div className="fixed right-4 top-4 z-20 sm:right-6 sm:top-6">
         <TimeAtmospherePill />
       </div>
-      <main className="rf-enter relative z-10 mx-auto w-full max-w-md space-y-6">
+      <main
+        className={`rf-enter relative z-10 mx-auto w-full max-w-md space-y-6 transition-all duration-200 ease-out ${
+          warpExiting
+            ? 'pointer-events-none scale-105 opacity-0'
+            : stageState === 'logout-warping'
+              ? 'pointer-events-none scale-95 opacity-0'
+              : ''
+        }`}
+      >
         <div className="flex justify-center">
           <BrandMark />
         </div>

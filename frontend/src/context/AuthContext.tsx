@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { apiRequest, registerUnauthorizedHandler } from '../lib/api';
+import { clearDashboardCache, prefetchDashboard } from '../lib/dashboardCache';
 import {
   connectRealtime,
   disconnectRealtime,
@@ -92,10 +93,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
       }
     });
+    const unsubNotifUpdated = subscribeRealtime('notification:updated', (payload) => {
+      if (typeof payload.unreadCount === 'number') {
+        setUnreadNotifications(payload.unreadCount);
+      }
+    });
 
     return () => {
       unsubStatus();
       unsubNotif();
+      unsubNotifUpdated();
     };
   }, []);
 
@@ -114,8 +121,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     setUser(data.user);
     connectRealtime();
-    const me = await apiRequest<{ user: User; unreadNotifications: number }>('/auth/me');
-    setUnreadNotifications(me.unreadNotifications);
+    await Promise.allSettled([
+      apiRequest<{ user: User; unreadNotifications: number }>('/auth/me').then((me) => {
+        setUnreadNotifications(me.unreadNotifications);
+      }),
+      prefetchDashboard(),
+    ]);
   }, []);
 
   const logout = useCallback(async () => {
@@ -124,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Clear local session state even if logout network call fails
     } finally {
+      clearDashboardCache();
       disconnectRealtime();
       setUser(null);
       setUnreadNotifications(0);

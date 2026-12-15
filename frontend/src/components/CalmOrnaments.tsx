@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { usePortal3D } from '../context/Portal3DContext';
 import { useTimeAtmosphere, type TimePhase } from '../context/TimeAtmosphereContext';
+import { Atmosphere3D } from './Atmosphere3D';
 
 // Gen-Z / Wrapped geometric vector paths + Celestial shapes
 const SCALLOP_FLOWER_PATH =
@@ -709,14 +711,20 @@ function HeaderVariantSvg({ variant }: { variant: HeaderVariant }) {
 
 export function EditorialHeaderCard({
   variant = 'arcs',
+  use3D = false,
   children,
   className = '',
 }: {
   variant?: HeaderVariant;
+  use3D?: boolean;
   children: ReactNode;
   className?: string;
 }) {
   const { phase } = useTimeAtmosphere();
+  const { stageState } = usePortal3D();
+  const hideHeroContentForDock =
+    use3D &&
+    (stageState === 'warping' || stageState === 'docking' || stageState === 'logout-warping');
   const waveColor =
     phase === 'malam'
       ? '#2dd4bf'
@@ -728,7 +736,11 @@ export function EditorialHeaderCard({
 
   return (
     <div className={`rf-editorial-header group relative overflow-hidden p-5 sm:p-6 ${className}`}>
-      <HeaderVariantSvg variant={variant} />
+      {use3D ? (
+        <Atmosphere3D variant="hero" fallback={<HeaderVariantSvg variant={variant} />} />
+      ) : (
+        <HeaderVariantSvg variant={variant} />
+      )}
       {/* Subtle flowing bottom wave hairline */}
       <div
         aria-hidden="true"
@@ -741,7 +753,13 @@ export function EditorialHeaderCard({
           />
         </svg>
       </div>
-      <div className="relative z-10">{children}</div>
+      <div
+        className={`relative z-10 transition-opacity duration-300 ${
+          hideHeroContentForDock ? 'opacity-0' : 'opacity-100'
+        }`}
+      >
+        {children}
+      </div>
     </div>
   );
 }

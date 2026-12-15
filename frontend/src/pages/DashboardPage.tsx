@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 import { useAuth } from '../context/AuthContext';
 import { useTimeAtmosphere } from '../context/TimeAtmosphereContext';
 import { apiRequest } from '../lib/api';
+import { consumePrefetchedDashboard } from '../lib/dashboardCache';
 import { subscribeRealtime } from '../lib/realtime';
 import {
   DAY_NAMES,
@@ -146,8 +147,11 @@ export function DashboardPage() {
   const { user, unreadNotifications, setUnreadNotifications } = useAuth();
   const { meta } = useTimeAtmosphere();
   const navigate = useNavigate();
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [initialPrefetched] = useState<DashboardData | null>(() =>
+    consumePrefetchedDashboard<DashboardData>(),
+  );
+  const [data, setData] = useState<DashboardData | null>(initialPrefetched);
+  const [loading, setLoading] = useState(initialPrefetched === null);
   const [error, setError] = useState('');
 
   const loadDashboard = useCallback(async (silent = false) => {
@@ -170,8 +174,12 @@ export function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    void loadDashboard();
-  }, [loadDashboard]);
+    if (initialPrefetched) {
+      void loadDashboard(true);
+    } else {
+      void loadDashboard();
+    }
+  }, [initialPrefetched, loadDashboard]);
 
   useEffect(() => {
     const refresh = () => void loadDashboard(true);
@@ -180,6 +188,7 @@ export function DashboardPage() {
       subscribeRealtime('assignment:updated', refresh),
       subscribeRealtime('announcement:updated', refresh),
       subscribeRealtime('notification:new', refresh),
+      subscribeRealtime('notification:updated', refresh),
     ];
     return () => {
       for (const fn of unsubs) fn();
@@ -320,7 +329,7 @@ export function DashboardPage() {
   return (
     <div className="rf-enter space-y-8">
       {/* Header */}
-      <EditorialHeaderCard variant="arcs">
+      <EditorialHeaderCard variant="arcs" use3D>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-sm font-medium" style={{ color: 'var(--teal)' }}>

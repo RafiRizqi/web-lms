@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { execute, queryAll, queryOne } from '../db/connection.js';
 import { authenticate, canAccessClass, canManageClass } from '../middleware/auth.js';
 import { createNotifications, getClassStudentIds } from '../utils/notify.js';
-import { emitToAll, emitToClass, registerSseClient } from '../utils/realtime.js';
+import { emitToAll, emitToClass, emitToUsers, registerSseClient } from '../utils/realtime.js';
 
 export const communicationsRouter = Router();
 
@@ -418,11 +418,58 @@ communicationsRouter.get('/notifications', (req, res) => {
 
 communicationsRouter.patch('/notifications/:id/read', (req, res) => {
   const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'ID notifikasi tidak valid.' });
+    return;
+  }
   execute('UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?', id, req.user!.id);
-  res.json({ message: 'Notifikasi ditandai sudah dibaca.' });
+  const unread = queryOne<{ count: number }>(
+    'SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND is_read = 0',
+    req.user!.id,
+  );
+  const unreadCount = unread?.count ?? 0;
+  emitToUsers([req.user!.id], 'notification:updated', {
+    action: 'read',
+    notificationId: id,
+    unreadCount,
+  });
+  res.json({ message: 'Notifikasi ditandai sudah dibaca.', unreadCount });
 });
 
 communicationsRouter.post('/notifications/read-all', (req, res) => {
   execute('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0', req.user!.id);
-  res.json({ message: 'Semua notifikasi ditandai sudah dibaca.' });
+  emitToUsers([req.user!.id], 'notification:updated', {
+    action: 'read-all',
+    unreadCount: 0,
+  });
+  res.json({ message: 'Semua notifikasi ditandai sudah dibaca.', unreadCount: 0 });
+});
+
+communicationsRouter.delete('/notifications', (req, res) => {
+  execute('DELETE FROM notifications WHERE user_id = ?', req.user!.id);
+  emitToUsers([req.user!.id], 'notification:updated', {
+    action: 'cleared',
+    unreadCount: 0,
+  });
+  res.json({ message: 'Semua notifikasi berhasil dibersihkan.', unreadCount: 0 });
+});
+
+communicationsRouter.delete('/notifications/:id', (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'ID notifikasi tidak valid.' });
+    return;
+  }
+  execute('DELETE FROM notifications WHERE id = ? AND user_id = ?', id, req.user!.id);
+  const unread = queryOne<{ count: number }>(
+    'SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND is_read = 0',
+    req.user!.id,
+  );
+  const unreadCount = unread?.count ?? 0;
+  emitToUsers([req.user!.id], 'notification:updated', {
+    action: 'deleted',
+    notificationId: id,
+    unreadCount,
+  });
+  res.json({ message: 'Notifikasi dihapus.', unreadCount });
 });

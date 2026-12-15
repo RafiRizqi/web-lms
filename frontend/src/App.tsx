@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { LoadingState } from './components/StateViews';
 import { AuthProvider, useAuth, type UserRole } from './context/AuthContext';
+import { Portal3DProvider } from './context/Portal3DContext';
 import { TimeAtmosphereProvider } from './context/TimeAtmosphereContext';
 import { AdminAcademicPage } from './pages/AdminAcademicPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
@@ -46,8 +47,9 @@ export function App() {
   return (
     <TimeAtmosphereProvider>
       <AuthProvider>
-        <BrowserRouter>
-          <Routes>
+        <Portal3DProvider>
+          <BrowserRouter>
+            <Routes>
             <Route path="/masuk" element={<LoginPage />} />
             <Route
               path="/"
@@ -114,8 +116,9 @@ export function App() {
               }
             />
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </BrowserRouter>
+            </Routes>
+          </BrowserRouter>
+        </Portal3DProvider>
       </AuthProvider>
     </TimeAtmosphereProvider>
   );

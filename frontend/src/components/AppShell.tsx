@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { usePortal3D } from '../context/Portal3DContext';
 import { TimeAtmospherePill } from '../context/TimeAtmosphereContext';
 import { apiRequest } from '../lib/api';
-import { subscribeRealtime } from '../lib/realtime';
+import { dispatchLocalRealtime, subscribeRealtime } from '../lib/realtime';
 import { formatDateTimeId, getInitials, getRoleLabel } from '../lib/format';
 import {
   BrandMark,
@@ -17,6 +18,7 @@ import {
   IconLogout,
   IconMegaphone,
   IconMenu,
+  IconTrash,
   IconUser,
   IconUsers,
 } from './Icons';
@@ -53,12 +55,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     setUnreadNotifications,
     logout,
   } = useAuth();
+  const { stageState, dashboardArriving, startLogoutWarp } = usePortal3D();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [notifLoading, setNotifLoading] = useState(false);
+  const [notifBusy, setNotifBusy] = useState(false);
+  const [notifError, setNotifError] = useState('');
   const drawerRef = useRef<HTMLDialogElement>(null);
 
   const navGroups: NavGroup[] = [
@@ -120,33 +125,127 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [setUnreadNotifications]);
 
   function openNotifications() {
+    setNotifError('');
     setNotifOpen(true);
     void loadNotifications();
   }
 
   useEffect(() => {
     if (!notifOpen) return;
-    return subscribeRealtime('notification:new', () => {
+    const unsubNew = subscribeRealtime('notification:new', () => {
       void loadNotifications();
     });
+    const unsubUpdated = subscribeRealtime('notification:updated', (payload) => {
+      const action = payload.action;
+      const nid = typeof payload.notificationId === 'number' ? payload.notificationId : null;
+      if (action === 'cleared') {
+        setNotifications([]);
+      } else if (action === 'read-all') {
+        setNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
+      } else if (action === 'deleted' && nid !== null) {
+        setNotifications((prev) => prev.filter((n) => n.id !== nid));
+      } else if (action === 'read' && nid !== null) {
+        setNotifications((prev) => prev.map((n) => (n.id === nid ? { ...n, is_read: 1 } : n)));
+      }
+    });
+    return () => {
+      unsubNew();
+      unsubUpdated();
+    };
   }, [notifOpen, loadNotifications]);
 
   async function handleNotificationClick(item: NotificationItem) {
     if (item.is_read === 0) {
-      await apiRequest(`/notifications/${item.id}/read`, { method: 'PATCH' });
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === item.id ? { ...n, is_read: 1 } : n)),
-      );
-      setUnreadNotifications(Math.max(0, unreadNotifications - 1));
+      try {
+        const res = await apiRequest<{ unreadCount?: number }>(`/notifications/${item.id}/read`, {
+          method: 'PATCH',
+        });
+        const nextUnread =
+          typeof res.unreadCount === 'number'
+            ? res.unreadCount
+            : Math.max(0, unreadNotifications - 1);
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === item.id ? { ...n, is_read: 1 } : n)),
+        );
+        setUnreadNotifications(nextUnread);
+        dispatchLocalRealtime('notification:updated', {
+          action: 'read',
+          notificationId: item.id,
+          unreadCount: nextUnread,
+        });
+      } catch {
+        // Still navigate even if marking read fails
+      }
     }
     setNotifOpen(false);
     navigate(item.link_url || '/');
   }
 
   async function handleMarkAllRead() {
-    await apiRequest('/notifications/read-all', { method: 'POST' });
-    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
-    setUnreadNotifications(0);
+    setNotifBusy(true);
+    setNotifError('');
+    try {
+      await apiRequest('/notifications/read-all', { method: 'POST' });
+      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
+      setUnreadNotifications(0);
+      dispatchLocalRealtime('notification:updated', { action: 'read-all', unreadCount: 0 });
+    } catch (err) {
+      setNotifError(err instanceof Error ? err.message : 'Gagal menandai notifikasi.');
+    } finally {
+      setNotifBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    setDrawerOpen(false);
+    const warped = startLogoutWarp();
+    if (warped) {
+      await new Promise((resolve) => window.setTimeout(resolve, 180));
+    }
+    await logout();
+    navigate('/masuk', { replace: true });
+  }
+
+  async function handleClearAllNotifications() {
+    setNotifBusy(true);
+    setNotifError('');
+    try {
+      await apiRequest('/notifications', { method: 'DELETE' });
+      setNotifications([]);
+      setUnreadNotifications(0);
+      dispatchLocalRealtime('notification:updated', { action: 'cleared', unreadCount: 0 });
+    } catch (err) {
+      setNotifError(err instanceof Error ? err.message : 'Gagal membersihkan notifikasi.');
+    } finally {
+      setNotifBusy(false);
+    }
+  }
+
+  async function handleDeleteNotification(item: NotificationItem) {
+    setNotifBusy(true);
+    setNotifError('');
+    try {
+      const res = await apiRequest<{ unreadCount?: number }>(`/notifications/${item.id}`, {
+        method: 'DELETE',
+      });
+      const nextUnread =
+        typeof res.unreadCount === 'number'
+          ? res.unreadCount
+          : item.is_read === 0
+            ? Math.max(0, unreadNotifications - 1)
+            : unreadNotifications;
+      setNotifications((prev) => prev.filter((n) => n.id !== item.id));
+      setUnreadNotifications(nextUnread);
+      dispatchLocalRealtime('notification:updated', {
+        action: 'deleted',
+        notificationId: item.id,
+        unreadCount: nextUnread,
+      });
+    } catch (err) {
+      setNotifError(err instanceof Error ? err.message : 'Gagal menghapus notifikasi.');
+    } finally {
+      setNotifBusy(false);
+    }
   }
 
   function renderNavLinks(isCompact: boolean, onSelect?: () => void) {
@@ -260,7 +359,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => {
-              void logout().then(() => navigate('/masuk'));
+              void handleLogout();
             }}
             title={collapsed ? 'Keluar' : undefined}
             aria-label={collapsed ? 'Keluar dari RafiHub' : undefined}
@@ -308,8 +407,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => {
-              setDrawerOpen(false);
-              void logout().then(() => navigate('/masuk'));
+              void handleLogout();
             }}
             className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-red-800 hover:bg-red-50"
           >
@@ -424,7 +522,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
+        <main
+          className={`mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:py-8 ${
+            dashboardArriving || stageState === 'docking' ? 'rf-depth-zoom-in' : ''
+          }`}
+        >
           {liveToast && (
             <div
               role="status"
@@ -474,16 +576,34 @@ export function AppShell({ children }: { children: ReactNode }) {
         title="Notifikasi"
       >
         <div className="space-y-3">
-          {unreadNotifications > 0 && (
-            <div className="flex justify-end">
+          {notifications.length > 0 && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {unreadNotifications > 0 && (
+                <button
+                  type="button"
+                  disabled={notifBusy}
+                  onClick={() => void handleMarkAllRead()}
+                  className="rf-btn rf-btn-secondary rf-btn-sm"
+                >
+                  Tandai semua dibaca
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => void handleMarkAllRead()}
-                className="rf-btn rf-btn-secondary rf-btn-sm"
+                disabled={notifBusy}
+                onClick={() => void handleClearAllNotifications()}
+                className="rf-btn rf-btn-danger rf-btn-sm"
               >
-                Tandai semua dibaca
+                <IconTrash size={14} />
+                <span>Bersihkan semua</span>
               </button>
             </div>
+          )}
+
+          {notifError && (
+            <p role="alert" className="text-xs font-medium" style={{ color: 'var(--red-text)' }}>
+              {notifError}
+            </p>
           )}
 
           {notifLoading ? (
@@ -495,31 +615,45 @@ export function AppShell({ children }: { children: ReactNode }) {
               Belum ada notifikasi.
             </p>
           ) : (
-            <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+            <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 overflow-hidden">
               {notifications.map((n) => (
-                <li key={n.id}>
-                  <button
-                    type="button"
-                    onClick={() => void handleNotificationClick(n)}
-                    className={`w-full px-4 py-3 text-left transition-colors hover:bg-slate-50 ${
-                      n.is_read === 0 ? 'bg-teal-50/50' : 'bg-white'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-sm font-semibold text-slate-900">{n.title}</span>
-                      {n.is_read === 0 && (
-                        <span
-                          className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: 'var(--teal)' }}
-                          aria-label="Belum dibaca"
-                        />
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                      {n.message}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">{formatDateTimeId(n.created_at)}</p>
-                  </button>
+                <li
+                  key={n.id}
+                  className={n.is_read === 0 ? '' : 'bg-white'}
+                  style={n.is_read === 0 ? { backgroundColor: 'var(--teal-tint)' } : undefined}
+                >
+                  <div className="flex items-stretch">
+                    <button
+                      type="button"
+                      onClick={() => void handleNotificationClick(n)}
+                      className="flex-1 min-w-0 px-4 py-3 text-left transition-colors hover:bg-slate-50"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-sm font-semibold text-slate-900">{n.title}</span>
+                        {n.is_read === 0 && (
+                          <span
+                            className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: 'var(--teal)' }}
+                            aria-label="Belum dibaca"
+                          />
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                        {n.message}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">{formatDateTimeId(n.created_at)}</p>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={notifBusy}
+                      onClick={() => void handleDeleteNotification(n)}
+                      aria-label={`Hapus notifikasi ${n.title}`}
+                      title="Hapus notifikasi"
+                      className="inline-flex min-w-[44px] shrink-0 items-center justify-center border-l border-slate-200 px-3 text-slate-500 transition-colors hover:bg-slate-100 hover:text-[var(--red-text)]"
+                    >
+                      <IconClose size={15} />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>

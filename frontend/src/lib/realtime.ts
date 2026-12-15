@@ -1,6 +1,7 @@
 export type RealtimeEventName =
   | 'connected'
   | 'notification:new'
+  | 'notification:updated'
   | 'attendance:updated'
   | 'assignment:updated'
   | 'material:updated'
@@ -16,6 +17,7 @@ type StatusHandler = (status: RealtimeStatus) => void;
 const EVENT_NAMES: RealtimeEventName[] = [
   'connected',
   'notification:new',
+  'notification:updated',
   'attendance:updated',
   'assignment:updated',
   'material:updated',
@@ -78,6 +80,17 @@ export function subscribeRealtime(eventName: RealtimeEventName, handler: EventHa
   return () => {
     set?.delete(handler);
   };
+}
+
+export function dispatchLocalRealtime(
+  eventName: RealtimeEventName,
+  payload: Record<string, unknown> = {},
+): void {
+  const handlers = listeners.get(eventName);
+  if (!handlers) return;
+  for (const fn of handlers) {
+    fn(payload);
+  }
 }
 
 export function connectRealtime(): void {
