@@ -320,14 +320,9 @@ export function AdminAcademicPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
-          Semester & Kelas Mata Pelajaran
-        </h1>
-        <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Atur Tahun Ajaran/Semester, buat kelas mata pelajaran dengan jadwal rutin mingguan, dan kelola daftar siswa.
-        </p>
-      </div>
+      <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
+        Semester & Kelas
+      </h1>
 
       {notice && (
         <div
@@ -349,7 +344,7 @@ export function AdminAcademicPage() {
       <section aria-labelledby="terms-heading" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="terms-heading" className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
-            Tahun Ajaran / Semester ({terms.length})
+            Semester ({terms.length})
           </h2>
           <button
             type="button"
@@ -387,7 +382,7 @@ export function AdminAcademicPage() {
                   onClick={() => void handleActivateTerm(t)}
                   className="rf-btn rf-btn-secondary rf-btn-sm mt-3 w-full"
                 >
-                  Jadikan Semester Aktif
+                  Aktifkan
                 </button>
               )}
             </div>
@@ -399,7 +394,7 @@ export function AdminAcademicPage() {
       <section aria-labelledby="admin-classes-heading" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="admin-classes-heading" className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
-            Kelas Mata Pelajaran ({classes.length})
+            Kelas ({classes.length})
           </h2>
           <button
             type="button"
@@ -408,15 +403,12 @@ export function AdminAcademicPage() {
             className="rf-btn rf-btn-primary rf-btn-sm"
           >
             <IconPlus size={15} />
-            <span>Buat Kelas Baru</span>
+            <span>Buat Kelas</span>
           </button>
         </div>
 
         {classes.length === 0 ? (
-          <EmptyState
-            title="Belum ada kelas"
-            description="Buat kelas mata pelajaran pertama dan tentukan guru pengampu beserta jadwal mingguan."
-          />
+          <EmptyState title="Belum ada kelas" />
         ) : (
           <div
             tabIndex={0}
@@ -430,10 +422,10 @@ export function AdminAcademicPage() {
                 <tr>
                   <th>Kelas</th>
                   <th>Semester</th>
-                  <th>Guru Pengampu</th>
+                  <th>Guru</th>
                   <th>Jadwal</th>
                   <th>Siswa</th>
-                  <th>Kode Kelas</th>
+                  <th>Kode</th>
                   <th>Aksi</th>
                 </tr>
               </thead>
@@ -519,7 +511,7 @@ export function AdminAcademicPage() {
       <Modal
         open={termOpen}
         onClose={() => setTermOpen(false)}
-        title="Tambah Tahun Ajaran / Semester"
+        title="Tambah Semester"
       >
         <form onSubmit={handleCreateTerm} className="space-y-4">
           <div>
@@ -571,7 +563,7 @@ export function AdminAcademicPage() {
               checked={termActive}
               onChange={(e) => setTermActive(e.target.checked)}
             />
-            <span>Langsung tetapkan sebagai semester aktif</span>
+            <span>Tetapkan sebagai semester aktif</span>
           </label>
           {termErr && (
             <p role="alert" className="text-sm font-medium" style={{ color: 'var(--red-text)' }}>
@@ -593,7 +585,7 @@ export function AdminAcademicPage() {
       <Modal
         open={classModalOpen}
         onClose={() => setClassModalOpen(false)}
-        title={editClass ? 'Ubah Kelas Mata Pelajaran' : 'Buat Kelas Mata Pelajaran'}
+        title={editClass ? 'Ubah Kelas' : 'Buat Kelas'}
         maxWidthClass="w-[min(44rem,calc(100vw-2rem))]"
       >
         <form onSubmit={handleSaveClass} className="space-y-4">
@@ -789,7 +781,7 @@ export function AdminAcademicPage() {
       <Modal
         open={enrollClass !== null}
         onClose={() => setEnrollClass(null)}
-        title="Atur Daftar Siswa Kelas"
+        title="Anggota Kelas"
         subtitle={enrollClass ? enrollClass.name : ''}
       >
         {enrollLoading ? (
@@ -843,8 +835,8 @@ export function AdminAcademicPage() {
       <Modal
         open={copyTarget !== null}
         onClose={() => setCopyTarget(null)}
-        title="Salin Daftar Siswa dari Kelas Lain"
-        subtitle={copyTarget ? `Tujuan: ${copyTarget.name}` : ''}
+        title="Salin Siswa"
+        subtitle={copyTarget ? copyTarget.name : ''}
       >
         <form onSubmit={handleCopyStudents} className="space-y-4">
           <div>

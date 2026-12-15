@@ -165,7 +165,7 @@ interface AttendanceRecapRow {
 type TabKey = 'pertemuan' | 'absensi' | 'tugas' | 'pengumuman' | 'anggota';
 
 const TABS: Array<{ key: TabKey; label: string }> = [
-  { key: 'pertemuan', label: 'Pertemuan & Materi' },
+  { key: 'pertemuan', label: 'Materi' },
   { key: 'absensi', label: 'Absensi' },
   { key: 'tugas', label: 'Tugas' },
   { key: 'pengumuman', label: 'Pengumuman' },
@@ -691,7 +691,7 @@ export function ClassDetailPage() {
       <div className="space-y-3">
         <nav aria-label="Breadcrumb" className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
           <Link to="/kelas" className="hover:underline">
-            Daftar Kelas
+            Kelas
           </Link>
           <span className="mx-1.5">/</span>
           <span className="text-slate-900">{cls.name}</span>
@@ -709,11 +709,9 @@ export function ClassDetailPage() {
               <h1 className="text-2xl font-bold tracking-tight sm:text-3xl" style={{ color: 'var(--navy)' }}>
                 {cls.name}
               </h1>
-              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                Pengampu: <strong className="text-slate-900">{cls.teacher_name}</strong> ({cls.teacher_identifier})
-              </p>
+              <p className="text-sm font-medium text-slate-700">{cls.teacher_name}</p>
               {cls.description && (
-                <p className="max-w-2xl text-sm text-slate-700">{cls.description}</p>
+                <p className="max-w-2xl text-sm text-slate-600">{cls.description}</p>
               )}
 
               {cls.schedules.length > 0 && (
@@ -733,7 +731,7 @@ export function ClassDetailPage() {
 
             <div className="flex flex-col gap-2.5 sm:items-end">
               <Link to={`/kelas/${cls.id}/nilai`} className="rf-btn rf-btn-navy rf-btn-sm">
-                Buka Rekap Nilai
+                Rekap Nilai
               </Link>
 
               {canManage && (
@@ -810,7 +808,7 @@ export function ClassDetailPage() {
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
-              Daftar Pertemuan & Materi ({data.sessions.length})
+              Pertemuan ({data.sessions.length})
             </h2>
             {canManage && (
               <button
@@ -828,14 +826,7 @@ export function ClassDetailPage() {
           </div>
 
           {data.sessions.length === 0 ? (
-            <EmptyState
-              title="Belum ada pertemuan"
-              description={
-                canManage
-                  ? 'Tambahkan pertemuan pertama untuk mulai mengunggah materi, absensi, dan tugas.'
-                  : 'Guru belum menambahkan jadwal pertemuan untuk kelas ini.'
-              }
-            />
+            <EmptyState title="Belum ada pertemuan" />
           ) : (
             <div className="space-y-4">
               {data.sessions.map((sess) => (
@@ -896,7 +887,7 @@ export function ClassDetailPage() {
                   <div className="mt-4 space-y-3">
                     {sess.materials.length === 0 ? (
                       <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                        Belum ada materi diunggah pada pertemuan ini.
+                        Belum ada materi.
                       </p>
                     ) : (
                       sess.materials.map((mat) => {
@@ -910,7 +901,7 @@ export function ClassDetailPage() {
                               <div>
                                 <h4 className="text-base font-bold text-slate-900">{mat.title}</h4>
                                 <p className="text-xs text-slate-500">
-                                  Diunggah {formatDateId(mat.created_at)} oleh {mat.author_name}
+                                  {formatDateId(mat.created_at)} · {mat.author_name}
                                 </p>
                               </div>
                               {canManage && (
@@ -960,7 +951,7 @@ export function ClassDetailPage() {
                                   className="rf-btn rf-btn-secondary rf-btn-sm"
                                 >
                                   <IconPaperclip size={15} />
-                                  <span>Unduh: {mat.file_name || 'Lampiran'}</span>
+                                  <span>{mat.file_name || 'Lampiran'}</span>
                                 </a>
                               )}
                               {mat.external_url && (
@@ -971,7 +962,7 @@ export function ClassDetailPage() {
                                   className="rf-btn rf-btn-secondary rf-btn-sm"
                                 >
                                   <IconExternalLink size={15} />
-                                  <span>Buka Tautan Materi</span>
+                                  <span>Buka Tautan</span>
                                 </a>
                               )}
                             </div>
@@ -1003,7 +994,7 @@ export function ClassDetailPage() {
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
-              Absensi Per Pertemuan
+              Absensi
             </h2>
             {canManage && (
               <a
@@ -1011,16 +1002,13 @@ export function ClassDetailPage() {
                 className="rf-btn rf-btn-secondary rf-btn-sm"
               >
                 <IconDownload size={15} />
-                <span>Ekspor Rekap Absensi (.CSV)</span>
+                <span>Ekspor CSV</span>
               </a>
             )}
           </div>
 
           {data.sessions.length === 0 ? (
-            <EmptyState
-              title="Belum ada sesi absensi"
-              description="Tambahkan pertemuan terlebih dahulu pada tab Pertemuan & Materi."
-            />
+            <EmptyState title="Belum ada sesi absensi" />
           ) : (
             <div className="rf-surface divide-y divide-slate-200">
               {data.sessions.map((sess) => {
@@ -1037,20 +1025,20 @@ export function ClassDetailPage() {
                         </span>
                         <span className="text-xs text-slate-500">{formatDateId(sess.session_date)}</span>
                         {isOpen ? (
-                          <span className="rf-badge rf-badge-hadir">Absensi Mandiri Dibuka</span>
+                          <span className="rf-badge rf-badge-hadir">Dibuka</span>
                         ) : (
-                          <span className="rf-badge rf-badge-neutral">Absensi Mandiri Ditutup</span>
+                          <span className="rf-badge rf-badge-neutral">Ditutup</span>
                         )}
                       </div>
                       <p className="mt-1 text-sm font-bold text-slate-900">{sess.title}</p>
                       {isOpen && sess.attendance_closes_at && (
                         <p className="text-xs text-slate-600">
-                          Batas waktu: {formatDateTimeId(sess.attendance_closes_at)}
+                          Batas: {formatDateTimeId(sess.attendance_closes_at)}
                         </p>
                       )}
                       {!canManage && sess.myAttendance?.note && (
                         <p className="mt-1 text-xs text-slate-600">
-                          Catatan Anda: {sess.myAttendance.note}
+                          Catatan: {sess.myAttendance.note}
                         </p>
                       )}
                     </div>
@@ -1083,7 +1071,7 @@ export function ClassDetailPage() {
                               onClick={() => void handleToggleAttendanceWindow(sess, false)}
                               className="rf-btn rf-btn-danger rf-btn-sm"
                             >
-                              Tutup Absen
+                              Tutup
                             </button>
                           ) : (
                             <button
@@ -1091,7 +1079,7 @@ export function ClassDetailPage() {
                               onClick={() => void handleToggleAttendanceWindow(sess, true, 90)}
                               className="rf-btn rf-btn-primary rf-btn-sm"
                             >
-                              Buka Absen (90 mnt)
+                              Buka (90 mnt)
                             </button>
                           )}
                           <button
@@ -1099,7 +1087,7 @@ export function ClassDetailPage() {
                             onClick={() => void openManageAttendance(sess)}
                             className="rf-btn rf-btn-secondary rf-btn-sm"
                           >
-                            Input Manual
+                            Manual
                           </button>
                         </>
                       )}
@@ -1114,7 +1102,7 @@ export function ClassDetailPage() {
           {recap.length > 0 && (
             <section className="space-y-3">
               <h3 className="text-base font-bold" style={{ color: 'var(--navy)' }}>
-                Rekap Persentase Kehadiran
+                Rekap Kehadiran
               </h3>
               <div
                 tabIndex={0}
@@ -1132,7 +1120,7 @@ export function ClassDetailPage() {
                       <th>Izin</th>
                       <th>Sakit</th>
                       <th>Alpha</th>
-                      <th>Persentase Hadir</th>
+                      <th>Kehadiran</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1154,7 +1142,7 @@ export function ClassDetailPage() {
                         <td data-label="Alpha" className="font-mono-data">
                           {row.alpha}
                         </td>
-                        <td data-label="Persentase Hadir">
+                        <td data-label="Kehadiran">
                           <span
                             className={`font-mono-data rf-badge ${
                               row.percentage >= 75 ? 'rf-badge-hadir' : 'rf-badge-izin'
@@ -1182,7 +1170,7 @@ export function ClassDetailPage() {
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
-              Tugas Kelas ({data.assignments.length})
+              Tugas ({data.assignments.length})
             </h2>
             {canManage && (
               <button
@@ -1194,20 +1182,13 @@ export function ClassDetailPage() {
                 className="rf-btn rf-btn-primary rf-btn-sm"
               >
                 <IconPlus size={16} />
-                <span>Buat Tugas Baru</span>
+                <span>Buat Tugas</span>
               </button>
             )}
           </div>
 
           {data.assignments.length === 0 ? (
-            <EmptyState
-              title="Belum ada tugas"
-              description={
-                canManage
-                  ? 'Buat tugas baru untuk mulai mengumpulkan jawaban dan menilai pekerjaan siswa.'
-                  : 'Belum ada tugas yang diberikan di kelas ini.'
-              }
-            />
+            <EmptyState title="Belum ada tugas" />
           ) : (
             <div className="space-y-4">
               {data.assignments.map((assign) => {
@@ -1224,10 +1205,10 @@ export function ClassDetailPage() {
                             </span>
                           )}
                           <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                            Tenggat: {formatDateTimeId(assign.due_at)}
+                            Batas: {formatDateTimeId(assign.due_at)}
                           </span>
                           <span className="font-mono-data text-xs text-slate-600">
-                            Skor maks {assign.max_score}
+                            Maks {assign.max_score}
                           </span>
                         </div>
                         <h3 className="text-lg font-bold text-slate-900">{assign.title}</h3>
@@ -1244,7 +1225,7 @@ export function ClassDetailPage() {
                               onClick={() => void openGradeModal(assign)}
                               className="rf-btn rf-btn-primary rf-btn-sm"
                             >
-                              Periksa & Nilai
+                              Nilai
                             </button>
                             <button
                               type="button"
@@ -1265,7 +1246,7 @@ export function ClassDetailPage() {
                           <>
                             {mySub?.score !== null && mySub?.score !== undefined ? (
                               <span className="rf-badge rf-badge-hadir font-mono-data">
-                                Nilai: {mySub.score}/{assign.max_score}
+                                Nilai {mySub.score}/{assign.max_score}
                               </span>
                             ) : mySub ? (
                               <span
@@ -1275,12 +1256,12 @@ export function ClassDetailPage() {
                                     : 'rf-badge rf-badge-sakit'
                                 }
                               >
-                                {mySub.is_late === 1 ? 'Dikumpulkan (Terlambat)' : 'Sudah Dikumpulkan'}
+                                {mySub.is_late === 1 ? 'Terlambat' : 'Dikumpulkan'}
                               </span>
                             ) : isPastDue ? (
-                              <span className="rf-badge rf-badge-alpha">Lewat Tenggat</span>
+                              <span className="rf-badge rf-badge-alpha">Lewat Batas</span>
                             ) : (
-                              <span className="rf-badge rf-badge-neutral">Belum Dikumpulkan</span>
+                              <span className="rf-badge rf-badge-neutral">Belum Kumpul</span>
                             )}
 
                             {(!mySub || mySub.score === null) && (
@@ -1289,7 +1270,7 @@ export function ClassDetailPage() {
                                 onClick={() => openStudentSubmitModal(assign)}
                                 className="rf-btn rf-btn-primary rf-btn-sm"
                               >
-                                {mySub ? 'Perbarui Jawaban' : 'Kumpulkan Tugas'}
+                                {mySub ? 'Ubah Jawaban' : 'Kumpulkan'}
                               </button>
                             )}
                           </>
@@ -1312,7 +1293,7 @@ export function ClassDetailPage() {
                           className="rf-btn rf-btn-secondary rf-btn-sm"
                         >
                           <IconPaperclip size={15} />
-                          <span>Lampiran Soal: {assign.attachment_name}</span>
+                          <span>{assign.attachment_name}</span>
                         </a>
                       </div>
                     )}
@@ -1321,7 +1302,7 @@ export function ClassDetailPage() {
                     {!canManage && mySub && (
                       <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm space-y-1.5">
                         <p className="text-xs font-semibold text-slate-600">
-                          Jawaban Anda (dikirim {formatDateTimeId(mySub.submitted_at)}):
+                          Jawaban · {formatDateTimeId(mySub.submitted_at)}
                         </p>
                         {mySub.text_answer && (
                           <p className="whitespace-pre-wrap text-slate-800">{mySub.text_answer}</p>
@@ -1348,13 +1329,13 @@ export function ClassDetailPage() {
                               style={{ color: 'var(--navy)' }}
                             >
                               <IconPaperclip size={14} />
-                              <span>File: {mySub.file_name}</span>
+                              <span>{mySub.file_name}</span>
                             </a>
                           )}
                         </div>
                         {mySub.feedback && (
                           <div className="mt-2 rounded-md border border-teal-200 bg-teal-50/70 px-3 py-2 text-xs text-slate-800">
-                            <strong className="text-[#0f766e]">Umpan balik Guru:</strong> {mySub.feedback}
+                            <strong className="text-[#0f766e]">Catatan Guru:</strong> {mySub.feedback}
                           </div>
                         )}
                       </div>
@@ -1383,7 +1364,7 @@ export function ClassDetailPage() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
-              Pengumuman Kelas ({data.announcements.length})
+              Pengumuman ({data.announcements.length})
             </h2>
             {canManage && (
               <button
@@ -1395,16 +1376,13 @@ export function ClassDetailPage() {
                 className="rf-btn rf-btn-primary rf-btn-sm"
               >
                 <IconPlus size={16} />
-                <span>Tulis Pengumuman</span>
+                <span>Buat Pengumuman</span>
               </button>
             )}
           </div>
 
           {data.announcements.length === 0 ? (
-            <EmptyState
-              title="Belum ada pengumuman di kelas ini"
-              description="Guru dapat menerbitkan pengumuman kelas untuk informasi tugas, jadwal, atau catatan penting."
-            />
+            <EmptyState title="Belum ada pengumuman" />
           ) : (
             <div className="space-y-3">
               {data.announcements.map((ann) => (
@@ -1413,7 +1391,7 @@ export function ClassDetailPage() {
                   <h3 className="mt-1 text-base font-bold text-slate-900">{ann.title}</h3>
                   <p className="mt-2 whitespace-pre-wrap text-sm text-slate-800">{ann.body}</p>
                   <p className="mt-2.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    Oleh {ann.author_name}
+                    {ann.author_name}
                   </p>
                 </article>
               ))}
@@ -1430,13 +1408,10 @@ export function ClassDetailPage() {
       >
         <div className="space-y-4">
           <h2 className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
-            Daftar Siswa Terdaftar ({data.students.length})
+            Siswa ({data.students.length})
           </h2>
           {data.students.length === 0 ? (
-            <EmptyState
-              title="Belum ada siswa terdaftar"
-              description="Admin dapat mendaftarkan siswa ke kelas ini, atau bagikan Kode Kelas agar siswa dapat bergabung mandiri."
-            />
+            <EmptyState title="Belum ada siswa" />
           ) : (
             <div
               tabIndex={0}
@@ -1476,8 +1451,7 @@ export function ClassDetailPage() {
       <Modal
         open={sessionModalOpen}
         onClose={() => setSessionModalOpen(false)}
-        title="Tambah Pertemuan Baru"
-        subtitle={`Kelas ${cls.name}`}
+        title="Tambah Pertemuan"
       >
         <form onSubmit={handleCreateSession} className="space-y-4">
           <div>
@@ -1541,13 +1515,12 @@ export function ClassDetailPage() {
       <Modal
         open={matSessionId !== null}
         onClose={() => setMatSessionId(null)}
-        title="Tambah Materi Pembelajaran"
-        subtitle="Tambahkan teks catatan, dokumen (PDF/DOCX/PPTX/gambar), atau tautan YouTube/Drive."
+        title="Tambah Materi"
       >
         <form onSubmit={handleCreateMaterial} className="space-y-4">
           <div>
             <label htmlFor="mat-title" className="mb-1.5 block text-sm font-semibold text-slate-800">
-              Judul Materi <span aria-hidden="true" className="text-red-700">*</span>
+              Judul <span aria-hidden="true" className="text-red-700">*</span>
             </label>
             <input
               id="mat-title"
@@ -1562,33 +1535,33 @@ export function ClassDetailPage() {
           </div>
           <div>
             <label htmlFor="mat-content" className="mb-1.5 block text-sm font-semibold text-slate-800">
-              Catatan / Isi Materi
+              Catatan
             </label>
             <textarea
               id="mat-content"
               value={matContent}
               onChange={(e) => setMatContent(e.target.value)}
-              placeholder="Tulis penjelasan atau poin penting materi..."
+              placeholder="Catatan materi..."
               className="w-full"
               rows={4}
             />
           </div>
           <div>
             <label htmlFor="mat-url" className="mb-1.5 block text-sm font-semibold text-slate-800">
-              Tautan Eksternal / YouTube / Google Drive (Opsional)
+              Tautan (Opsional)
             </label>
             <input
               id="mat-url"
               type="url"
               value={matUrl}
               onChange={(e) => setMatUrl(e.target.value)}
-              placeholder="https://www.youtube.com/watch?v=..."
+              placeholder="https://..."
               className="w-full"
             />
           </div>
           <div>
             <label htmlFor="mat-file" className="mb-1.5 block text-sm font-semibold text-slate-800">
-              Unggah File Dokumen / Gambar (Maks 10 MB)
+              File (Maks 10 MB)
             </label>
             <input
               id="mat-file"
@@ -1618,7 +1591,7 @@ export function ClassDetailPage() {
       <Modal
         open={selfAttSession !== null}
         onClose={() => setSelfAttSession(null)}
-        title="Absensi Mandiri"
+        title="Absensi"
         subtitle={
           selfAttSession
             ? `Pertemuan ${selfAttSession.meeting_number}: ${selfAttSession.title}`
@@ -1697,7 +1670,7 @@ export function ClassDetailPage() {
       <Modal
         open={manageAttSession !== null}
         onClose={() => setManageAttSession(null)}
-        title="Input & Tinjau Absensi Manual"
+        title="Absensi Manual"
         subtitle={
           manageAttSession
             ? `Pertemuan ${manageAttSession.meeting_number}: ${manageAttSession.title}`
@@ -1823,8 +1796,7 @@ export function ClassDetailPage() {
       <Modal
         open={assignModalOpen}
         onClose={() => setAssignModalOpen(false)}
-        title="Buat Tugas Baru"
-        subtitle="Siswa di kelas ini akan menerima notifikasi tugas baru secara otomatis."
+        title="Buat Tugas"
       >
         <form onSubmit={handleCreateAssignment} className="space-y-4">
           <div>
@@ -1938,7 +1910,7 @@ export function ClassDetailPage() {
         open={submitTarget !== null}
         onClose={() => setSubmitTarget(null)}
         title="Kumpulkan Tugas"
-        subtitle={submitTarget ? `${submitTarget.title} (Tenggat: ${formatDateTimeId(submitTarget.due_at)})` : ''}
+        subtitle={submitTarget ? submitTarget.title : ''}
       >
         <form onSubmit={handleStudentSubmit} className="space-y-4">
           {submitTarget && new Date(submitTarget.due_at).getTime() < Date.now() && (
@@ -1950,7 +1922,7 @@ export function ClassDetailPage() {
                 color: 'var(--amber-text)',
               }}
             >
-              Batas waktu tugas telah lewat. Anda tetap dapat mengumpulkan jawaban dan sistem akan menandainya sebagai Terlambat.
+              Batas waktu lewat. Kiriman akan ditandai Terlambat.
             </p>
           )}
           <div>
@@ -2016,8 +1988,8 @@ export function ClassDetailPage() {
       <Modal
         open={gradeTarget !== null}
         onClose={() => setGradeTarget(null)}
-        title="Periksa & Nilai Pengumpulan"
-        subtitle={gradeTarget ? `${gradeTarget.title} (Skor maks ${gradeTarget.max_score})` : ''}
+        title="Penilaian"
+        subtitle={gradeTarget ? `${gradeTarget.title} · Maks ${gradeTarget.max_score}` : ''}
         maxWidthClass="w-[min(50rem,calc(100vw-2rem))]"
       >
         {gradeLoading ? (
@@ -2175,8 +2147,7 @@ export function ClassDetailPage() {
       <Modal
         open={annModalOpen}
         onClose={() => setAnnModalOpen(false)}
-        title="Tulis Pengumuman Kelas"
-        subtitle={`Seluruh siswa pada kelas ${cls.name} akan menerima notifikasi.`}
+        title="Pengumuman Kelas"
       >
         <form onSubmit={handleCreateClassAnnouncement} className="space-y-4">
           <div>

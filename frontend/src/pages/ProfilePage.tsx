@@ -65,14 +65,9 @@ export function ProfilePage() {
 
   return (
     <div className="max-w-3xl space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
-          Profil & Keamanan Akun
-        </h1>
-        <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Kelola informasi kontak opsional dan perbarui kata sandi akun RafiHub Anda.
-        </p>
-      </div>
+      <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
+        Profil
+      </h1>
 
       {/* Identity Summary */}
       <section className="rf-surface p-6">
@@ -119,7 +114,7 @@ export function ProfilePage() {
             </p>
           )}
           <button type="submit" disabled={savingProfile} className="rf-btn rf-btn-primary">
-            {savingProfile ? 'Menyimpan...' : 'Simpan Profil'}
+            {savingProfile ? 'Menyimpan...' : 'Simpan'}
           </button>
         </form>
       </section>
@@ -129,9 +124,6 @@ export function ProfilePage() {
         <h2 className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
           Ganti Kata Sandi
         </h2>
-        <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Gunakan kata sandi baru minimal 6 karakter. Jika lupa kata sandi lama, hubungi Admin sekolah.
-        </p>
 
         <form onSubmit={handleChangePassword} className="mt-5 max-w-md space-y-4">
           <div>
@@ -159,6 +151,7 @@ export function ProfilePage() {
               onChange={(e) => setNewPassword(e.target.value)}
               autoComplete="new-password"
               minLength={6}
+              placeholder="Minimal 6 karakter"
               className="w-full"
               required
             />
@@ -174,6 +167,7 @@ export function ProfilePage() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               autoComplete="new-password"
               minLength={6}
+              placeholder="Minimal 6 karakter"
               className="w-full"
               required
             />
@@ -190,7 +184,7 @@ export function ProfilePage() {
             </p>
           )}
           <button type="submit" disabled={savingPw} className="rf-btn rf-btn-navy">
-            {savingPw ? 'Memperbarui...' : 'Perbarui Kata Sandi'}
+            {savingPw ? 'Memperbarui...' : 'Ganti Kata Sandi'}
           </button>
         </form>
       </section>

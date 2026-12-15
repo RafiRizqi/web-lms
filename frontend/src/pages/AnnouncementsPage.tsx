@@ -127,14 +127,9 @@ export function AnnouncementsPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
-            Pengumuman
-          </h1>
-          <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Informasi resmi sekolah dan pengumuman dari setiap kelas Anda.
-          </p>
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
+          Pengumuman
+        </h1>
 
         {canCreate && (
           <button
@@ -178,10 +173,7 @@ export function AnnouncementsPage() {
       ) : error ? (
         <ErrorState message={error} onRetry={loadData} />
       ) : visibleItems.length === 0 ? (
-        <EmptyState
-          title="Belum ada pengumuman"
-          description="Pengumuman sekolah atau kelas yang diterbitkan akan muncul di halaman ini."
-        />
+        <EmptyState title="Belum ada pengumuman" />
       ) : (
         <div className="space-y-4">
           {visibleItems.map((ann) => {
@@ -197,7 +189,7 @@ export function AnnouncementsPage() {
                           : 'rf-badge rf-badge-neutral'
                       }
                     >
-                      {ann.scope === 'school' ? 'Pengumuman Sekolah' : ann.class_name || 'Kelas'}
+                      {ann.scope === 'school' ? 'Sekolah' : ann.class_name || 'Kelas'}
                     </span>
                     <span className="text-xs text-slate-500">{formatDateTimeId(ann.created_at)}</span>
                   </div>
@@ -219,7 +211,7 @@ export function AnnouncementsPage() {
                   {ann.body}
                 </p>
                 <p className="mt-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  Diterbitkan oleh {ann.author_name} ({getRoleLabel(ann.author_role)})
+                  {ann.author_name} · {getRoleLabel(ann.author_role)}
                 </p>
               </article>
             );
@@ -230,8 +222,7 @@ export function AnnouncementsPage() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Buat Pengumuman Baru"
-        subtitle="Pengumuman yang diterbitkan otomatis mengirimkan notifikasi ke penerima."
+        title="Buat Pengumuman"
       >
         <form onSubmit={handleCreate} className="space-y-4">
           {user?.role === 'admin' && (

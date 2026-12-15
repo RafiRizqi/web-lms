@@ -231,14 +231,9 @@ export function AdminUsersPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
-            Kelola Pengguna
-          </h1>
-          <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Tambah akun Admin, Guru, dan Siswa secara satuan atau impor massal CSV, serta reset kata sandi.
-          </p>
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
+          Pengguna
+        </h1>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -289,13 +284,13 @@ export function AdminUsersPage() {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari NIS/NIP, nama lengkap, atau email..."
+              placeholder="Cari NIS/NIP, nama, atau email..."
               className="w-full"
             />
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter peran">
             {[
-              { value: '', label: 'Semua Peran' },
+              { value: '', label: 'Semua' },
               { value: 'student', label: 'Siswa' },
               { value: 'teacher', label: 'Guru' },
               { value: 'admin', label: 'Admin' },
@@ -321,10 +316,7 @@ export function AdminUsersPage() {
       ) : error ? (
         <ErrorState message={error} onRetry={loadUsers} />
       ) : users.length === 0 ? (
-        <EmptyState
-          title="Pengguna tidak ditemukan"
-          description="Coba ubah filter peran atau kata kunci pencarian Anda."
-        />
+        <EmptyState title="Pengguna tidak ditemukan" />
       ) : (
         <div
           tabIndex={0}
@@ -336,8 +328,8 @@ export function AdminUsersPage() {
             <caption>Daftar seluruh akun pengguna RafiHub</caption>
             <thead>
               <tr>
-                <th>Nama Lengkap</th>
-                <th>NIS / NIP / Username</th>
+                <th>Nama</th>
+                <th>ID</th>
                 <th>Peran</th>
                 <th>Email</th>
                 <th>Status</th>
@@ -418,8 +410,7 @@ export function AdminUsersPage() {
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editUser ? 'Ubah Data Akun' : 'Tambah Akun Baru'}
-        subtitle="Email bersifat opsional; pengguna masuk memakai NIS/NIP atau username."
+        title={editUser ? 'Ubah Akun' : 'Tambah Akun'}
       >
         <form onSubmit={handleSaveUser} className="space-y-4">
           <div>
@@ -528,7 +519,7 @@ export function AdminUsersPage() {
       <Modal
         open={resetTarget !== null}
         onClose={() => setResetTarget(null)}
-        title="Reset Kata Sandi Pengguna"
+        title="Reset Kata Sandi"
         subtitle={resetTarget ? `${resetTarget.full_name} (${resetTarget.identifier})` : ''}
       >
         <form onSubmit={handleResetPassword} className="space-y-4">
@@ -568,12 +559,11 @@ export function AdminUsersPage() {
       <Modal
         open={csvOpen}
         onClose={() => setCsvOpen(false)}
-        title="Impor Akun Massal via CSV"
-        subtitle="Kolom wajib: identifier, full_name, role (siswa/guru/admin), password. Kolom email opsional."
+        title="Impor CSV"
+        subtitle="Format: identifier, full_name, role, password, email (opsional)"
       >
         <form onSubmit={handleImportCsv} className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3.5 py-2.5">
-            <span className="text-xs text-slate-700">Butuh contoh format CSV yang siap diisi?</span>
+          <div className="flex justify-end">
             <button
               type="button"
               onClick={downloadTemplate}

@@ -64,7 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       label: 'Utama',
       items: [
         { to: '/', label: 'Beranda', icon: <IconHome />, end: true },
-        { to: '/kelas', label: 'Daftar Kelas', icon: <IconBook /> },
+        { to: '/kelas', label: 'Kelas', icon: <IconBook /> },
         { to: '/pengumuman', label: 'Pengumuman', icon: <IconMegaphone /> },
       ],
     },
@@ -73,15 +73,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           {
             label: 'Administrasi',
             items: [
-              { to: '/admin/pengguna', label: 'Kelola Pengguna', icon: <IconUsers /> },
-              { to: '/admin/akademik', label: 'Semester & Kelas', icon: <IconCalendar /> },
+              { to: '/admin/pengguna', label: 'Pengguna', icon: <IconUsers /> },
+              { to: '/admin/akademik', label: 'Akademik', icon: <IconCalendar /> },
             ],
           },
         ]
       : []),
     {
       label: 'Akun',
-      items: [{ to: '/profil', label: 'Profil & Sandi', icon: <IconUser /> }],
+      items: [{ to: '/profil', label: 'Profil', icon: <IconUser /> }],
     },
   ];
 
@@ -149,17 +149,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   function renderNavLinks(isCompact: boolean, onSelect?: () => void) {
     return (
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-        {navGroups.map((group) => (
-          <div key={group.label}>
-            {!isCompact && (
-              <p
-                className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {group.label}
-              </p>
-            )}
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-3">
+        {navGroups.map((group, groupIdx) => (
+          <div
+            key={group.label}
+            className={groupIdx > 0 ? 'border-t pt-3' : ''}
+            style={groupIdx > 0 ? { borderColor: 'var(--border-default)' } : undefined}
+          >
             <ul className="space-y-1">
               {group.items.map((item) => (
                 <li key={item.to}>
@@ -339,12 +335,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             </div>
             <div className="flex items-center gap-3 min-w-0">
-              <p
-                className="hidden lg:block truncate text-sm font-medium"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                Portal Pembelajaran Kelas RafiLabs
-              </p>
               <span
                 role="status"
                 aria-live="polite"
@@ -418,7 +408,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {user.fullName}
                   </div>
                   <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    {getRoleLabel(user.role)} ({user.identifier})
+                    {getRoleLabel(user.role)}
                   </div>
                 </div>
               </Link>
@@ -467,13 +457,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
           {children}
         </main>
-
-        <footer
-          className="border-t bg-white px-4 py-3 text-center text-xs sm:px-6"
-          style={{ borderColor: 'var(--border-default)', color: 'var(--text-secondary)' }}
-        >
-          RafiHub oleh RafiLabs. Platform pembelajaran kelas & manajemen akademik.
-        </footer>
       </div>
 
       {/* Notifications Modal */}
@@ -481,7 +464,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         open={notifOpen}
         onClose={() => setNotifOpen(false)}
         title="Notifikasi"
-        subtitle="Pembaruan tugas, absensi, nilai, dan pengumuman Anda."
       >
         <div className="space-y-3">
           {unreadNotifications > 0 && (
@@ -491,7 +473,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={() => void handleMarkAllRead()}
                 className="rf-btn rf-btn-secondary rf-btn-sm"
               >
-                Tandai Semua Sudah Dibaca
+                Tandai semua dibaca
               </button>
             </div>
           )}
@@ -502,7 +484,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </p>
           ) : notifications.length === 0 ? (
             <p className="py-6 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-              Belum ada notifikasi baru saat ini.
+              Belum ada notifikasi.
             </p>
           ) : (
             <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">

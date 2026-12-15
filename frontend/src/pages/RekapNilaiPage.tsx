@@ -73,7 +73,7 @@ export function RekapNilaiPage() {
     <div className="space-y-6">
       <nav aria-label="Breadcrumb" className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
         <Link to="/kelas" className="hover:underline">
-          Daftar Kelas
+          Kelas
         </Link>
         <span className="mx-1.5">/</span>
         <Link to={`/kelas/${data.class.id}`} className="hover:underline">
@@ -89,18 +89,13 @@ export function RekapNilaiPage() {
             {data.class.subject}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
-            Rekap Nilai: {data.class.name}
+            Rekap Nilai · {data.class.name}
           </h1>
-          <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {user?.role === 'student'
-              ? 'Ringkasan seluruh nilai tugas dan catatan evaluasi Anda di kelas ini.'
-              : 'Matriks nilai seluruh siswa per tugas, lengkap dengan rata-rata dan ekspor CSV.'}
-          </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <Link to={`/kelas/${data.class.id}`} className="rf-btn rf-btn-secondary rf-btn-sm">
-            Kembali ke Kelas
+            Kembali
           </Link>
           {user?.role !== 'student' && (
             <a
@@ -108,7 +103,7 @@ export function RekapNilaiPage() {
               className="rf-btn rf-btn-primary rf-btn-sm"
             >
               <IconDownload size={16} />
-              <span>Ekspor Rekap Nilai (.CSV)</span>
+              <span>Ekspor CSV</span>
             </a>
           )}
         </div>
@@ -116,19 +111,15 @@ export function RekapNilaiPage() {
 
       {data.assignments.length === 0 ? (
         <EmptyState
-          title="Belum ada tugas untuk dinilai"
-          description="Rekap nilai akan otomatis terisi setelah Guru membuat tugas dan menilai pengumpulan siswa."
+          title="Belum ada tugas"
           action={
             <Link to={`/kelas/${data.class.id}?tab=tugas`} className="rf-btn rf-btn-primary">
-              Buka Tab Tugas
+              Buka Tugas
             </Link>
           }
         />
       ) : data.rows.length === 0 ? (
-        <EmptyState
-          title="Belum ada siswa terdaftar"
-          description="Tambahkan siswa ke kelas ini agar matriks nilai dapat ditampilkan."
-        />
+        <EmptyState title="Belum ada siswa" />
       ) : (
         <div
           tabIndex={0}

@@ -92,18 +92,9 @@ export function ClassesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
-            Daftar Kelas
-          </h1>
-          <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {user?.role === 'student'
-              ? 'Pilih kelas untuk membuka materi, mengisi absensi, dan mengumpulkan tugas.'
-              : user?.role === 'teacher'
-                ? 'Daftar kelas mata pelajaran yang Anda ampu.'
-                : 'Seluruh kelas aktif dan arsip lintas semester.'}
-          </p>
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
+          Kelas
+        </h1>
 
         <div className="flex flex-wrap gap-2">
           {user?.role === 'student' && (
@@ -117,7 +108,7 @@ export function ClassesPage() {
               className="rf-btn rf-btn-primary"
             >
               <IconPlus size={16} />
-              <span>Gabung via Kode</span>
+              <span>Gabung Kelas</span>
             </button>
           )}
           {user?.role === 'admin' && (
@@ -131,14 +122,14 @@ export function ClassesPage() {
       <search>
         <form onSubmit={(e) => e.preventDefault()} className="max-w-md">
           <label htmlFor="class-search" className="visually-hidden">
-            Cari nama kelas, mata pelajaran, atau guru
+            Cari kelas, mapel, atau guru
           </label>
           <input
             id="class-search"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari nama kelas, mata pelajaran, atau guru..."
+            placeholder="Cari kelas, mapel, atau guru..."
             className="w-full"
           />
         </form>
@@ -151,15 +142,10 @@ export function ClassesPage() {
       ) : filtered.length === 0 ? (
         <EmptyState
           title={query ? 'Kelas tidak ditemukan' : 'Belum ada kelas'}
-          description={
-            query
-              ? `Tidak ada kelas yang cocok dengan kata kunci "${query}".`
-              : 'Belum ada kelas yang tersedia untuk akun Anda.'
-          }
           action={
             query ? (
               <button type="button" onClick={() => setQuery('')} className="rf-btn rf-btn-secondary">
-                Hapus Pencarian
+                Reset Pencarian
               </button>
             ) : undefined
           }
@@ -181,11 +167,8 @@ export function ClassesPage() {
                   </Link>
                 </h2>
                 <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                  Pengampu: {cls.teacher_name}
+                  {cls.teacher_name}
                 </p>
-                {cls.description && (
-                  <p className="mt-2 line-clamp-2 text-sm text-slate-600">{cls.description}</p>
-                )}
 
                 {cls.schedules.length > 0 && (
                   <ul className="mt-3 flex flex-wrap gap-2">
@@ -215,7 +198,7 @@ export function ClassesPage() {
                     Rekap Nilai
                   </Link>
                   <Link to={`/kelas/${cls.id}`} className="rf-btn rf-btn-primary rf-btn-sm">
-                    Buka Kelas
+                    Buka
                   </Link>
                 </div>
               </div>
@@ -227,8 +210,7 @@ export function ClassesPage() {
       <Modal
         open={joinOpen}
         onClose={() => setJoinOpen(false)}
-        title="Gabung Kelas via Kode"
-        subtitle="Masukkan Kode Kelas dari Guru Anda untuk langsung masuk ke kelas."
+        title="Gabung Kelas"
       >
         <form onSubmit={handleJoin} className="space-y-4">
           <div>

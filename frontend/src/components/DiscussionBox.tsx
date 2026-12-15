@@ -165,7 +165,7 @@ export function DiscussionBox({
         <div className="mt-3 space-y-3">
           {loading && (
             <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Memuat komentar diskusi...
+              Memuat...
             </p>
           )}
           {error && (
@@ -176,7 +176,7 @@ export function DiscussionBox({
 
           {!loading && comments.length === 0 && (
             <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Belum ada pertanyaan atau komentar. Tulis pesan pertama di bawah ini.
+              Belum ada komentar.
             </p>
           )}
 
@@ -235,7 +235,7 @@ export function DiscussionBox({
               type="text"
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="Tulis pertanyaan atau tanggapan..."
+              placeholder="Tulis komentar..."
               className="w-full flex-1"
               maxLength={4000}
               required

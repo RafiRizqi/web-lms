@@ -182,19 +182,11 @@ export function DashboardPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium" style={{ color: 'var(--teal)' }}>
-            {data.activeTerm ? `Semester Aktif: ${data.activeTerm.name}` : 'Belum ada semester aktif'}
+            {data.activeTerm ? data.activeTerm.name : 'Belum ada semester aktif'}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl" style={{ color: 'var(--navy)' }}>
             Halo, {user?.fullName}
           </h1>
-          <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {user?.role === 'student' &&
-              'Periksa sesi absensi yang sedang dibuka, tenggat tugas, dan jadwal kelas pekan ini.'}
-            {user?.role === 'teacher' &&
-              'Pantau jadwal mengajar, sesi absensi aktif, dan antrean tugas siswa yang perlu dinilai.'}
-            {user?.role === 'admin' &&
-              'Kelola akun pengguna, tahun ajaran, pembagian kelas, dan pengumuman sekolah.'}
-          </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -209,16 +201,16 @@ export function DashboardPage() {
               className="rf-btn rf-btn-primary"
             >
               <IconPlus size={16} />
-              <span>Gabung Kelas via Kode</span>
+              <span>Gabung Kelas</span>
             </button>
           )}
           {user?.role === 'admin' && (
             <>
               <Link to="/admin/pengguna" className="rf-btn rf-btn-secondary">
-                Kelola Pengguna
+                Pengguna
               </Link>
               <Link to="/admin/akademik" className="rf-btn rf-btn-primary">
-                Kelola Semester & Kelas
+                Semester & Kelas
               </Link>
             </>
           )}
@@ -230,16 +222,16 @@ export function DashboardPage() {
         <section aria-labelledby="admin-overview-heading" className="rf-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200">
             <h2 id="admin-overview-heading" className="text-base font-bold" style={{ color: 'var(--navy)' }}>
-              Ringkasan Data Sekolah Saat Ini
+              Ringkasan
             </h2>
             <Link to="/pengumuman" className="text-sm font-semibold underline" style={{ color: 'var(--teal)' }}>
-              Terbitkan Pengumuman Sekolah
+              Buat Pengumuman
             </Link>
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
             <div>
               <dt className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                Siswa Aktif
+                Siswa
               </dt>
               <dd className="font-mono-data mt-1 text-2xl font-bold" style={{ color: 'var(--navy)' }}>
                 {data.adminSummary.total_students}
@@ -247,7 +239,7 @@ export function DashboardPage() {
             </div>
             <div>
               <dt className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                Guru Aktif
+                Guru
               </dt>
               <dd className="font-mono-data mt-1 text-2xl font-bold" style={{ color: 'var(--navy)' }}>
                 {data.adminSummary.total_teachers}
@@ -255,7 +247,7 @@ export function DashboardPage() {
             </div>
             <div>
               <dt className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                Kelas Terdaftar
+                Kelas
               </dt>
               <dd className="font-mono-data mt-1 text-2xl font-bold" style={{ color: 'var(--navy)' }}>
                 {data.adminSummary.total_classes}
@@ -263,7 +255,7 @@ export function DashboardPage() {
             </div>
             <div>
               <dt className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                Tahun Ajaran
+                Semester
               </dt>
               <dd className="font-mono-data mt-1 text-2xl font-bold" style={{ color: 'var(--navy)' }}>
                 {data.adminSummary.total_terms}
@@ -285,7 +277,7 @@ export function DashboardPage() {
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="open-attendance-heading" className="text-base font-bold" style={{ color: 'var(--teal)' }}>
-              Sesi Absensi Sedang Dibuka ({data.openAttendanceSessions.length})
+              Absensi Dibuka ({data.openAttendanceSessions.length})
             </h2>
           </div>
           <ul className="mt-3 divide-y divide-teal-200/70">
@@ -296,12 +288,12 @@ export function DashboardPage() {
               >
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-slate-900">
-                    {sess.class_name} - Pertemuan {sess.meeting_number}: {sess.title}
+                    {sess.class_name} · Pertemuan {sess.meeting_number}: {sess.title}
                   </p>
                   <p className="mt-0.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
                     {sess.attendance_closes_at
-                      ? `Ditutup pada ${formatDateTimeId(sess.attendance_closes_at)}`
-                      : `Tanggal ${formatDateId(sess.session_date)}`}
+                      ? `Ditutup ${formatDateTimeId(sess.attendance_closes_at)}`
+                      : formatDateId(sess.session_date)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2.5">
@@ -316,19 +308,19 @@ export function DashboardPage() {
                         to={`/kelas/${sess.class_id}?tab=absensi`}
                         className="rf-btn rf-btn-primary rf-btn-sm"
                       >
-                        {sess.my_status ? 'Lihat Absensi' : 'Isi Absensi Sekarang'}
+                        {sess.my_status ? 'Lihat' : 'Isi Absensi'}
                       </Link>
                     </>
                   ) : (
                     <>
                       <span className="font-mono-data text-xs font-semibold text-slate-700">
-                        {sess.marked_count ?? 0}/{sess.total_students ?? 0} siswa tercatat
+                        {sess.marked_count ?? 0}/{sess.total_students ?? 0} siswa
                       </span>
                       <Link
                         to={`/kelas/${sess.class_id}?tab=absensi`}
                         className="rf-btn rf-btn-navy rf-btn-sm"
                       >
-                        Kelola Absensi
+                        Kelola
                       </Link>
                     </>
                   )}
@@ -345,25 +337,17 @@ export function DashboardPage() {
         <div className="space-y-8 lg:col-span-7">
           {/* Weekly Schedule */}
           <section aria-labelledby="schedule-heading" className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2
-                id="schedule-heading"
-                className="flex items-center gap-2 text-lg font-bold"
-                style={{ color: 'var(--navy)' }}
-              >
-                <IconCalendar size={18} />
-                <span>Jadwal Kelas Mingguan</span>
-              </h2>
-              <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                Hari ini: {DAY_NAMES[today]}
-              </span>
-            </div>
+            <h2
+              id="schedule-heading"
+              className="flex items-center gap-2 text-lg font-bold"
+              style={{ color: 'var(--navy)' }}
+            >
+              <IconCalendar size={18} />
+              <span>Jadwal Mingguan</span>
+            </h2>
 
             {activeDays.length === 0 ? (
-              <EmptyState
-                title="Belum ada jadwal mingguan"
-                description="Jadwal akan tampil di sini setelah kelas Anda memiliki jam pelajaran rutin."
-              />
+              <EmptyState title="Belum ada jadwal" />
             ) : (
               <div className="rf-surface divide-y divide-slate-200">
                 {activeDays.map((day) => {
@@ -421,20 +405,22 @@ export function DashboardPage() {
           <section aria-labelledby="classes-heading" className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 id="classes-heading" className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
-                Kelas Aktif ({data.classes.length})
+                Kelas ({data.classes.length})
               </h2>
               <Link to="/kelas" className="text-sm font-semibold hover:underline" style={{ color: 'var(--teal)' }}>
-                Lihat semua
+                Semua
               </Link>
             </div>
 
             {data.classes.length === 0 ? (
               <EmptyState
-                title="Belum ada kelas yang diikuti"
+                title="Belum ada kelas"
                 description={
                   user?.role === 'student'
-                    ? 'Masukkan Kode Kelas dari Guru Anda atau tunggu Admin mendaftarkan Anda ke kelas.'
-                    : 'Tambahkan kelas baru melalui menu Administrasi agar pembelajaran dapat dimulai.'
+                    ? 'Gabung menggunakan kode dari guru.'
+                    : user?.role === 'admin'
+                      ? 'Buat kelas di menu Akademik.'
+                      : undefined
                 }
               />
             ) : (
@@ -455,7 +441,7 @@ export function DashboardPage() {
                       {cls.name}
                     </h3>
                     <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                      Pengampu: {cls.teacher_name}
+                      {cls.teacher_name}
                     </p>
                     <div
                       className="mt-3 flex items-center justify-between border-t pt-2.5 text-xs"
@@ -476,13 +462,10 @@ export function DashboardPage() {
           {user?.role === 'student' && (
             <section aria-labelledby="student-tasks-heading" className="space-y-3">
               <h2 id="student-tasks-heading" className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
-                Tugas Anda
+                Tugas
               </h2>
               {data.upcomingAssignments.length === 0 ? (
-                <EmptyState
-                  title="Belum ada tugas"
-                  description="Tugas dari kelas yang Anda ikuti akan muncul di daftar ini."
-                />
+                <EmptyState title="Belum ada tugas" />
               ) : (
                 <ul className="rf-surface divide-y divide-slate-200">
                   {data.upcomingAssignments.map((task) => {
@@ -506,7 +489,7 @@ export function DashboardPage() {
                                 task.is_late ? 'rf-badge rf-badge-izin' : 'rf-badge rf-badge-sakit'
                               }
                             >
-                              {task.is_late ? 'Dikumpulkan (Terlambat)' : 'Sudah Dikumpulkan'}
+                              {task.is_late ? 'Terlambat' : 'Dikumpulkan'}
                             </span>
                           ) : isOverdue ? (
                             <span className="rf-badge rf-badge-alpha">Lewat Batas</span>
@@ -515,7 +498,7 @@ export function DashboardPage() {
                           )}
                         </div>
                         <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                          {task.class_name} | Tenggat: {formatDateTimeId(task.due_at)}
+                          {task.class_name} · Batas {formatDateTimeId(task.due_at)}
                         </p>
                       </li>
                     );
@@ -528,13 +511,10 @@ export function DashboardPage() {
           {user?.role === 'teacher' && (
             <section aria-labelledby="grading-queue-heading" className="space-y-3">
               <h2 id="grading-queue-heading" className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
-                Menunggu Penilaian ({data.ungradedSubmissions.length})
+                Perlu Dinilai ({data.ungradedSubmissions.length})
               </h2>
               {data.ungradedSubmissions.length === 0 ? (
-                <EmptyState
-                  title="Semua tugas sudah dinilai"
-                  description="Tidak ada kiriman siswa yang menunggu penilaian saat ini."
-                />
+                <EmptyState title="Semua tugas sudah dinilai" />
               ) : (
                 <ul className="rf-surface divide-y divide-slate-200">
                   {data.ungradedSubmissions.map((sub) => (
@@ -552,7 +532,7 @@ export function DashboardPage() {
                       </div>
                       <div className="mt-2.5 flex items-center justify-between">
                         <span className="text-xs text-slate-500">
-                          Dikirim {formatDateTimeId(sub.submitted_at)}
+                          {formatDateTimeId(sub.submitted_at)}
                         </span>
                         <Link
                           to={`/kelas/${sub.class_id}?tab=tugas`}
@@ -573,22 +553,19 @@ export function DashboardPage() {
           <section aria-labelledby="announcements-heading" className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 id="announcements-heading" className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
-                Pengumuman Terbaru
+                Pengumuman
               </h2>
               <Link
                 to="/pengumuman"
                 className="text-sm font-semibold hover:underline"
                 style={{ color: 'var(--teal)' }}
               >
-                Semua pengumuman
+                Semua
               </Link>
             </div>
 
             {data.announcements.length === 0 ? (
-              <EmptyState
-                title="Belum ada pengumuman"
-                description="Pengumuman resmi sekolah maupun pengumuman kelas akan tampil di sini."
-              />
+              <EmptyState title="Belum ada pengumuman" />
             ) : (
               <ul className="rf-surface divide-y divide-slate-200">
                 {data.announcements.map((ann) => (
@@ -609,7 +586,7 @@ export function DashboardPage() {
                     <p className="mt-1 line-clamp-3 text-sm" style={{ color: 'var(--text-secondary)' }}>
                       {ann.body}
                     </p>
-                    <p className="mt-2 text-xs text-slate-500">Oleh {ann.author_name}</p>
+                    <p className="mt-2 text-xs text-slate-500">{ann.author_name}</p>
                   </li>
                 ))}
               </ul>
@@ -622,8 +599,7 @@ export function DashboardPage() {
       <Modal
         open={joinOpen}
         onClose={() => setJoinOpen(false)}
-        title="Gabung Kelas via Kode"
-        subtitle="Masukkan 6 karakter Kode Kelas yang dibagikan oleh Guru Anda."
+        title="Gabung Kelas"
       >
         <form onSubmit={handleJoinClass} className="space-y-4">
           <div>

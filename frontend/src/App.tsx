@@ -25,7 +25,7 @@ function ProtectedRoute({
   if (loading) {
     return (
       <div className="mx-auto max-w-md px-4 py-20">
-        <LoadingState label="Memeriksa sesi masuk RafiHub..." />
+        <LoadingState label="Memuat..." />
       </div>
     );
   }

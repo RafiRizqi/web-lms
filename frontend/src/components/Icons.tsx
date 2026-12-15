@@ -242,7 +242,7 @@ export function BrandMark({ compact = false }: { compact?: boolean }) {
             RafiHub
           </div>
           <div className="truncate text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
-            oleh RafiLabs
+            RafiLabs
           </div>
         </div>
       )}
