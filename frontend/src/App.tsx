@@ -13,7 +13,6 @@ import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RekapNilaiPage } from './pages/RekapNilaiPage';
-import { WrappedPage } from './pages/WrappedPage';
 
 function ProtectedRoute({
   children,
@@ -87,14 +86,6 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <AnnouncementsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/kilas-balik"
-              element={
-                <ProtectedRoute>
-                  <WrappedPage />
                 </ProtectedRoute>
               }
             />

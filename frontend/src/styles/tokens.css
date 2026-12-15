@@ -154,23 +154,6 @@ html[data-time-phase='malam'] .rf-table tbody tr:hover {
   background-color: #1e2f4d;
 }
 
-html[data-time-phase='malam'] .rf-poster-light {
-  background-color: #ffffff;
-  color: #111827;
-}
-
-html[data-time-phase='malam'] .rf-poster-light .bg-slate-50 {
-  background-color: #f8fafc;
-}
-
-html[data-time-phase='malam'] .rf-poster-light .border-slate-200 {
-  border-color: #e2e8f0;
-}
-
-html[data-time-phase='malam'] .rf-poster-light .text-slate-500 {
-  color: #64748b;
-}
-
 @layer base {
   html {
     font-family: var(--font-sans);
@@ -699,7 +682,7 @@ dialog.rf-drawer[open]::backdrop {
   white-space: nowrap;
 }
 
-/* Compositor-only motion & Kilas Balik (Wrapped) utilities */
+/* Compositor-only motion & atmospheric ornament utilities */
 @keyframes rf-enter-up {
   from {
     opacity: 0;
@@ -722,43 +705,12 @@ dialog.rf-drawer[open]::backdrop {
   }
 }
 
-@keyframes rf-slide-from-right {
-  from {
-    opacity: 0;
-    transform: translate3d(32px, 0, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes rf-slide-from-left {
-  from {
-    opacity: 0;
-    transform: translate3d(-32px, 0, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
 @keyframes rf-bar-grow {
   from {
     transform: scaleX(0);
   }
   to {
     transform: scaleX(1);
-  }
-}
-
-@keyframes rf-shape-settle {
-  from {
-    transform: translate3d(18px, -12px, 0) rotate(-4deg);
-  }
-  to {
-    transform: translate3d(0, 0, 0) rotate(0deg);
   }
 }
 
@@ -797,29 +749,6 @@ dialog.rf-drawer[open]::backdrop {
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes rf-confetti-burst {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.7) rotate(0deg);
-  }
-  20% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(var(--tx, 0px), var(--ty, -44px), 0) scale(1) rotate(var(--rot, 140deg));
-  }
-}
-
-@keyframes rf-story-progress {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
   }
 }
 
@@ -904,24 +833,6 @@ dialog.rf-drawer[open]::backdrop {
   }
 }
 
-@keyframes rf-shimmer-sweep {
-  0% {
-    transform: translate3d(-130%, 0, 0) skewX(-18deg);
-    opacity: 0;
-  }
-  25% {
-    opacity: 0.18;
-  }
-  55% {
-    transform: translate3d(240%, 0, 0) skewX(-18deg);
-    opacity: 0;
-  }
-  100% {
-    transform: translate3d(240%, 0, 0) skewX(-18deg);
-    opacity: 0;
-  }
-}
-
 @keyframes rf-cloud-drift {
   0%, 100% {
     transform: translate3d(-10%, 0, 0);
@@ -981,33 +892,8 @@ dialog.rf-drawer[open]::backdrop {
   transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1), opacity 360ms ease;
 }
 
-.rf-wrapped-banner {
-  position: relative;
-  overflow: hidden;
-  border-radius: 12px;
-  background-color: var(--brand-navy);
-  color: #ffffff;
-}
-
-.rf-wrapped-stage {
-  position: relative;
-  overflow: hidden;
-  border-radius: 14px;
-  border: 1px solid var(--border-default);
-  box-shadow: 0 18px 36px -20px rgb(15 23 42 / 0.28);
-}
-
 .rf-bar-fill {
   transform-origin: left center;
-}
-
-.rf-wrapped-progress-fill {
-  transform-origin: left center;
-}
-
-.rf-confetti-piece {
-  opacity: 0;
-  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1113,10 +999,6 @@ dialog.rf-drawer[open]::backdrop {
     animation: rf-ribbon-glide 16s linear infinite;
   }
 
-  .rf-shimmer-sweep {
-    animation: rf-shimmer-sweep 7.5s ease-in-out infinite;
-  }
-
   .rf-eq-1 {
     animation: rf-eq-wave 3.4s ease-in-out infinite;
     transform-box: fill-box;
@@ -1195,36 +1077,12 @@ dialog.rf-drawer[open]::backdrop {
     transform-origin: right center;
   }
 
-  .rf-wrapped-slide-forward {
-    animation: rf-slide-from-right 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .rf-wrapped-slide-backward {
-    animation: rf-slide-from-left 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .rf-shape-settle {
-    animation: rf-shape-settle 660ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
   .rf-ornament-settle {
     animation: rf-ornament-settle 820ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .rf-bar-fill {
     animation: rf-bar-grow 680ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
-  }
-
-  .rf-wrapped-progress-fill {
-    animation: rf-story-progress 6000ms linear forwards;
-  }
-
-  .rf-wrapped-progress-fill.is-paused {
-    animation-play-state: paused;
-  }
-
-  .rf-confetti-piece {
-    animation: rf-confetti-burst 950ms cubic-bezier(0.16, 1, 0.3, 1) 120ms forwards;
   }
 
   @supports ((animation-timeline: view()) and (animation-range: entry)) {

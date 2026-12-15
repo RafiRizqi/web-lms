@@ -13,7 +13,6 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconClose,
-  IconHistory,
   IconHome,
   IconLogout,
   IconMegaphone,
@@ -69,7 +68,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         { to: '/', label: 'Beranda', icon: <IconHome />, end: true },
         { to: '/kelas', label: 'Kelas', icon: <IconBook /> },
         { to: '/pengumuman', label: 'Pengumuman', icon: <IconMegaphone /> },
-        { to: '/kilas-balik', label: 'Kilas Balik', icon: <IconHistory /> },
       ],
     },
     ...(user?.role === 'admin'

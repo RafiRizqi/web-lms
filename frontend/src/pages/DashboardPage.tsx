@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { AnimatedNumber } from '../components/AnimatedNumber';
-import { CardCornerMotif, EditorialHeaderCard, WrappedBannerOrnaments } from '../components/CalmOrnaments';
-import { IconCalendar, IconHistory, IconPlus } from '../components/Icons';
-import { Modal } from '../components/Modal';
+import { CardCornerMotif, EditorialHeaderCard } from '../components/CalmOrnaments';
+import { IconBell, IconCalendar, IconChevronRight } from '../components/Icons';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 import { useAuth } from '../context/AuthContext';
 import { useTimeAtmosphere } from '../context/TimeAtmosphereContext';
@@ -97,21 +96,59 @@ interface DashboardData {
     total_classes: number;
     total_terms: number;
   } | null;
+  importantNotifications: Array<{
+    id: number;
+    type: string;
+    title: string;
+    message: string;
+    link_url: string;
+    created_at: string;
+  }>;
 }
 
+type AlertTone = 'teal' | 'amber' | 'red' | 'blue';
+
+interface ImportantAlert {
+  key: string;
+  label: string;
+  tone: AlertTone;
+  to: string;
+  notificationId?: number;
+}
+
+const ALERT_TONE_STYLES: Record<
+  AlertTone,
+  { backgroundColor: string; borderColor: string; color: string }
+> = {
+  teal: {
+    backgroundColor: 'var(--teal-tint)',
+    borderColor: 'var(--teal-border)',
+    color: 'var(--teal)',
+  },
+  amber: {
+    backgroundColor: 'var(--amber-bg)',
+    borderColor: 'var(--amber-border)',
+    color: 'var(--amber-text)',
+  },
+  red: {
+    backgroundColor: 'var(--red-bg)',
+    borderColor: 'var(--red-border)',
+    color: 'var(--red-text)',
+  },
+  blue: {
+    backgroundColor: 'var(--blue-bg)',
+    borderColor: 'var(--blue-border)',
+    color: 'var(--blue-text)',
+  },
+};
+
 export function DashboardPage() {
-  const { user } = useAuth();
+  const { user, unreadNotifications, setUnreadNotifications } = useAuth();
   const { meta } = useTimeAtmosphere();
+  const navigate = useNavigate();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  // Join class modal for students
-  const [joinOpen, setJoinOpen] = useState(false);
-  const [joinCode, setJoinCode] = useState('');
-  const [joinError, setJoinError] = useState('');
-  const [joinSuccess, setJoinSuccess] = useState('');
-  const [joining, setJoining] = useState(false);
 
   const loadDashboard = useCallback(async (silent = false) => {
     if (!silent) {
@@ -142,30 +179,33 @@ export function DashboardPage() {
       subscribeRealtime('attendance:updated', refresh),
       subscribeRealtime('assignment:updated', refresh),
       subscribeRealtime('announcement:updated', refresh),
+      subscribeRealtime('notification:new', refresh),
     ];
     return () => {
       for (const fn of unsubs) fn();
     };
   }, [loadDashboard]);
 
-  async function handleJoinClass(e: FormEvent) {
-    e.preventDefault();
-    setJoinError('');
-    setJoinSuccess('');
-    setJoining(true);
-    try {
-      const res = await apiRequest<{ message: string }>('/classes/join', {
-        method: 'POST',
-        body: { code: joinCode.trim() },
-      });
-      setJoinSuccess(res.message);
-      setJoinCode('');
-      await loadDashboard();
-    } catch (err) {
-      setJoinError(err instanceof Error ? err.message : 'Gagal bergabung ke kelas.');
-    } finally {
-      setJoining(false);
+  async function handleImportantAlertClick(item: ImportantAlert) {
+    if (item.notificationId) {
+      try {
+        await apiRequest(`/notifications/${item.notificationId}/read`, { method: 'PATCH' });
+        setUnreadNotifications(Math.max(0, unreadNotifications - 1));
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                importantNotifications: prev.importantNotifications.filter(
+                  (n) => n.id !== item.notificationId,
+                ),
+              }
+            : prev,
+        );
+      } catch {
+        // Navigate even if mark-read fails
+      }
     }
+    navigate(item.to);
   }
 
   if (loading) return <LoadingState label="Memuat jadwal dan ringkasan kelas..." />;
@@ -179,6 +219,103 @@ export function DashboardPage() {
     scheduleByDay.set(item.day_of_week, list);
   }
   const activeDays = [1, 2, 3, 4, 5, 6, 7].filter((d) => (scheduleByDay.get(d)?.length || 0) > 0);
+
+  const rawAlerts: ImportantAlert[] = [];
+  const now = Date.now();
+  const soonWindowMs = 48 * 60 * 60 * 1000;
+
+  if (user?.role === 'student') {
+    const unmarkedAttendance = data.openAttendanceSessions.filter((s) => !s.my_status);
+    if (unmarkedAttendance.length > 0) {
+      rawAlerts.push({
+        key: 'att',
+        tone: 'teal',
+        label:
+          unmarkedAttendance.length === 1
+            ? `Absensi dibuka · ${unmarkedAttendance[0].class_name}`
+            : `${unmarkedAttendance.length} absensi belum diisi`,
+        to: `/kelas/${unmarkedAttendance[0].class_id}?tab=absensi`,
+      });
+    }
+
+    const overdueTasks = data.upcomingAssignments.filter(
+      (t) => !t.submission_id && new Date(t.due_at).getTime() < now,
+    );
+    if (overdueTasks.length > 0) {
+      rawAlerts.push({
+        key: 'overdue',
+        tone: 'red',
+        label:
+          overdueTasks.length === 1
+            ? `Tugas lewat batas · ${overdueTasks[0].title}`
+            : `${overdueTasks.length} tugas lewat batas`,
+        to: `/kelas/${overdueTasks[0].class_id}?tab=tugas`,
+      });
+    }
+
+    const dueSoonTasks = data.upcomingAssignments.filter((t) => {
+      if (t.submission_id) return false;
+      const dueMs = new Date(t.due_at).getTime();
+      return dueMs >= now && dueMs - now <= soonWindowMs;
+    });
+    if (dueSoonTasks.length > 0) {
+      rawAlerts.push({
+        key: 'due-soon',
+        tone: 'amber',
+        label:
+          dueSoonTasks.length === 1
+            ? `Tenggat dekat · ${dueSoonTasks[0].title}`
+            : `${dueSoonTasks.length} tugas tenggat dekat`,
+        to: `/kelas/${dueSoonTasks[0].class_id}?tab=tugas`,
+      });
+    }
+  } else if (user?.role === 'teacher') {
+    if (data.openAttendanceSessions.length > 0) {
+      rawAlerts.push({
+        key: 'att',
+        tone: 'teal',
+        label: `${data.openAttendanceSessions.length} absensi dibuka`,
+        to: `/kelas/${data.openAttendanceSessions[0].class_id}?tab=absensi`,
+      });
+    }
+    if (data.ungradedSubmissions.length > 0) {
+      rawAlerts.push({
+        key: 'ungraded',
+        tone: 'amber',
+        label: `${data.ungradedSubmissions.length} tugas perlu dinilai`,
+        to: `/kelas/${data.ungradedSubmissions[0].class_id}?tab=tugas`,
+      });
+    }
+  } else if (user?.role === 'admin') {
+    if (!data.activeTerm) {
+      rawAlerts.push({
+        key: 'no-term',
+        tone: 'amber',
+        label: 'Semester aktif belum diatur',
+        to: '/admin/akademik',
+      });
+    }
+  }
+
+  for (const n of data.importantNotifications || []) {
+    if (rawAlerts.length >= 2) break;
+    if (n.type === 'attendance_open' && rawAlerts.some((a) => a.key === 'att')) continue;
+    if (
+      n.type === 'assignment_new' &&
+      rawAlerts.some((a) => a.key === 'overdue' || a.key === 'due-soon')
+    ) {
+      continue;
+    }
+    rawAlerts.push({
+      key: `notif-${n.id}`,
+      tone: n.type === 'grade_posted' ? 'teal' : 'blue',
+      label: n.title,
+      to: n.link_url || '/',
+      notificationId: n.id,
+    });
+  }
+
+  const importantAlerts = rawAlerts.slice(0, 2);
 
   return (
     <div className="rf-enter space-y-8">
@@ -194,60 +331,57 @@ export function DashboardPage() {
             </h1>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {user?.role === 'student' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setJoinError('');
-                  setJoinSuccess('');
-                  setJoinOpen(true);
-                }}
-                className="rf-btn rf-btn-primary"
-              >
-                <IconPlus size={16} />
-                <span>Gabung Kelas</span>
-              </button>
-            )}
-            {user?.role === 'admin' && (
-              <>
-                <Link to="/admin/pengguna" className="rf-btn rf-btn-secondary">
-                  Pengguna
-                </Link>
-                <Link to="/admin/akademik" className="rf-btn rf-btn-primary">
-                  Semester & Kelas
-                </Link>
-              </>
-            )}
-          </div>
+          {(importantAlerts.length > 0 || user?.role === 'admin') && (
+            <div className="flex flex-wrap items-center gap-2">
+              {importantAlerts.map((item) => {
+                const pillClass =
+                  'inline-flex min-h-[40px] max-w-full sm:max-w-[300px] items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-transform hover:-translate-y-0.5';
+                const pillStyle = ALERT_TONE_STYLES[item.tone];
+                const content = (
+                  <>
+                    <IconBell size={14} className="shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                    <IconChevronRight size={14} className="shrink-0 opacity-75" />
+                  </>
+                );
+                return item.notificationId ? (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => void handleImportantAlertClick(item)}
+                    className={pillClass}
+                    style={pillStyle}
+                    title={item.label}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <Link
+                    key={item.key}
+                    to={item.to}
+                    className={pillClass}
+                    style={pillStyle}
+                    title={item.label}
+                  >
+                    {content}
+                  </Link>
+                );
+              })}
+
+              {user?.role === 'admin' && (
+                <>
+                  <Link to="/admin/pengguna" className="rf-btn rf-btn-secondary">
+                    Pengguna
+                  </Link>
+                  <Link to="/admin/akademik" className="rf-btn rf-btn-primary">
+                    Semester & Kelas
+                  </Link>
+                </>
+              )}
+            </div>
+          )}
         </div>
       </EditorialHeaderCard>
-
-      {/* Kilas Balik (Wrapped) Entry Banner */}
-      <section aria-label="Kilas Balik" className="rf-wrapped-banner rf-enter-scale group p-5 sm:px-6">
-        <WrappedBannerOrnaments />
-        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/15 text-teal-200">
-              <IconHistory size={20} />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-teal-200">
-                Kilas Balik · {data.activeTerm ? data.activeTerm.name : 'Semester'}
-              </p>
-              <p className="mt-0.5 text-base font-bold text-white">
-                {user?.fullName}
-              </p>
-            </div>
-          </div>
-          <Link
-            to="/kilas-balik"
-            className="rf-btn rf-btn-sm shrink-0 bg-white font-semibold text-[#1b365d] hover:bg-teal-50"
-          >
-            Putar Kilas Balik
-          </Link>
-        </div>
-      </section>
 
       {/* Role-specific primary focal section */}
       {user?.role === 'admin' && data.adminSummary && (
@@ -458,7 +592,7 @@ export function DashboardPage() {
                 title="Belum ada kelas"
                 description={
                   user?.role === 'student'
-                    ? 'Gabung menggunakan kode dari guru.'
+                    ? 'Gabung lewat menu Kelas.'
                     : user?.role === 'admin'
                       ? 'Buat kelas di menu Akademik.'
                       : undefined
@@ -642,58 +776,6 @@ export function DashboardPage() {
           </section>
         </div>
       </div>
-
-      {/* Join Class Modal for Student */}
-      <Modal
-        open={joinOpen}
-        onClose={() => setJoinOpen(false)}
-        title="Gabung Kelas"
-      >
-        <form onSubmit={handleJoinClass} className="space-y-4">
-          <div>
-            <label htmlFor="join-code-input" className="mb-1.5 block text-sm font-semibold text-slate-800">
-              Kode Kelas <span aria-hidden="true" className="text-red-700">*</span>
-            </label>
-            <input
-              id="join-code-input"
-              type="text"
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              autoCorrect="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              placeholder="Contoh: INF10A"
-              className="font-mono-data w-full uppercase tracking-wider"
-              required
-              autoFocus
-            />
-          </div>
-
-          {joinError && (
-            <p role="alert" className="text-sm font-medium" style={{ color: 'var(--red-text)' }}>
-              {joinError}
-            </p>
-          )}
-          {joinSuccess && (
-            <p role="status" className="text-sm font-medium" style={{ color: 'var(--teal)' }}>
-              {joinSuccess}
-            </p>
-          )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setJoinOpen(false)}
-              className="rf-btn rf-btn-secondary"
-            >
-              Tutup
-            </button>
-            <button type="submit" disabled={joining} className="rf-btn rf-btn-primary">
-              {joining ? 'Memproses...' : 'Gabung Kelas'}
-            </button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 }
