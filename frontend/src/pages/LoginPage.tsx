@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Atmosphere3D } from '../components/Atmosphere3D';
 import { CardCornerMotif, LoginBackdropOrnaments } from '../components/CalmOrnaments';
-import { BrandMark, IconEye, IconEyeOff } from '../components/Icons';
+import { IconEye, IconEyeOff } from '../components/Icons';
+import { LoginBrand3D } from '../components/LoginBrand3D';
 import { useAuth } from '../context/AuthContext';
 import { usePortal3D } from '../context/Portal3DContext';
 import { TimeAtmospherePill } from '../context/TimeAtmosphereContext';
@@ -87,9 +88,7 @@ export function LoginPage() {
               : ''
         }`}
       >
-        <div className="flex justify-center">
-          <BrandMark />
-        </div>
+        <LoginBrand3D />
 
         <section className="rf-surface rf-card-accent-navy group relative overflow-hidden p-6 sm:p-7">
           <CardCornerMotif tone="navy" />
