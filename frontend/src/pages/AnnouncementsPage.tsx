@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { CardCornerMotif, EditorialHeaderCard } from '../components/CalmOrnaments';
 import { IconPlus, IconTrash } from '../components/Icons';
 import { Modal } from '../components/Modal';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
@@ -125,27 +126,29 @@ export function AnnouncementsPage() {
   const canCreate = user?.role === 'admin' || (user?.role === 'teacher' && classes.length > 0);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
-          Pengumuman
-        </h1>
+    <div className="rf-enter space-y-6">
+      <EditorialHeaderCard variant="waves">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
+            Pengumuman
+          </h1>
 
-        {canCreate && (
-          <button
-            type="button"
-            onClick={() => {
-              setFormError('');
-              setScope(user?.role === 'admin' ? 'school' : 'class');
-              setModalOpen(true);
-            }}
-            className="rf-btn rf-btn-primary"
-          >
-            <IconPlus size={16} />
-            <span>Buat Pengumuman</span>
-          </button>
-        )}
-      </div>
+          {canCreate && (
+            <button
+              type="button"
+              onClick={() => {
+                setFormError('');
+                setScope(user?.role === 'admin' ? 'school' : 'class');
+                setModalOpen(true);
+              }}
+              className="rf-btn rf-btn-primary"
+            >
+              <IconPlus size={16} />
+              <span>Buat Pengumuman</span>
+            </button>
+          )}
+        </div>
+      </EditorialHeaderCard>
 
       {/* Filter buttons */}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter jenis pengumuman">
@@ -175,12 +178,17 @@ export function AnnouncementsPage() {
       ) : visibleItems.length === 0 ? (
         <EmptyState title="Belum ada pengumuman" />
       ) : (
-        <div className="space-y-4">
+        <div className="rf-stagger space-y-4">
           {visibleItems.map((ann) => {
             const canDelete = user?.role === 'admin' || ann.created_by === user?.id;
+            const tone = ann.scope === 'school' ? 'navy' : 'teal';
             return (
-              <article key={ann.id} className="rf-surface p-5">
-                <div className="flex items-start justify-between gap-4">
+              <article
+                key={ann.id}
+                className="rf-surface rf-card-interactive group relative overflow-hidden p-5"
+              >
+                <CardCornerMotif tone={tone} />
+                <div className="relative flex items-start justify-between gap-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={
@@ -204,13 +212,13 @@ export function AnnouncementsPage() {
                     </button>
                   )}
                 </div>
-                <h2 className="mt-2.5 text-lg font-bold" style={{ color: 'var(--navy)' }}>
+                <h2 className="relative mt-2.5 text-lg font-bold" style={{ color: 'var(--navy)' }}>
                   {ann.title}
                 </h2>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
+                <p className="relative mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
                   {ann.body}
                 </p>
-                <p className="mt-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                <p className="relative mt-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
                   {ann.author_name} · {getRoleLabel(ann.author_role)}
                 </p>
               </article>

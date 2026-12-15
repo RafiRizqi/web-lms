@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { AnimatedNumber } from '../components/AnimatedNumber';
+import { EditorialHeaderCard } from '../components/CalmOrnaments';
 import { IconCheck, IconDownload, IconPlus } from '../components/Icons';
 import { Modal } from '../components/Modal';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
@@ -229,29 +231,38 @@ export function AdminUsersPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
-          Pengguna
-        </h1>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setCsvErr('');
-              setCsvReport(null);
-              setCsvOpen(true);
-            }}
-            className="rf-btn rf-btn-secondary"
-          >
-            Impor CSV
-          </button>
-          <button type="button" onClick={openCreate} className="rf-btn rf-btn-primary">
-            <IconPlus size={16} />
-            <span>Tambah Akun</span>
-          </button>
+    <div className="rf-enter space-y-6">
+      <EditorialHeaderCard variant="rings">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
+              Pengguna
+            </h1>
+            {!loading && !error && (
+              <span className="rf-badge rf-badge-neutral font-mono-data">
+                <AnimatedNumber value={users.length} /> akun
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setCsvErr('');
+                setCsvReport(null);
+                setCsvOpen(true);
+              }}
+              className="rf-btn rf-btn-secondary"
+            >
+              Impor CSV
+            </button>
+            <button type="button" onClick={openCreate} className="rf-btn rf-btn-primary">
+              <IconPlus size={16} />
+              <span>Tambah Akun</span>
+            </button>
+          </div>
         </div>
-      </div>
+      </EditorialHeaderCard>
 
       {notice && (
         <div

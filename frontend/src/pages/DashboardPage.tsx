@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { IconCalendar, IconPlus } from '../components/Icons';
+import { AnimatedNumber } from '../components/AnimatedNumber';
+import { CardCornerMotif, EditorialHeaderCard, WrappedBannerOrnaments } from '../components/CalmOrnaments';
+import { IconCalendar, IconHistory, IconPlus } from '../components/Icons';
 import { Modal } from '../components/Modal';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 import { useAuth } from '../context/AuthContext';
+import { useTimeAtmosphere } from '../context/TimeAtmosphereContext';
 import { apiRequest } from '../lib/api';
 import { subscribeRealtime } from '../lib/realtime';
 import {
@@ -98,6 +101,7 @@ interface DashboardData {
 
 export function DashboardPage() {
   const { user } = useAuth();
+  const { meta } = useTimeAtmosphere();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -177,50 +181,82 @@ export function DashboardPage() {
   const activeDays = [1, 2, 3, 4, 5, 6, 7].filter((d) => (scheduleByDay.get(d)?.length || 0) > 0);
 
   return (
-    <div className="space-y-8">
+    <div className="rf-enter space-y-8">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium" style={{ color: 'var(--teal)' }}>
-            {data.activeTerm ? data.activeTerm.name : 'Belum ada semester aktif'}
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl" style={{ color: 'var(--navy)' }}>
-            Halo, {user?.fullName}
-          </h1>
-        </div>
+      <EditorialHeaderCard variant="arcs">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-sm font-medium" style={{ color: 'var(--teal)' }}>
+              {data.activeTerm ? data.activeTerm.name : 'Belum ada semester aktif'}
+            </p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl" style={{ color: 'var(--navy)' }}>
+              {meta.greeting}, {user?.fullName}
+            </h1>
+          </div>
 
-        <div className="flex flex-wrap gap-2">
-          {user?.role === 'student' && (
-            <button
-              type="button"
-              onClick={() => {
-                setJoinError('');
-                setJoinSuccess('');
-                setJoinOpen(true);
-              }}
-              className="rf-btn rf-btn-primary"
-            >
-              <IconPlus size={16} />
-              <span>Gabung Kelas</span>
-            </button>
-          )}
-          {user?.role === 'admin' && (
-            <>
-              <Link to="/admin/pengguna" className="rf-btn rf-btn-secondary">
-                Pengguna
-              </Link>
-              <Link to="/admin/akademik" className="rf-btn rf-btn-primary">
-                Semester & Kelas
-              </Link>
-            </>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {user?.role === 'student' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setJoinError('');
+                  setJoinSuccess('');
+                  setJoinOpen(true);
+                }}
+                className="rf-btn rf-btn-primary"
+              >
+                <IconPlus size={16} />
+                <span>Gabung Kelas</span>
+              </button>
+            )}
+            {user?.role === 'admin' && (
+              <>
+                <Link to="/admin/pengguna" className="rf-btn rf-btn-secondary">
+                  Pengguna
+                </Link>
+                <Link to="/admin/akademik" className="rf-btn rf-btn-primary">
+                  Semester & Kelas
+                </Link>
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      </EditorialHeaderCard>
+
+      {/* Kilas Balik (Wrapped) Entry Banner */}
+      <section aria-label="Kilas Balik" className="rf-wrapped-banner rf-enter-scale group p-5 sm:px-6">
+        <WrappedBannerOrnaments />
+        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/15 text-teal-200">
+              <IconHistory size={20} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wider text-teal-200">
+                Kilas Balik · {data.activeTerm ? data.activeTerm.name : 'Semester'}
+              </p>
+              <p className="mt-0.5 text-base font-bold text-white">
+                {user?.fullName}
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/kilas-balik"
+            className="rf-btn rf-btn-sm shrink-0 bg-white font-semibold text-[#1b365d] hover:bg-teal-50"
+          >
+            Putar Kilas Balik
+          </Link>
+        </div>
+      </section>
 
       {/* Role-specific primary focal section */}
       {user?.role === 'admin' && data.adminSummary && (
-        <section aria-labelledby="admin-overview-heading" className="rf-surface p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200">
+        <section
+          aria-labelledby="admin-overview-heading"
+          className="rf-surface group relative overflow-hidden p-5"
+        >
+          <CardCornerMotif tone="navy" />
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200">
             <h2 id="admin-overview-heading" className="text-base font-bold" style={{ color: 'var(--navy)' }}>
               Ringkasan
             </h2>
@@ -228,38 +264,42 @@ export function DashboardPage() {
               Buat Pengumuman
             </Link>
           </div>
-          <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <dl className="rf-stagger relative z-10 mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
             <div>
               <dt className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
                 Siswa
               </dt>
               <dd className="font-mono-data mt-1 text-2xl font-bold" style={{ color: 'var(--navy)' }}>
-                {data.adminSummary.total_students}
+                <AnimatedNumber value={data.adminSummary.total_students} />
               </dd>
+              <span className="mt-1.5 block h-1 w-8 rounded-full" style={{ backgroundColor: 'var(--teal)' }} />
             </div>
             <div>
               <dt className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
                 Guru
               </dt>
               <dd className="font-mono-data mt-1 text-2xl font-bold" style={{ color: 'var(--navy)' }}>
-                {data.adminSummary.total_teachers}
+                <AnimatedNumber value={data.adminSummary.total_teachers} />
               </dd>
+              <span className="mt-1.5 block h-1 w-8 rounded-full" style={{ backgroundColor: 'var(--navy)' }} />
             </div>
             <div>
               <dt className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
                 Kelas
               </dt>
               <dd className="font-mono-data mt-1 text-2xl font-bold" style={{ color: 'var(--navy)' }}>
-                {data.adminSummary.total_classes}
+                <AnimatedNumber value={data.adminSummary.total_classes} />
               </dd>
+              <span className="mt-1.5 block h-1 w-8 rounded-full bg-amber-600" />
             </div>
             <div>
               <dt className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
                 Semester
               </dt>
               <dd className="font-mono-data mt-1 text-2xl font-bold" style={{ color: 'var(--navy)' }}>
-                {data.adminSummary.total_terms}
+                <AnimatedNumber value={data.adminSummary.total_terms} />
               </dd>
+              <span className="mt-1.5 block h-1 w-8 rounded-full bg-slate-400" />
             </div>
           </dl>
         </section>
@@ -269,18 +309,19 @@ export function DashboardPage() {
       {data.openAttendanceSessions.length > 0 && (
         <section
           aria-labelledby="open-attendance-heading"
-          className="rounded-[10px] border p-5"
+          className="group relative overflow-hidden rounded-[10px] border p-5"
           style={{
             backgroundColor: 'var(--teal-tint)',
             borderColor: 'var(--teal-border)',
           }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardCornerMotif tone="teal" />
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
             <h2 id="open-attendance-heading" className="text-base font-bold" style={{ color: 'var(--teal)' }}>
               Absensi Dibuka ({data.openAttendanceSessions.length})
             </h2>
           </div>
-          <ul className="mt-3 divide-y divide-teal-200/70">
+          <ul className="relative z-10 mt-3 divide-y divide-teal-200/70">
             {data.openAttendanceSessions.map((sess) => (
               <li
                 key={sess.id}
@@ -402,7 +443,7 @@ export function DashboardPage() {
           </section>
 
           {/* Active Classes */}
-          <section aria-labelledby="classes-heading" className="space-y-3">
+          <section aria-labelledby="classes-heading" className="rf-scroll-reveal space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 id="classes-heading" className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
                 Kelas ({data.classes.length})
@@ -424,34 +465,41 @@ export function DashboardPage() {
                 }
               />
             ) : (
-              <div className="grid gap-3.5 sm:grid-cols-2">
-                {data.classes.slice(0, 6).map((cls) => (
-                  <Link
-                    key={cls.id}
-                    to={`/kelas/${cls.id}`}
-                    className="rf-surface group block p-4 transition-colors hover:border-[#0f766e]"
-                  >
-                    <p className="text-xs font-semibold" style={{ color: 'var(--teal)' }}>
-                      {cls.subject}
-                    </p>
-                    <h3
-                      className="mt-1 text-base font-bold group-hover:underline"
-                      style={{ color: 'var(--navy)' }}
+              <div className="rf-stagger grid gap-3.5 sm:grid-cols-2">
+                {data.classes.slice(0, 6).map((cls, idx) => {
+                  const tones = ['navy', 'teal', 'amber'] as const;
+                  const tone = tones[idx % tones.length];
+                  return (
+                    <Link
+                      key={cls.id}
+                      to={`/kelas/${cls.id}`}
+                      className={`rf-surface rf-card-interactive rf-card-accent-${tone} group relative block overflow-hidden p-4 hover:border-[#0f766e]`}
                     >
-                      {cls.name}
-                    </h3>
-                    <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                      {cls.teacher_name}
-                    </p>
-                    <div
-                      className="mt-3 flex items-center justify-between border-t pt-2.5 text-xs"
-                      style={{ borderColor: 'var(--border-default)', color: 'var(--text-secondary)' }}
-                    >
-                      <span className="tabular-nums">{cls.student_count} siswa</span>
-                      <span className="tabular-nums">{cls.session_count} pertemuan</span>
-                    </div>
-                  </Link>
-                ))}
+                      <CardCornerMotif tone={tone} />
+                      <div className="relative z-10">
+                        <p className="text-xs font-semibold" style={{ color: 'var(--teal)' }}>
+                          {cls.subject}
+                        </p>
+                        <h3
+                          className="mt-1 text-base font-bold group-hover:underline"
+                          style={{ color: 'var(--navy)' }}
+                        >
+                          {cls.name}
+                        </h3>
+                        <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                          {cls.teacher_name}
+                        </p>
+                        <div
+                          className="mt-3 flex items-center justify-between border-t pt-2.5 text-xs"
+                          style={{ borderColor: 'var(--border-default)', color: 'var(--text-secondary)' }}
+                        >
+                          <span className="tabular-nums">{cls.student_count} siswa</span>
+                          <span className="tabular-nums">{cls.session_count} pertemuan</span>
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </section>
@@ -550,7 +598,7 @@ export function DashboardPage() {
           )}
 
           {/* Announcements */}
-          <section aria-labelledby="announcements-heading" className="space-y-3">
+          <section aria-labelledby="announcements-heading" className="rf-scroll-reveal space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 id="announcements-heading" className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
                 Pengumuman

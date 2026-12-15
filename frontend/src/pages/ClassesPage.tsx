@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { CardCornerMotif, EditorialHeaderCard } from '../components/CalmOrnaments';
 import { IconPlus } from '../components/Icons';
 import { Modal } from '../components/Modal';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
@@ -90,34 +91,36 @@ export function ClassesPage() {
   });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
-          Kelas
-        </h1>
+    <div className="rf-enter space-y-6">
+      <EditorialHeaderCard variant="ribbons">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
+            Kelas
+          </h1>
 
-        <div className="flex flex-wrap gap-2">
-          {user?.role === 'student' && (
-            <button
-              type="button"
-              onClick={() => {
-                setJoinError('');
-                setJoinSuccess('');
-                setJoinOpen(true);
-              }}
-              className="rf-btn rf-btn-primary"
-            >
-              <IconPlus size={16} />
-              <span>Gabung Kelas</span>
-            </button>
-          )}
-          {user?.role === 'admin' && (
-            <Link to="/admin/akademik" className="rf-btn rf-btn-primary">
-              Kelola Kelas
-            </Link>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {user?.role === 'student' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setJoinError('');
+                  setJoinSuccess('');
+                  setJoinOpen(true);
+                }}
+                className="rf-btn rf-btn-primary"
+              >
+                <IconPlus size={16} />
+                <span>Gabung Kelas</span>
+              </button>
+            )}
+            {user?.role === 'admin' && (
+              <Link to="/admin/akademik" className="rf-btn rf-btn-primary">
+                Kelola Kelas
+              </Link>
+            )}
+          </div>
         </div>
-      </div>
+      </EditorialHeaderCard>
 
       <search>
         <form onSubmit={(e) => e.preventDefault()} className="max-w-md">
@@ -151,59 +154,67 @@ export function ClassesPage() {
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {filtered.map((cls) => (
-            <article key={cls.id} className="rf-surface flex flex-col justify-between p-5">
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold" style={{ color: 'var(--teal)' }}>
-                    {cls.subject}
-                  </span>
-                  <span className="rf-badge rf-badge-neutral">{cls.term_name}</span>
-                </div>
-                <h2 className="mt-1.5 text-lg font-bold" style={{ color: 'var(--navy)' }}>
-                  <Link to={`/kelas/${cls.id}`} className="hover:underline">
-                    {cls.name}
-                  </Link>
-                </h2>
-                <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                  {cls.teacher_name}
-                </p>
-
-                {cls.schedules.length > 0 && (
-                  <ul className="mt-3 flex flex-wrap gap-2">
-                    {cls.schedules.map((s) => (
-                      <li
-                        key={s.id}
-                        className="font-mono-data rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"
-                      >
-                        {DAY_NAMES[s.day_of_week]} {s.start_time}-{s.end_time}
-                        {s.room ? ` (${s.room})` : ''}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <div
-                className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3.5"
-                style={{ borderColor: 'var(--border-default)' }}
+        <div className="rf-stagger grid gap-4 md:grid-cols-2">
+          {filtered.map((cls, idx) => {
+            const tones = ['navy', 'teal', 'amber'] as const;
+            const tone = tones[idx % tones.length];
+            return (
+              <article
+                key={cls.id}
+                className={`rf-surface rf-card-interactive rf-card-accent-${tone} group relative flex flex-col justify-between overflow-hidden p-5`}
               >
-                <div className="flex gap-4 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  <span className="tabular-nums">{cls.student_count} siswa</span>
-                  <span className="tabular-nums">{cls.session_count} pertemuan</span>
+                <CardCornerMotif tone={tone} />
+                <div className="relative">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold" style={{ color: 'var(--teal)' }}>
+                      {cls.subject}
+                    </span>
+                    <span className="rf-badge rf-badge-neutral">{cls.term_name}</span>
+                  </div>
+                  <h2 className="mt-1.5 text-lg font-bold" style={{ color: 'var(--navy)' }}>
+                    <Link to={`/kelas/${cls.id}`} className="hover:underline">
+                      {cls.name}
+                    </Link>
+                  </h2>
+                  <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                    {cls.teacher_name}
+                  </p>
+
+                  {cls.schedules.length > 0 && (
+                    <ul className="mt-3 flex flex-wrap gap-2">
+                      {cls.schedules.map((s) => (
+                        <li
+                          key={s.id}
+                          className="font-mono-data rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"
+                        >
+                          {DAY_NAMES[s.day_of_week]} {s.start_time}-{s.end_time}
+                          {s.room ? ` (${s.room})` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
-                <div className="flex items-center gap-2">
-                  <Link to={`/kelas/${cls.id}/nilai`} className="rf-btn rf-btn-secondary rf-btn-sm">
-                    Rekap Nilai
-                  </Link>
-                  <Link to={`/kelas/${cls.id}`} className="rf-btn rf-btn-primary rf-btn-sm">
-                    Buka
-                  </Link>
+
+                <div
+                  className="relative mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3.5"
+                  style={{ borderColor: 'var(--border-default)' }}
+                >
+                  <div className="flex gap-4 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    <span className="tabular-nums">{cls.student_count} siswa</span>
+                    <span className="tabular-nums">{cls.session_count} pertemuan</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link to={`/kelas/${cls.id}/nilai`} className="rf-btn rf-btn-secondary rf-btn-sm">
+                      Rekap Nilai
+                    </Link>
+                    <Link to={`/kelas/${cls.id}`} className="rf-btn rf-btn-primary rf-btn-sm">
+                      Buka
+                    </Link>
+                  </div>
                 </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
 

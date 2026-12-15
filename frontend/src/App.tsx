@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { LoadingState } from './components/StateViews';
 import { AuthProvider, useAuth, type UserRole } from './context/AuthContext';
+import { TimeAtmosphereProvider } from './context/TimeAtmosphereContext';
 import { AdminAcademicPage } from './pages/AdminAcademicPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { AnnouncementsPage } from './pages/AnnouncementsPage';
@@ -12,6 +13,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RekapNilaiPage } from './pages/RekapNilaiPage';
+import { WrappedPage } from './pages/WrappedPage';
 
 function ProtectedRoute({
   children,
@@ -43,78 +45,88 @@ function ProtectedRoute({
 
 export function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/masuk" element={<LoginPage />} />
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <DashboardPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/kelas"
-            element={
-              <ProtectedRoute>
-                <ClassesPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/kelas/:id"
-            element={
-              <ProtectedRoute>
-                <ClassDetailPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/kelas/:id/nilai"
-            element={
-              <ProtectedRoute>
-                <RekapNilaiPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/pengumuman"
-            element={
-              <ProtectedRoute>
-                <AnnouncementsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/profil"
-            element={
-              <ProtectedRoute>
-                <ProfilePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/pengguna"
-            element={
-              <ProtectedRoute roles={['admin']}>
-                <AdminUsersPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/akademik"
-            element={
-              <ProtectedRoute roles={['admin']}>
-                <AdminAcademicPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+    <TimeAtmosphereProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/masuk" element={<LoginPage />} />
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute>
+                  <DashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/kelas"
+              element={
+                <ProtectedRoute>
+                  <ClassesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/kelas/:id"
+              element={
+                <ProtectedRoute>
+                  <ClassDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/kelas/:id/nilai"
+              element={
+                <ProtectedRoute>
+                  <RekapNilaiPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/pengumuman"
+              element={
+                <ProtectedRoute>
+                  <AnnouncementsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/kilas-balik"
+              element={
+                <ProtectedRoute>
+                  <WrappedPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profil"
+              element={
+                <ProtectedRoute>
+                  <ProfilePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/pengguna"
+              element={
+                <ProtectedRoute roles={['admin']}>
+                  <AdminUsersPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/akademik"
+              element={
+                <ProtectedRoute roles={['admin']}>
+                  <AdminAcademicPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </TimeAtmosphereProvider>
   );
 }
 

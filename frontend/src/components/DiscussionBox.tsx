@@ -192,7 +192,7 @@ export function DiscussionBox({
                     <div
                       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
                       style={{
-                        backgroundColor: cm.author_role === 'teacher' ? 'var(--navy)' : 'var(--teal)',
+                        backgroundColor: cm.author_role === 'teacher' ? 'var(--brand-navy)' : 'var(--brand-teal)',
                       }}
                       aria-hidden="true"
                     >

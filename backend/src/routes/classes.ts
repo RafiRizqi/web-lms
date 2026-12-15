@@ -219,6 +219,446 @@ classesRouter.get('/dashboard', (req, res) => {
   });
 });
 
+classesRouter.get('/wrapped', (req, res) => {
+  closeExpiredAttendanceSessions();
+  const user = req.user!;
+
+  const activeTerm = queryOne<{ id: number; name: string }>(
+    'SELECT id, name FROM academic_terms WHERE is_active = 1 LIMIT 1',
+  );
+  const termName = activeTerm?.name || 'Semester Berjalan';
+
+  let myClasses: Array<{ id: number; name: string; subject: string }> = [];
+  if (user.role === 'admin') {
+    myClasses = queryAll<{ id: number; name: string; subject: string }>(
+      'SELECT id, name, subject FROM classes ORDER BY name ASC',
+    );
+  } else if (user.role === 'teacher') {
+    myClasses = queryAll<{ id: number; name: string; subject: string }>(
+      'SELECT id, name, subject FROM classes WHERE teacher_id = ? ORDER BY name ASC',
+      user.id,
+    );
+  } else {
+    myClasses = queryAll<{ id: number; name: string; subject: string }>(
+      `SELECT c.id, c.name, c.subject
+       FROM classes c
+       JOIN class_enrollments ce ON ce.class_id = c.id
+       WHERE ce.student_id = ?
+       ORDER BY c.name ASC`,
+      user.id,
+    );
+  }
+
+  const classIds = myClasses.map((c) => c.id);
+  const placeholders = classIds.map(() => '?').join(',');
+
+  let totalSessions = 0;
+  let hadirCount = 0;
+  let izinCount = 0;
+  let sakitCount = 0;
+  let alphaCount = 0;
+  let totalAssignments = 0;
+  let submittedCount = 0;
+  let onTimeCount = 0;
+  let gradedCount = 0;
+  let averageScore: number | null = null;
+  let highestScore: number | null = null;
+  let totalMaterials = 0;
+  let commentsCount = 0;
+  let announcementsCount = 0;
+  let studentsReached = 0;
+  let teachersCount = 0;
+  let busiestDay: { dayOfWeek: number; count: number } | null = null;
+  let topClass: {
+    id: number;
+    name: string;
+    subject: string;
+    metricLabel: string;
+    metricValue: string;
+  } | null = null;
+
+  if (classIds.length > 0) {
+    const sessCountRow = queryOne<{ count: number }>(
+      `SELECT COUNT(*) AS count FROM sessions WHERE class_id IN (${placeholders})`,
+      ...classIds,
+    );
+    totalSessions = sessCountRow?.count ?? 0;
+
+    if (user.role === 'student') {
+      const attRow = queryOne<{
+        hadir: number;
+        izin: number;
+        sakit: number;
+        alpha: number;
+      }>(
+        `SELECT
+          COALESCE(SUM(CASE WHEN ar.status = 'hadir' THEN 1 ELSE 0 END), 0) AS hadir,
+          COALESCE(SUM(CASE WHEN ar.status = 'izin' THEN 1 ELSE 0 END), 0) AS izin,
+          COALESCE(SUM(CASE WHEN ar.status = 'sakit' THEN 1 ELSE 0 END), 0) AS sakit,
+          COALESCE(SUM(CASE WHEN ar.status = 'alpha' THEN 1 ELSE 0 END), 0) AS alpha
+         FROM attendance_records ar
+         JOIN sessions s ON s.id = ar.session_id
+         WHERE ar.student_id = ? AND s.class_id IN (${placeholders})`,
+        user.id,
+        ...classIds,
+      );
+      hadirCount = attRow?.hadir ?? 0;
+      izinCount = attRow?.izin ?? 0;
+      sakitCount = attRow?.sakit ?? 0;
+      alphaCount = attRow?.alpha ?? 0;
+    } else {
+      const attRow = queryOne<{
+        hadir: number;
+        izin: number;
+        sakit: number;
+        alpha: number;
+      }>(
+        `SELECT
+          COALESCE(SUM(CASE WHEN ar.status = 'hadir' THEN 1 ELSE 0 END), 0) AS hadir,
+          COALESCE(SUM(CASE WHEN ar.status = 'izin' THEN 1 ELSE 0 END), 0) AS izin,
+          COALESCE(SUM(CASE WHEN ar.status = 'sakit' THEN 1 ELSE 0 END), 0) AS sakit,
+          COALESCE(SUM(CASE WHEN ar.status = 'alpha' THEN 1 ELSE 0 END), 0) AS alpha
+         FROM attendance_records ar
+         JOIN sessions s ON s.id = ar.session_id
+         WHERE s.class_id IN (${placeholders})`,
+        ...classIds,
+      );
+      hadirCount = attRow?.hadir ?? 0;
+      izinCount = attRow?.izin ?? 0;
+      sakitCount = attRow?.sakit ?? 0;
+      alphaCount = attRow?.alpha ?? 0;
+    }
+
+    const assignCountRow = queryOne<{ count: number }>(
+      `SELECT COUNT(*) AS count FROM assignments WHERE class_id IN (${placeholders})`,
+      ...classIds,
+    );
+    totalAssignments = assignCountRow?.count ?? 0;
+
+    if (user.role === 'student') {
+      const subRow = queryOne<{
+        submitted: number;
+        on_time: number;
+        graded: number;
+        avg_score: number | null;
+        max_score: number | null;
+      }>(
+        `SELECT
+          COUNT(*) AS submitted,
+          COALESCE(SUM(CASE WHEN sub.is_late = 0 THEN 1 ELSE 0 END), 0) AS on_time,
+          COALESCE(SUM(CASE WHEN sub.score IS NOT NULL THEN 1 ELSE 0 END), 0) AS graded,
+          ROUND(AVG(CASE WHEN sub.score IS NOT NULL THEN sub.score END), 1) AS avg_score,
+          MAX(sub.score) AS max_score
+         FROM submissions sub
+         JOIN assignments a ON a.id = sub.assignment_id
+         WHERE sub.student_id = ? AND a.class_id IN (${placeholders})`,
+        user.id,
+        ...classIds,
+      );
+      submittedCount = subRow?.submitted ?? 0;
+      onTimeCount = subRow?.on_time ?? 0;
+      gradedCount = subRow?.graded ?? 0;
+      averageScore = subRow?.avg_score ?? null;
+      highestScore = subRow?.max_score ?? null;
+    } else {
+      const subRow = queryOne<{
+        submitted: number;
+        on_time: number;
+        graded: number;
+        avg_score: number | null;
+        max_score: number | null;
+      }>(
+        `SELECT
+          COUNT(*) AS submitted,
+          COALESCE(SUM(CASE WHEN sub.is_late = 0 THEN 1 ELSE 0 END), 0) AS on_time,
+          COALESCE(SUM(CASE WHEN sub.score IS NOT NULL THEN 1 ELSE 0 END), 0) AS graded,
+          ROUND(AVG(CASE WHEN sub.score IS NOT NULL THEN sub.score END), 1) AS avg_score,
+          MAX(sub.score) AS max_score
+         FROM submissions sub
+         JOIN assignments a ON a.id = sub.assignment_id
+         WHERE a.class_id IN (${placeholders})`,
+        ...classIds,
+      );
+      submittedCount = subRow?.submitted ?? 0;
+      onTimeCount = subRow?.on_time ?? 0;
+      gradedCount = subRow?.graded ?? 0;
+      averageScore = subRow?.avg_score ?? null;
+      highestScore = subRow?.max_score ?? null;
+    }
+
+    const matRow = queryOne<{ count: number }>(
+      `SELECT COUNT(*) AS count FROM materials WHERE class_id IN (${placeholders})`,
+      ...classIds,
+    );
+    totalMaterials = matRow?.count ?? 0;
+
+    const busiestRow = queryOne<{ day_of_week: number; cnt: number }>(
+      `SELECT day_of_week, COUNT(*) AS cnt
+       FROM class_schedules
+       WHERE class_id IN (${placeholders})
+       GROUP BY day_of_week
+       ORDER BY cnt DESC, day_of_week ASC
+       LIMIT 1`,
+      ...classIds,
+    );
+    if (busiestRow) {
+      busiestDay = { dayOfWeek: busiestRow.day_of_week, count: busiestRow.cnt };
+    }
+
+    if (user.role === 'student') {
+      const matesRow = queryOne<{ count: number }>(
+        `SELECT COUNT(DISTINCT student_id) AS count
+         FROM class_enrollments
+         WHERE class_id IN (${placeholders}) AND student_id != ?`,
+        ...classIds,
+        user.id,
+      );
+      studentsReached = matesRow?.count ?? 0;
+
+      const topScoreClass = queryOne<{
+        id: number;
+        name: string;
+        subject: string;
+        avg_score: number;
+      }>(
+        `SELECT c.id, c.name, c.subject, ROUND(AVG(sub.score), 1) AS avg_score
+         FROM submissions sub
+         JOIN assignments a ON a.id = sub.assignment_id
+         JOIN classes c ON c.id = a.class_id
+         WHERE sub.student_id = ? AND sub.score IS NOT NULL AND c.id IN (${placeholders})
+         GROUP BY c.id
+         ORDER BY avg_score DESC, c.name ASC
+         LIMIT 1`,
+        user.id,
+        ...classIds,
+      );
+
+      if (topScoreClass) {
+        topClass = {
+          id: topScoreClass.id,
+          name: topScoreClass.name,
+          subject: topScoreClass.subject,
+          metricLabel: 'Rata-rata Nilai',
+          metricValue: String(topScoreClass.avg_score),
+        };
+      } else {
+        const topAttClass = queryOne<{
+          id: number;
+          name: string;
+          subject: string;
+          hadir_cnt: number;
+        }>(
+          `SELECT c.id, c.name, c.subject, COUNT(*) AS hadir_cnt
+           FROM attendance_records ar
+           JOIN sessions s ON s.id = ar.session_id
+           JOIN classes c ON c.id = s.class_id
+           WHERE ar.student_id = ? AND ar.status = 'hadir' AND c.id IN (${placeholders})
+           GROUP BY c.id
+           ORDER BY hadir_cnt DESC, c.name ASC
+           LIMIT 1`,
+          user.id,
+          ...classIds,
+        );
+        if (topAttClass) {
+          topClass = {
+            id: topAttClass.id,
+            name: topAttClass.name,
+            subject: topAttClass.subject,
+            metricLabel: 'Kehadiran',
+            metricValue: `${topAttClass.hadir_cnt} hadir`,
+          };
+        } else {
+          const fallbackClass = myClasses[0];
+          if (fallbackClass) {
+            const fcSess = queryOne<{ count: number }>(
+              'SELECT COUNT(*) AS count FROM sessions WHERE class_id = ?',
+              fallbackClass.id,
+            );
+            topClass = {
+              id: fallbackClass.id,
+              name: fallbackClass.name,
+              subject: fallbackClass.subject,
+              metricLabel: 'Pertemuan',
+              metricValue: `${fcSess?.count ?? 0} sesi`,
+            };
+          }
+        }
+      }
+    } else {
+      const topEnrollmentClass = queryOne<{
+        id: number;
+        name: string;
+        subject: string;
+        student_cnt: number;
+      }>(
+        `SELECT c.id, c.name, c.subject,
+                (SELECT COUNT(*) FROM class_enrollments ce WHERE ce.class_id = c.id) AS student_cnt
+         FROM classes c
+         WHERE c.id IN (${placeholders})
+         ORDER BY student_cnt DESC, c.name ASC
+         LIMIT 1`,
+        ...classIds,
+      );
+      if (topEnrollmentClass) {
+        topClass = {
+          id: topEnrollmentClass.id,
+          name: topEnrollmentClass.name,
+          subject: topEnrollmentClass.subject,
+          metricLabel: user.role === 'admin' ? 'Siswa Aktif' : 'Siswa Terdaftar',
+          metricValue: `${topEnrollmentClass.student_cnt} siswa`,
+        };
+      }
+    }
+  }
+
+  if (user.role === 'admin') {
+    const counts = queryOne<{
+      students: number;
+      teachers: number;
+      comments: number;
+      announcements: number;
+    }>(
+      `SELECT
+        (SELECT COUNT(*) FROM users WHERE role = 'student' AND is_active = 1) AS students,
+        (SELECT COUNT(*) FROM users WHERE role = 'teacher' AND is_active = 1) AS teachers,
+        (SELECT COUNT(*) FROM comments) AS comments,
+        (SELECT COUNT(*) FROM announcements) AS announcements`,
+    );
+    studentsReached = counts?.students ?? 0;
+    teachersCount = counts?.teachers ?? 0;
+    commentsCount = counts?.comments ?? 0;
+    announcementsCount = counts?.announcements ?? 0;
+  } else if (user.role === 'teacher') {
+    if (classIds.length > 0) {
+      const reachedRow = queryOne<{ count: number }>(
+        `SELECT COUNT(DISTINCT student_id) AS count FROM class_enrollments WHERE class_id IN (${placeholders})`,
+        ...classIds,
+      );
+      studentsReached = reachedRow?.count ?? 0;
+    }
+    const cmtRow = queryOne<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM comments WHERE user_id = ?',
+      user.id,
+    );
+    commentsCount = cmtRow?.count ?? 0;
+    const annRow = queryOne<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM announcements WHERE created_by = ?',
+      user.id,
+    );
+    announcementsCount = annRow?.count ?? 0;
+  } else {
+    const cmtRow = queryOne<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM comments WHERE user_id = ?',
+      user.id,
+    );
+    commentsCount = cmtRow?.count ?? 0;
+    if (classIds.length > 0) {
+      const annRow = queryOne<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM announcements WHERE scope = 'school' OR class_id IN (${placeholders})`,
+        ...classIds,
+      );
+      announcementsCount = annRow?.count ?? 0;
+    } else {
+      const annRow = queryOne<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM announcements WHERE scope = 'school'`,
+      );
+      announcementsCount = annRow?.count ?? 0;
+    }
+  }
+
+  const totalMarked = hadirCount + izinCount + sakitCount + alphaCount;
+  const attendanceRate = totalMarked > 0 ? Math.round((hadirCount / totalMarked) * 100) : 0;
+
+  let persona: { title: string; subtitle: string };
+  if (user.role === 'student') {
+    if (attendanceRate >= 90 && hadirCount > 0) {
+      persona = {
+        title: 'Hadir Konsisten',
+        subtitle: `Kehadiran ${attendanceRate}% di seluruh pertemuan.`,
+      };
+    } else if (averageScore !== null && averageScore >= 85) {
+      persona = {
+        title: 'Pencapai Nilai Tinggi',
+        subtitle: `Rata-rata nilai tugas ${averageScore}.`,
+      };
+    } else if (submittedCount > 0 && onTimeCount === submittedCount) {
+      persona = {
+        title: 'Pengumpul Tepat Waktu',
+        subtitle: `${submittedCount} tugas selesai tepat waktu.`,
+      };
+    } else if (commentsCount >= 2) {
+      persona = {
+        title: 'Aktif Berdiskusi',
+        subtitle: `${commentsCount} kontribusi di diskusi kelas.`,
+      };
+    } else {
+      persona = {
+        title: 'Langkah Awal',
+        subtitle: `${myClasses.length} kelas aktif di ${termName}.`,
+      };
+    }
+  } else if (user.role === 'teacher') {
+    if (gradedCount >= 3) {
+      persona = {
+        title: 'Penilai Responsif',
+        subtitle: `${gradedCount} kiriman tugas siswa telah dinilai.`,
+      };
+    } else if (totalMaterials >= 3) {
+      persona = {
+        title: 'Berbagi Materi',
+        subtitle: `${totalMaterials} materi dibagikan ke ${studentsReached} siswa.`,
+      };
+    } else {
+      persona = {
+        title: 'Pengampu Kelas',
+        subtitle: `${myClasses.length} kelas dan ${totalSessions} pertemuan.`,
+      };
+    }
+  } else {
+    if (myClasses.length > 0) {
+      persona = {
+        title: 'Penggerak Akademik',
+        subtitle: `${studentsReached} siswa dan ${teachersCount} guru dalam ${myClasses.length} kelas.`,
+      };
+    } else {
+      persona = {
+        title: 'Pengelola Portal',
+        subtitle: `${termName} siap dijalankan.`,
+      };
+    }
+  }
+
+  res.json({
+    role: user.role,
+    fullName: user.fullName,
+    termName,
+    generatedAt: new Date().toISOString(),
+    persona,
+    highlights: {
+      totalClasses: myClasses.length,
+      totalSessions,
+      attendanceRate,
+      hadirCount,
+      izinCount,
+      sakitCount,
+      alphaCount,
+      totalAssignments,
+      submittedCount,
+      onTimeCount,
+      gradedCount,
+      averageScore,
+      highestScore,
+      totalMaterials,
+      commentsCount,
+      announcementsCount,
+      studentsReached,
+      teachersCount,
+      busiestDay,
+      topClass,
+    },
+  });
+});
+
 classesRouter.get('/classes', (req, res) => {
   const user = req.user!;
   const termId = req.query.termId ? Number(req.query.termId) : null;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { CardCornerMotif } from '../components/CalmOrnaments';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { DiscussionBox } from '../components/DiscussionBox';
 import {
@@ -686,7 +687,7 @@ export function ClassDetailPage() {
   const canManage = cls.canManage;
 
   return (
-    <div className="space-y-6">
+    <div className="rf-enter space-y-6">
       {/* Breadcrumb & Header */}
       <div className="space-y-3">
         <nav aria-label="Breadcrumb" className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
@@ -697,8 +698,9 @@ export function ClassDetailPage() {
           <span className="text-slate-900">{cls.name}</span>
         </nav>
 
-        <div className="rf-surface p-5 sm:p-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="rf-editorial-header group relative overflow-hidden p-5 sm:p-6">
+          <CardCornerMotif tone="teal" size="lg" />
+          <div className="relative flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold" style={{ color: 'var(--teal)' }}>
@@ -804,6 +806,7 @@ export function ClassDetailPage() {
         role="tabpanel"
         aria-labelledby="tab-pertemuan"
         hidden={activeTab !== 'pertemuan'}
+        className="rf-enter"
       >
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -828,7 +831,7 @@ export function ClassDetailPage() {
           {data.sessions.length === 0 ? (
             <EmptyState title="Belum ada pertemuan" />
           ) : (
-            <div className="space-y-4">
+            <div className="rf-stagger space-y-4">
               {data.sessions.map((sess) => (
                 <section key={sess.id} className="rf-surface p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -990,6 +993,7 @@ export function ClassDetailPage() {
         role="tabpanel"
         aria-labelledby="tab-absensi"
         hidden={activeTab !== 'absensi'}
+        className="rf-enter"
       >
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1143,13 +1147,28 @@ export function ClassDetailPage() {
                           {row.alpha}
                         </td>
                         <td data-label="Kehadiran">
-                          <span
-                            className={`font-mono-data rf-badge ${
-                              row.percentage >= 75 ? 'rf-badge-hadir' : 'rf-badge-izin'
-                            }`}
-                          >
-                            {row.percentage}%
-                          </span>
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className={`font-mono-data rf-badge ${
+                                row.percentage >= 75 ? 'rf-badge-hadir' : 'rf-badge-izin'
+                              }`}
+                            >
+                              {row.percentage}%
+                            </span>
+                            <div
+                              aria-hidden="true"
+                              className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-slate-200 sm:block"
+                            >
+                              <div
+                                className="rf-bar-fill h-full rounded-full"
+                                style={{
+                                  width: `${Math.max(0, Math.min(100, row.percentage))}%`,
+                                  backgroundColor:
+                                    row.percentage >= 75 ? 'var(--teal)' : '#d97706',
+                                }}
+                              />
+                            </div>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1166,6 +1185,7 @@ export function ClassDetailPage() {
         role="tabpanel"
         aria-labelledby="tab-tugas"
         hidden={activeTab !== 'tugas'}
+        className="rf-enter"
       >
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1190,7 +1210,7 @@ export function ClassDetailPage() {
           {data.assignments.length === 0 ? (
             <EmptyState title="Belum ada tugas" />
           ) : (
-            <div className="space-y-4">
+            <div className="rf-stagger space-y-4">
               {data.assignments.map((assign) => {
                 const isPastDue = new Date(assign.due_at).getTime() < Date.now();
                 const mySub = assign.mySubmission;
@@ -1360,6 +1380,7 @@ export function ClassDetailPage() {
         role="tabpanel"
         aria-labelledby="tab-pengumuman"
         hidden={activeTab !== 'pengumuman'}
+        className="rf-enter"
       >
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1384,7 +1405,7 @@ export function ClassDetailPage() {
           {data.announcements.length === 0 ? (
             <EmptyState title="Belum ada pengumuman" />
           ) : (
-            <div className="space-y-3">
+            <div className="rf-stagger space-y-3">
               {data.announcements.map((ann) => (
                 <article key={ann.id} className="rf-surface p-5">
                   <p className="text-xs text-slate-500">{formatDateTimeId(ann.created_at)}</p>
@@ -1405,6 +1426,7 @@ export function ClassDetailPage() {
         role="tabpanel"
         aria-labelledby="tab-anggota"
         hidden={activeTab !== 'anggota'}
+        className="rf-enter"
       >
         <div className="space-y-4">
           <h2 className="text-lg font-bold" style={{ color: 'var(--navy)' }}>

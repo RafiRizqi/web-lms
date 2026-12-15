@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { CardCornerMotif, LoginBackdropOrnaments } from '../components/CalmOrnaments';
 import { BrandMark, IconEye, IconEyeOff } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
+import { TimeAtmospherePill } from '../context/TimeAtmosphereContext';
 
 const DEMO_ACCOUNTS = [
   { label: 'Admin Sekolah', identifier: 'admin', password: 'admin123', role: 'Admin' },
@@ -43,18 +45,23 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col justify-center bg-[var(--bg-page)] px-4 py-10 sm:px-6">
-      <main className="mx-auto w-full max-w-md space-y-6">
+    <div className="relative flex min-h-dvh flex-col justify-center overflow-hidden bg-[var(--bg-page)] px-4 py-10 sm:px-6">
+      <LoginBackdropOrnaments />
+      <div className="fixed right-4 top-4 z-20 sm:right-6 sm:top-6">
+        <TimeAtmospherePill />
+      </div>
+      <main className="rf-enter relative z-10 mx-auto w-full max-w-md space-y-6">
         <div className="flex justify-center">
           <BrandMark />
         </div>
 
-        <section className="rf-surface p-6 sm:p-7">
-          <h1 className="text-xl font-bold" style={{ color: 'var(--navy)' }}>
+        <section className="rf-surface rf-card-accent-navy group relative overflow-hidden p-6 sm:p-7">
+          <CardCornerMotif tone="navy" />
+          <h1 className="relative z-10 text-xl font-bold" style={{ color: 'var(--navy)' }}>
             Masuk
           </h1>
 
-          <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate={false}>
+          <form onSubmit={handleSubmit} className="relative z-10 mt-5 space-y-4" noValidate={false}>
             <div>
               <label
                 htmlFor="login-identifier"
@@ -140,13 +147,13 @@ export function LoginPage() {
           <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
             Akun Demo
           </h2>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="rf-stagger grid grid-cols-3 gap-2">
             {DEMO_ACCOUNTS.map((acc) => (
               <button
                 key={acc.identifier}
                 type="button"
                 onClick={() => fillDemo(acc.identifier, acc.password)}
-                className="flex min-h-[44px] flex-col items-start rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left transition-colors hover:border-[#0f766e] hover:bg-teal-50/40"
+                className="rf-card-interactive flex min-h-[44px] flex-col items-start rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left hover:border-[#0f766e] hover:bg-teal-50/40"
               >
                 <span className="text-xs font-semibold" style={{ color: 'var(--teal)' }}>
                   {acc.role}

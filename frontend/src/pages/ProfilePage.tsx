@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { CardCornerMotif, EditorialHeaderCard } from '../components/CalmOrnaments';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
 import { getInitials, getRoleLabel } from '../lib/format';
@@ -64,17 +65,20 @@ export function ProfilePage() {
   }
 
   return (
-    <div className="max-w-3xl space-y-8">
-      <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
-        Profil
-      </h1>
+    <div className="rf-enter max-w-3xl space-y-8">
+      <EditorialHeaderCard variant="arcs">
+        <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
+          Profil
+        </h1>
+      </EditorialHeaderCard>
 
       {/* Identity Summary */}
-      <section className="rf-surface p-6">
-        <div className="flex items-center gap-4">
+      <section className="rf-surface group relative overflow-hidden p-6">
+        <CardCornerMotif tone="navy" />
+        <div className="relative flex items-center gap-4">
           <div
             className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-bold text-white"
-            style={{ backgroundColor: 'var(--navy)' }}
+            style={{ backgroundColor: 'var(--brand-navy)' }}
             aria-hidden="true"
           >
             {getInitials(user.fullName)}

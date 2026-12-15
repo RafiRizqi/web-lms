@@ -222,12 +222,57 @@ export function IconCheck({ size = 16, className }: IconProps) {
   );
 }
 
+export function IconHistory({ size = 18, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" />
+      <path d="M3.5 4.5V9h4.5" />
+      <path d="M12 7.5v4.5l3 1.75" />
+    </svg>
+  );
+}
+
+export function IconPlay({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <polygon points="7 5 19 12 7 19 7 5" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function IconPause({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none" />
+      <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function IconRefresh({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M20 11a8 8 0 1 0 1.4 4.5" />
+      <path d="M20 4v7h-7" />
+    </svg>
+  );
+}
+
+export function IconCopy({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </svg>
+  );
+}
+
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5 min-w-0">
       <div
         className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-bold text-white"
-        style={{ backgroundColor: 'var(--navy)' }}
+        style={{ backgroundColor: 'var(--brand-navy)' }}
         aria-hidden="true"
       >
         <span className="text-base tracking-tight">R</span>

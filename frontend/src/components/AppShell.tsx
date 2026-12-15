@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { TimeAtmospherePill } from '../context/TimeAtmosphereContext';
 import { apiRequest } from '../lib/api';
 import { subscribeRealtime } from '../lib/realtime';
 import { formatDateTimeId, getInitials, getRoleLabel } from '../lib/format';
@@ -12,6 +13,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconClose,
+  IconHistory,
   IconHome,
   IconLogout,
   IconMegaphone,
@@ -20,6 +22,7 @@ import {
   IconUsers,
 } from './Icons';
 import { Modal } from './Modal';
+import { CanvasBackdropOrnaments, SidebarMotif } from './CalmOrnaments';
 
 interface NavGroup {
   label: string;
@@ -66,6 +69,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         { to: '/', label: 'Beranda', icon: <IconHome />, end: true },
         { to: '/kelas', label: 'Kelas', icon: <IconBook /> },
         { to: '/pengumuman', label: 'Pengumuman', icon: <IconMegaphone /> },
+        { to: '/kilas-balik', label: 'Kilas Balik', icon: <IconHistory /> },
       ],
     },
     ...(user?.role === 'admin'
@@ -167,7 +171,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     aria-label={isCompact ? item.label : undefined}
                     className={({ isActive }) =>
                       [
-                        'relative flex min-h-[44px] items-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-colors',
+                        'group relative flex min-h-[44px] items-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-colors',
                         isCompact ? 'justify-center px-0' : '',
                         isActive
                           ? 'bg-[#eef3f9] font-semibold text-[#1b365d]'
@@ -184,7 +188,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                             aria-hidden="true"
                           />
                         )}
-                        <span className="shrink-0">{item.icon}</span>
+                        <span className="shrink-0 transition-transform duration-200 group-hover:translate-x-0.5">{item.icon}</span>
                         {!isCompact && <span className="truncate">{item.label}</span>}
                       </>
                     )}
@@ -199,11 +203,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-dvh bg-[var(--bg-page)]">
+    <div className="relative flex min-h-dvh bg-[var(--bg-page)]">
+      <CanvasBackdropOrnaments />
       {/* Desktop Sidebar */}
       <aside
         aria-label="Navigasi utama"
-        className={`hidden lg:flex lg:flex-col lg:shrink-0 border-r bg-white transition-[width] duration-150 ${
+        className={`relative z-10 hidden lg:flex lg:flex-col lg:shrink-0 border-r bg-white transition-[width] duration-150 ${
           collapsed ? 'lg:w-[76px]' : 'lg:w-64'
         }`}
         style={{ borderColor: 'var(--border-default)' }}
@@ -244,7 +249,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <nav aria-label="Menu aplikasi">{renderNavLinks(collapsed)}</nav>
+        <nav aria-label="Menu aplikasi" className="flex-1 overflow-y-auto">
+          {renderNavLinks(collapsed)}
+        </nav>
+
+        {!collapsed && <SidebarMotif />}
 
         <div
           className="border-t p-3"
@@ -313,9 +322,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </dialog>
 
       {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <header
-          className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b bg-white px-4 sm:px-6"
+          className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b bg-white/95 px-4 sm:px-6"
           style={{ borderColor: 'var(--border-default)' }}
         >
           <div className="flex items-center gap-3 min-w-0">
@@ -367,6 +376,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <TimeAtmospherePill />
             <button
               type="button"
               onClick={openNotifications}
@@ -377,7 +387,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {unreadNotifications > 0 && (
                 <span
                   className="font-mono-data absolute -right-1 -top-1 flex min-w-[20px] items-center justify-center rounded-full px-1 text-[11px] font-bold text-white"
-                  style={{ backgroundColor: 'var(--teal)' }}
+                  style={{ backgroundColor: 'var(--brand-teal)' }}
                 >
                   {unreadNotifications > 99 ? '99+' : unreadNotifications}
                 </span>
@@ -396,8 +406,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                       user.role === 'admin'
                         ? '#334155'
                         : user.role === 'teacher'
-                          ? 'var(--navy)'
-                          : 'var(--teal)',
+                          ? 'var(--brand-navy)'
+                          : 'var(--brand-teal)',
                   }}
                   aria-hidden="true"
                 >

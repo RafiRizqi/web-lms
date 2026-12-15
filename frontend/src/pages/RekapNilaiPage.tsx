@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { EditorialHeaderCard } from '../components/CalmOrnaments';
 import { IconDownload } from '../components/Icons';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 import { useAuth } from '../context/AuthContext';
@@ -70,7 +71,7 @@ export function RekapNilaiPage() {
   if (error || !data) return <ErrorState message={error || 'Data tidak tersedia.'} onRetry={loadGradebook} />;
 
   return (
-    <div className="space-y-6">
+    <div className="rf-enter space-y-6">
       <nav aria-label="Breadcrumb" className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
         <Link to="/kelas" className="hover:underline">
           Kelas
@@ -83,31 +84,33 @@ export function RekapNilaiPage() {
         <span className="text-slate-900">Rekap Nilai</span>
       </nav>
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold" style={{ color: 'var(--teal)' }}>
-            {data.class.subject}
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
-            Rekap Nilai · {data.class.name}
-          </h1>
-        </div>
+      <EditorialHeaderCard variant="steps">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold" style={{ color: 'var(--teal)' }}>
+              {data.class.subject}
+            </p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
+              Rekap Nilai · {data.class.name}
+            </h1>
+          </div>
 
-        <div className="flex flex-wrap gap-2">
-          <Link to={`/kelas/${data.class.id}`} className="rf-btn rf-btn-secondary rf-btn-sm">
-            Kembali
-          </Link>
-          {user?.role !== 'student' && (
-            <a
-              href={getAuthenticatedDownloadUrl(`/classes/${data.class.id}/gradebook/export.csv`)}
-              className="rf-btn rf-btn-primary rf-btn-sm"
-            >
-              <IconDownload size={16} />
-              <span>Ekspor CSV</span>
-            </a>
-          )}
+          <div className="flex flex-wrap gap-2">
+            <Link to={`/kelas/${data.class.id}`} className="rf-btn rf-btn-secondary rf-btn-sm">
+              Kembali
+            </Link>
+            {user?.role !== 'student' && (
+              <a
+                href={getAuthenticatedDownloadUrl(`/classes/${data.class.id}/gradebook/export.csv`)}
+                className="rf-btn rf-btn-primary rf-btn-sm"
+              >
+                <IconDownload size={16} />
+                <span>Ekspor CSV</span>
+              </a>
+            )}
+          </div>
         </div>
-      </div>
+      </EditorialHeaderCard>
 
       {data.assignments.length === 0 ? (
         <EmptyState

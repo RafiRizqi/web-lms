@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { CardCornerMotif, EditorialHeaderCard } from '../components/CalmOrnaments';
 import { IconCheck, IconPlus, IconTrash } from '../components/Icons';
 import { Modal } from '../components/Modal';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
@@ -319,10 +320,12 @@ export function AdminAcademicPage() {
   if (error) return <ErrorState message={error} onRetry={loadAll} />;
 
   return (
-    <div className="space-y-8">
-      <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
-        Semester & Kelas
-      </h1>
+    <div className="rf-enter space-y-8">
+      <EditorialHeaderCard variant="steps">
+        <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
+          Semester & Kelas
+        </h1>
+      </EditorialHeaderCard>
 
       {notice && (
         <div
@@ -359,10 +362,16 @@ export function AdminAcademicPage() {
           </button>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="rf-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {terms.map((t) => (
-            <div key={t.id} className="rf-surface flex flex-col justify-between p-4">
-              <div>
+            <div
+              key={t.id}
+              className={`rf-surface rf-card-interactive group relative flex flex-col justify-between overflow-hidden p-4 ${
+                t.is_active === 1 ? 'rf-card-accent-teal' : ''
+              }`}
+            >
+              <CardCornerMotif tone={t.is_active === 1 ? 'teal' : 'navy'} />
+              <div className="relative">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-base font-bold text-slate-900">{t.name}</h3>
                   {t.is_active === 1 ? (
@@ -380,7 +389,7 @@ export function AdminAcademicPage() {
                 <button
                   type="button"
                   onClick={() => void handleActivateTerm(t)}
-                  className="rf-btn rf-btn-secondary rf-btn-sm mt-3 w-full"
+                  className="rf-btn rf-btn-secondary rf-btn-sm relative mt-3 w-full"
                 >
                   Aktifkan
                 </button>
