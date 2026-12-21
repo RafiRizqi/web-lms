@@ -731,6 +731,12 @@ adminRouter.delete(
          WHERE s.class_id = ?`,
         id,
       );
+      const quizImages = await queryAll<{ image_path: string | null }>(
+        `SELECT qq.image_path FROM quiz_questions qq
+         JOIN quizzes qz ON qz.id = qq.quiz_id
+         WHERE qz.class_id = ?`,
+        id,
+      );
 
       for (const m of materials) {
         if (m.file_path) filesToDelete.push(m.file_path);
@@ -751,6 +757,9 @@ adminRouter.delete(
       }
       for (const ar of attendance) {
         if (ar.attachment_path) filesToDelete.push(ar.attachment_path);
+      }
+      for (const qi of quizImages) {
+        if (qi.image_path) filesToDelete.push(qi.image_path);
       }
 
       await execute('DELETE FROM classes WHERE id = ?', id);

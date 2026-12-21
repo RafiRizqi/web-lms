@@ -13,6 +13,7 @@ import { ClassesPage } from './pages/ClassesPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { QuizTakePage } from './pages/QuizTakePage';
 import { RekapNilaiPage } from './pages/RekapNilaiPage';
 
 function ProtectedRoute({
@@ -80,6 +81,14 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <RekapNilaiPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/kuis/:id/kerjakan"
+              element={
+                <ProtectedRoute roles={['student']}>
+                  <QuizTakePage />
                 </ProtectedRoute>
               }
             />

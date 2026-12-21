@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CardCornerMotif } from '../components/CalmOrnaments';
+import { ClassQuizzesTab } from '../components/ClassQuizzesTab';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { DiscussionBox } from '../components/DiscussionBox';
 import {
@@ -163,12 +164,13 @@ interface AttendanceRecapRow {
   percentage: number;
 }
 
-type TabKey = 'pertemuan' | 'absensi' | 'tugas' | 'pengumuman' | 'anggota';
+type TabKey = 'pertemuan' | 'absensi' | 'tugas' | 'kuis' | 'pengumuman' | 'anggota';
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'pertemuan', label: 'Materi' },
   { key: 'absensi', label: 'Absensi' },
   { key: 'tugas', label: 'Tugas' },
+  { key: 'kuis', label: 'Kuis' },
   { key: 'pengumuman', label: 'Pengumuman' },
   { key: 'anggota', label: 'Anggota' },
 ];
@@ -1373,6 +1375,25 @@ export function ClassDetailPage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* TAB 3B: KUIS */}
+      <div
+        role="tabpanel"
+        aria-labelledby="tab-kuis"
+        hidden={activeTab !== 'kuis'}
+        className="rf-enter"
+      >
+        <ClassQuizzesTab
+          classId={classId}
+          canManage={canManage}
+          sessions={data.sessions.map((s) => ({
+            id: s.id,
+            meeting_number: s.meeting_number,
+            title: s.title,
+          }))}
+          onFeedback={showNotice}
+        />
       </div>
 
       {/* TAB 4: PENGUMUMAN KELAS */}

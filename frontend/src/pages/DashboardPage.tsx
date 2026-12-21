@@ -91,6 +91,18 @@ interface DashboardData {
     student_name: string;
     student_identifier: string;
   }>;
+  upcomingQuizzes: Array<{
+    id: number;
+    class_id: number;
+    title: string;
+    class_name: string;
+    duration_minutes?: number;
+    max_attempts?: number;
+    closes_at?: string | null;
+    my_attempts_count?: number;
+    active_attempt_id?: number | null;
+    needs_grading_count?: number;
+  }>;
   adminSummary: {
     total_students: number;
     total_teachers: number;
@@ -186,6 +198,7 @@ export function DashboardPage() {
     const unsubs = [
       subscribeRealtime('attendance:updated', refresh),
       subscribeRealtime('assignment:updated', refresh),
+      subscribeRealtime('quiz:updated', refresh),
       subscribeRealtime('announcement:updated', refresh),
       subscribeRealtime('notification:new', refresh),
       subscribeRealtime('notification:updated', refresh),
@@ -278,6 +291,25 @@ export function DashboardPage() {
         to: `/kelas/${dueSoonTasks[0].class_id}?tab=tugas`,
       });
     }
+
+    const activeOrUnattemptedQuiz = (data.upcomingQuizzes || []).find(
+      (q) =>
+        Boolean(q.active_attempt_id) ||
+        ((q.my_attempts_count ?? 0) === 0 &&
+          (!q.closes_at || new Date(q.closes_at).getTime() > now)),
+    );
+    if (activeOrUnattemptedQuiz) {
+      rawAlerts.push({
+        key: 'quiz',
+        tone: activeOrUnattemptedQuiz.active_attempt_id ? 'amber' : 'blue',
+        label: activeOrUnattemptedQuiz.active_attempt_id
+          ? `Lanjutkan kuis · ${activeOrUnattemptedQuiz.title}`
+          : `Kuis tersedia · ${activeOrUnattemptedQuiz.title}`,
+        to: activeOrUnattemptedQuiz.active_attempt_id
+          ? `/kuis/${activeOrUnattemptedQuiz.id}/kerjakan`
+          : `/kelas/${activeOrUnattemptedQuiz.class_id}?tab=kuis`,
+      });
+    }
   } else if (user?.role === 'teacher') {
     if (data.openAttendanceSessions.length > 0) {
       rawAlerts.push({
@@ -293,6 +325,21 @@ export function DashboardPage() {
         tone: 'amber',
         label: `${data.ungradedSubmissions.length} tugas perlu dinilai`,
         to: `/kelas/${data.ungradedSubmissions[0].class_id}?tab=tugas`,
+      });
+    }
+    const pendingQuizGrading = (data.upcomingQuizzes || []).filter(
+      (q) => (q.needs_grading_count ?? 0) > 0,
+    );
+    if (pendingQuizGrading.length > 0) {
+      const totalEssay = pendingQuizGrading.reduce(
+        (sum, q) => sum + Number(q.needs_grading_count ?? 0),
+        0,
+      );
+      rawAlerts.push({
+        key: 'quiz-grade',
+        tone: 'amber',
+        label: `${totalEssay} esai kuis perlu dinilai`,
+        to: `/kelas/${pendingQuizGrading[0].class_id}?tab=kuis`,
       });
     }
   } else if (user?.role === 'admin') {
@@ -315,9 +362,12 @@ export function DashboardPage() {
     ) {
       continue;
     }
+    if (n.type === 'quiz_new' && rawAlerts.some((a) => a.key === 'quiz')) {
+      continue;
+    }
     rawAlerts.push({
       key: `notif-${n.id}`,
-      tone: n.type === 'grade_posted' ? 'teal' : 'blue',
+      tone: n.type === 'grade_posted' || n.type === 'quiz_graded' ? 'teal' : 'blue',
       label: n.title,
       to: n.link_url || '/',
       notificationId: n.id,

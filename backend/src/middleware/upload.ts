@@ -6,7 +6,7 @@ import { del, put } from '@vercel/blob';
 import { UPLOADS_DIR } from '../db/connection.js';
 import { UploadValidationError } from '../utils/errors.js';
 
-export type UploadCategory = 'materials' | 'submissions' | 'attendance' | 'assignments';
+export type UploadCategory = 'materials' | 'submissions' | 'attendance' | 'assignments' | 'quizzes';
 
 const ALLOWED_EXTENSIONS = new Set([
   '.pdf',

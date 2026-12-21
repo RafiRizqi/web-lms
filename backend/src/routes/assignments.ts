@@ -438,6 +438,17 @@ assignmentsRouter.get(
       classId,
     );
 
+    const quizzes = await queryAll<{
+      id: number;
+      title: string;
+      closes_at: string | null;
+      duration_minutes: number;
+      show_result_mode: string;
+    }>(
+      'SELECT id, title, closes_at, duration_minutes, show_result_mode FROM quizzes WHERE class_id = ? AND is_published = 1 ORDER BY created_at ASC',
+      classId,
+    );
+
     const studentFilter = req.user!.role === 'student' ? 'AND u.id = ?' : '';
     const params: (string | number)[] =
       req.user!.role === 'student' ? [classId, req.user!.id] : [classId];
@@ -466,15 +477,44 @@ assignmentsRouter.get(
       classId,
     );
 
+    const quizAttempts = await queryAll<{
+      quiz_id: number;
+      student_id: number;
+      status: string;
+      total_score: number | null;
+      needs_manual_grading: number;
+    }>(
+      `SELECT qa.quiz_id, qa.student_id, qa.status, qa.total_score, qa.needs_manual_grading
+       FROM quiz_attempts qa
+       JOIN quizzes q ON q.id = qa.quiz_id
+       WHERE q.class_id = ? AND qa.status != 'in_progress'`,
+      classId,
+    );
+
     const subMap = new Map<string, (typeof submissions)[number]>();
     for (const s of submissions) {
       subMap.set(`${s.student_id}:${s.assignment_id}`, s);
     }
 
+    const quizMap = new Map<string, (typeof quizAttempts)>();
+    for (const qa of quizAttempts) {
+      const key = `${qa.student_id}:${qa.quiz_id}`;
+      const list = quizMap.get(key) || [];
+      list.push(qa);
+      quizMap.set(key, list);
+    }
+
+    const isStudent = req.user!.role === 'student';
+    const nowMs = Date.now();
+
     const rows = students.map((st) => {
       const scores: Record<
         number,
         { submitted: boolean; score: number | null; isLate: boolean; feedback: string }
+      > = {};
+      const quizScores: Record<
+        number,
+        { attempted: boolean; score: number | null; needsGrading: boolean; attemptsCount: number; hidden: boolean }
       > = {};
       let gradedSum = 0;
       let gradedCount = 0;
@@ -504,6 +544,45 @@ assignmentsRouter.get(
         }
       }
 
+      for (const q of quizzes) {
+        const list = quizMap.get(`${st.id}:${q.id}`) || [];
+        const hidden =
+          isStudent &&
+          q.show_result_mode === 'after_close' &&
+          !(q.closes_at && new Date(q.closes_at).getTime() <= nowMs);
+        if (list.length === 0) {
+          quizScores[q.id] = {
+            attempted: false,
+            score: null,
+            needsGrading: false,
+            attemptsCount: 0,
+            hidden: false,
+          };
+          continue;
+        }
+        const gradedAttempts = list.filter(
+          (qa) => qa.total_score !== null && qa.needs_manual_grading === 0,
+        );
+        const bestScore =
+          gradedAttempts.length > 0
+            ? Math.max(...gradedAttempts.map((qa) => Number(qa.total_score)))
+            : null;
+        const needsGrading = list.some((qa) => qa.needs_manual_grading === 1);
+
+        if (bestScore !== null && !hidden) {
+          gradedSum += bestScore;
+          gradedCount++;
+        }
+
+        quizScores[q.id] = {
+          attempted: true,
+          score: hidden ? null : bestScore,
+          needsGrading,
+          attemptsCount: list.length,
+          hidden,
+        };
+      }
+
       const average = gradedCount > 0 ? Math.round((gradedSum / gradedCount) * 10) / 10 : null;
       return {
         studentId: st.id,
@@ -513,10 +592,11 @@ assignmentsRouter.get(
         totalAssignments: assignments.length,
         average,
         scores,
+        quizScores,
       };
     });
 
-    res.json({ class: cls, assignments, rows });
+    res.json({ class: cls, assignments, quizzes, rows });
   }),
 );
 
@@ -534,6 +614,10 @@ assignmentsRouter.get(
     const cls = await queryOne<{ name: string }>('SELECT name FROM classes WHERE id = ?', classId);
     const assignments = await queryAll<{ id: number; title: string }>(
       'SELECT id, title FROM assignments WHERE class_id = ? ORDER BY due_at ASC',
+      classId,
+    );
+    const quizzes = await queryAll<{ id: number; title: string }>(
+      'SELECT id, title FROM quizzes WHERE class_id = ? AND is_published = 1 ORDER BY created_at ASC',
       classId,
     );
     const students = await queryAll<{ id: number; identifier: string; full_name: string }>(
@@ -556,13 +640,39 @@ assignmentsRouter.get(
        WHERE a.class_id = ?`,
       classId,
     );
+    const quizAttempts = await queryAll<{
+      quiz_id: number;
+      student_id: number;
+      total_score: number | null;
+      needs_manual_grading: number;
+    }>(
+      `SELECT qa.quiz_id, qa.student_id, qa.total_score, qa.needs_manual_grading
+       FROM quiz_attempts qa
+       JOIN quizzes q ON q.id = qa.quiz_id
+       WHERE q.class_id = ? AND qa.status != 'in_progress'`,
+      classId,
+    );
 
     const subMap = new Map<string, (typeof submissions)[number]>();
     for (const s of submissions) {
       subMap.set(`${s.student_id}:${s.assignment_id}`, s);
     }
 
-    const headers = ['NIS', 'Nama Siswa', ...assignments.map((a) => a.title), 'Rata-Rata'];
+    const quizMap = new Map<string, (typeof quizAttempts)>();
+    for (const qa of quizAttempts) {
+      const key = `${qa.student_id}:${qa.quiz_id}`;
+      const list = quizMap.get(key) || [];
+      list.push(qa);
+      quizMap.set(key, list);
+    }
+
+    const headers = [
+      'NIS',
+      'Nama Siswa',
+      ...assignments.map((a) => a.title),
+      ...quizzes.map((q) => `[Kuis] ${q.title}`),
+      'Rata-Rata',
+    ];
     const csvRows = students.map((st) => {
       let sum = 0;
       let count = 0;
@@ -574,8 +684,20 @@ assignmentsRouter.get(
         count++;
         return sub.is_late ? `${sub.score} (Terlambat)` : String(sub.score);
       });
+      const quizCells = quizzes.map((q) => {
+        const list = quizMap.get(`${st.id}:${q.id}`) || [];
+        if (list.length === 0) return 'Belum dikerjakan';
+        const graded = list.filter(
+          (qa) => qa.total_score !== null && qa.needs_manual_grading === 0,
+        );
+        if (graded.length === 0) return 'Menunggu penilaian';
+        const best = Math.max(...graded.map((qa) => Number(qa.total_score)));
+        sum += best;
+        count++;
+        return String(best);
+      });
       const avg = count > 0 ? String(Math.round((sum / count) * 10) / 10) : '-';
-      return [st.identifier, st.full_name, ...cells, avg];
+      return [st.identifier, st.full_name, ...cells, ...quizCells, avg];
     });
 
     const csv = toCsv(headers, csvRows);

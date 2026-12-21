@@ -213,6 +213,38 @@ classesRouter.get(
       };
     }
 
+    let upcomingQuizzes: Array<Record<string, unknown>> = [];
+    if (user.role === 'student' && classIds.length > 0) {
+      const placeholders = classIds.map(() => '?').join(',');
+      upcomingQuizzes = await queryAll(
+        `SELECT q.id, q.class_id, q.title, q.duration_minutes, q.max_attempts, q.closes_at,
+                c.name AS class_name,
+                (SELECT COUNT(*) FROM quiz_attempts qa WHERE qa.quiz_id = q.id AND qa.student_id = ? AND qa.status != 'in_progress') AS my_attempts_count,
+                (SELECT qa.id FROM quiz_attempts qa WHERE qa.quiz_id = q.id AND qa.student_id = ? AND qa.status = 'in_progress' LIMIT 1) AS active_attempt_id
+         FROM quizzes q
+         JOIN classes c ON c.id = q.class_id
+         WHERE q.class_id IN (${placeholders}) AND q.is_published = 1
+         ORDER BY q.created_at DESC
+         LIMIT 6`,
+        user.id,
+        user.id,
+        ...classIds,
+      );
+    } else if (user.role === 'teacher' && classIds.length > 0) {
+      const placeholders = classIds.map(() => '?').join(',');
+      upcomingQuizzes = await queryAll(
+        `SELECT q.id, q.class_id, q.title, c.name AS class_name,
+                COUNT(qa.id) AS needs_grading_count
+         FROM quizzes q
+         JOIN classes c ON c.id = q.class_id
+         JOIN quiz_attempts qa ON qa.quiz_id = q.id AND qa.needs_manual_grading = 1
+         WHERE q.class_id IN (${placeholders})
+         GROUP BY q.id, q.class_id, q.title, c.name
+         LIMIT 6`,
+        ...classIds,
+      );
+    }
+
     const importantNotifications = await queryAll<{
       id: number;
       type: string;
@@ -225,7 +257,7 @@ classesRouter.get(
        FROM notifications
        WHERE user_id = ?
          AND is_read = 0
-         AND type IN ('attendance_open', 'assignment_new', 'announcement', 'grade_posted')
+         AND type IN ('attendance_open', 'assignment_new', 'announcement', 'grade_posted', 'quiz_new', 'quiz_graded')
        ORDER BY created_at DESC
        LIMIT 3`,
       user.id,
@@ -239,6 +271,7 @@ classesRouter.get(
       openAttendanceSessions,
       upcomingAssignments,
       ungradedSubmissions,
+      upcomingQuizzes,
       adminSummary,
       importantNotifications,
     });

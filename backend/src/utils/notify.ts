@@ -6,7 +6,9 @@ export type NotificationType =
   | 'attendance_open'
   | 'grade_posted'
   | 'announcement'
-  | 'comment';
+  | 'comment'
+  | 'quiz_new'
+  | 'quiz_graded';
 
 export async function getClassStudentIds(classId: number): Promise<number[]> {
   const rows = await queryAll<{ student_id: number }>(

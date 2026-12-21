@@ -313,6 +313,47 @@ export async function seedDatabaseIfEmpty(): Promise<boolean> {
     `/kelas/${mathClassId}?tab=tugas`,
   );
 
+  // 14. Sample Quiz
+  const quiz1Id = (
+    await execute(
+      `INSERT INTO quizzes (class_id, session_id, title, description, duration_minutes, max_attempts, shuffle_questions, shuffle_options, show_result_mode, is_published, created_by)
+       VALUES (?, ?, 'Kuis 1: Hukum Eksponen', 'Latihan singkat untuk menguji pemahaman sifat-sifat bilangan berpangkat dan persamaan eksponen dasar.', 15, 2, 1, 1, 'immediate', 1, ?)`,
+      mathClassId,
+      mSess1,
+      teacher1Id,
+    )
+  ).lastInsertRowid;
+
+  await execute(
+    `INSERT INTO quiz_questions (quiz_id, order_index, type, prompt, options_json, correct_option, points, explanation)
+     VALUES (?, 1, 'mcq', 'Hasil penyederhanaan dari 2^3 * 2^4 adalah ...', ?, 'B', 30, 'Gunakan sifat a^m * a^n = a^(m+n), sehingga 2^(3+4) = 2^7 = 128.')`,
+    quiz1Id,
+    JSON.stringify([
+      { key: 'A', text: '64' },
+      { key: 'B', text: '128' },
+      { key: 'C', text: '256' },
+      { key: 'D', text: '512' },
+    ]),
+  );
+
+  await execute(
+    `INSERT INTO quiz_questions (quiz_id, order_index, type, prompt, options_json, correct_option, points, explanation)
+     VALUES (?, 2, 'mcq', 'Nilai dari (-5)^0 + 3^2 adalah ...', ?, 'C', 30, 'Setiap bilangan real selain 0 dipangkatkan 0 bernilai 1. Jadi 1 + 9 = 10.')`,
+    quiz1Id,
+    JSON.stringify([
+      { key: 'A', text: '8' },
+      { key: 'B', text: '9' },
+      { key: 'C', text: '10' },
+      { key: 'D', text: '11' },
+    ]),
+  );
+
+  await execute(
+    `INSERT INTO quiz_questions (quiz_id, order_index, type, prompt, options_json, correct_option, points, explanation)
+     VALUES (?, 3, 'essay', 'Jelaskan secara singkat mengapa a^0 = 1 untuk setiap bilangan real a tidak sama dengan 0, disertai satu contoh.', '[]', NULL, 40, 'Karena a^m / a^m = a^(m-m) = a^0, dan bilangan bukan nol dibagi dirinya sendiri sama dengan 1.')`,
+    quiz1Id,
+  );
+
   void assign2;
   return true;
 }

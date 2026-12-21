@@ -13,7 +13,13 @@ export const filesRouter = Router();
 
 filesRouter.use(authenticate);
 
-const ALLOWED_CATEGORIES = new Set(['materials', 'submissions', 'attendance', 'assignments']);
+const ALLOWED_CATEGORIES = new Set([
+  'materials',
+  'submissions',
+  'attendance',
+  'assignments',
+  'quizzes',
+]);
 
 function buildContentDisposition(downloadName: string): string {
   const safeAscii = downloadName.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
@@ -56,6 +62,19 @@ filesRouter.get(
         return;
       }
       downloadName = row.attachment_name || filename;
+    } else if (category === 'quizzes') {
+      const row = await queryOne<{ class_id: number; image_name: string | null }>(
+        `SELECT qz.class_id, q.image_name
+         FROM quiz_questions q
+         JOIN quizzes qz ON qz.id = q.quiz_id
+         WHERE q.image_path = ?`,
+        storedPath,
+      );
+      if (!row || !(await canAccessClass(user, row.class_id))) {
+        res.status(403).json({ error: 'Anda tidak memiliki izin mengakses gambar soal ini.' });
+        return;
+      }
+      downloadName = row.image_name || filename;
     } else if (category === 'submissions') {
       const row = await queryOne<{ student_id: number; class_id: number; file_name: string | null }>(
         `SELECT sub.student_id, a.class_id, sub.file_name
@@ -82,6 +101,19 @@ filesRouter.get(
         return;
       }
       downloadName = row.attachment_name || filename;
+    } else if (category === 'quizzes') {
+      const row = await queryOne<{ class_id: number; image_name: string | null }>(
+        `SELECT qz.class_id, q.image_name
+         FROM quiz_questions q
+         JOIN quizzes qz ON qz.id = q.quiz_id
+         WHERE q.image_path = ?`,
+        storedPath,
+      );
+      if (!row || !(await canAccessClass(user, row.class_id))) {
+        res.status(403).json({ error: 'Anda tidak memiliki izin mengakses gambar soal ini.' });
+        return;
+      }
+      downloadName = row.image_name || filename;
     }
 
     if (isBlobStorageEnabled()) {

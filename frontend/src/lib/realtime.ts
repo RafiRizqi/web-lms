@@ -7,7 +7,8 @@ export type RealtimeEventName =
   | 'material:updated'
   | 'session:updated'
   | 'comment:updated'
-  | 'announcement:updated';
+  | 'announcement:updated'
+  | 'quiz:updated';
 
 export type RealtimeStatus = 'disconnected' | 'connecting' | 'connected';
 
@@ -24,6 +25,7 @@ const EVENT_NAMES: RealtimeEventName[] = [
   'session:updated',
   'comment:updated',
   'announcement:updated',
+  'quiz:updated',
 ];
 
 let source: EventSource | null = null;
