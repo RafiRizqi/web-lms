@@ -167,12 +167,13 @@ classesRouter.get(
       const placeholders = classIds.map(() => '?').join(',');
       upcomingAssignments = await queryAll(
         `SELECT a.id, a.class_id, a.title, a.due_at, a.max_score, c.name AS class_name,
-                sub.id AS submission_id, sub.submitted_at, sub.is_late, sub.score
+                sub.id AS submission_id, sub.submitted_at, sub.is_late, sub.score,
+                sub.revision_requested, sub.revision_note
          FROM assignments a
          JOIN classes c ON c.id = a.class_id
          LEFT JOIN submissions sub ON sub.assignment_id = a.id AND sub.student_id = ?
          WHERE a.class_id IN (${placeholders})
-         ORDER BY CASE WHEN sub.id IS NULL THEN 0 ELSE 1 END, a.due_at ASC
+         ORDER BY CASE WHEN sub.revision_requested = 1 THEN 0 WHEN sub.id IS NULL THEN 1 ELSE 2 END, a.due_at ASC
          LIMIT 8`,
         user.id,
         ...classIds,
@@ -181,13 +182,14 @@ classesRouter.get(
       const placeholders = classIds.map(() => '?').join(',');
       ungradedSubmissions = await queryAll(
         `SELECT sub.id AS submission_id, sub.assignment_id, sub.submitted_at, sub.is_late,
+                sub.revision_count,
                 a.title AS assignment_title, a.class_id, c.name AS class_name,
                 u.full_name AS student_name, u.identifier AS student_identifier
          FROM submissions sub
          JOIN assignments a ON a.id = sub.assignment_id
          JOIN classes c ON c.id = a.class_id
          JOIN users u ON u.id = sub.student_id
-         WHERE a.class_id IN (${placeholders}) AND sub.score IS NULL
+         WHERE a.class_id IN (${placeholders}) AND sub.score IS NULL AND sub.revision_requested = 0
          ORDER BY sub.submitted_at ASC
          LIMIT 10`,
         ...classIds,
@@ -257,7 +259,7 @@ classesRouter.get(
        FROM notifications
        WHERE user_id = ?
          AND is_read = 0
-         AND type IN ('attendance_open', 'assignment_new', 'announcement', 'grade_posted', 'quiz_new', 'quiz_graded')
+         AND type IN ('attendance_open', 'assignment_new', 'assignment_revision', 'announcement', 'grade_posted', 'quiz_new', 'quiz_graded')
        ORDER BY created_at DESC
        LIMIT 3`,
       user.id,
@@ -446,18 +448,39 @@ classesRouter.get(
 
     const allMaterials = await queryAll<Record<string, unknown>>(
       `SELECT m.*, u.full_name AS author_name,
-        (SELECT COUNT(*) FROM comments cm WHERE cm.target_type = 'material' AND cm.target_id = m.id) AS comment_count
+        (SELECT COUNT(*) FROM comments cm WHERE cm.target_type = 'material' AND cm.target_id = m.id) AS comment_count,
+        (SELECT COUNT(*) FROM material_completions mc WHERE mc.material_id = m.id) AS completed_count
        FROM materials m
        JOIN users u ON u.id = m.created_by
        WHERE m.class_id = ?
        ORDER BY m.created_at ASC`,
       classId,
     );
+    const myCompletionMap = new Map<number, string>();
+    if (req.user!.role === 'student') {
+      const myCompletions = await queryAll<{ material_id: number; completed_at: string }>(
+        `SELECT mc.material_id, mc.completed_at
+         FROM material_completions mc
+         JOIN materials m ON m.id = mc.material_id
+         WHERE m.class_id = ? AND mc.student_id = ?`,
+        classId,
+        req.user!.id,
+      );
+      for (const c of myCompletions) {
+        myCompletionMap.set(Number(c.material_id), c.completed_at);
+      }
+    }
     const materialsBySession = new Map<number, Array<Record<string, unknown>>>();
     for (const m of allMaterials) {
+      const mid = Number(m.id);
+      const completedAt = myCompletionMap.get(mid) || null;
+      const enriched =
+        req.user!.role === 'student'
+          ? { ...m, my_completed: completedAt !== null, my_completed_at: completedAt }
+          : m;
       const sid = Number(m.session_id);
       const list = materialsBySession.get(sid) || [];
-      list.push(m);
+      list.push(enriched);
       materialsBySession.set(sid, list);
     }
 
@@ -626,5 +649,41 @@ classesRouter.patch(
     );
 
     res.json({ joinCode, joinCodeEnabled: enabled === 1 });
+  }),
+);
+
+classesRouter.get(
+  '/classes/:classId/copy-targets',
+  asyncHandler(async (req, res) => {
+    const classId = Number(req.params.classId);
+    if (!Number.isInteger(classId) || !(await canManageClass(req.user!, classId))) {
+      res
+        .status(403)
+        .json({ error: 'Hanya Guru pengampu atau Admin yang dapat menyalin konten kelas.' });
+      return;
+    }
+
+    const user = req.user!;
+    const targets =
+      user.role === 'admin'
+        ? await queryAll(
+            `SELECT c.id, c.name, c.subject, t.name AS term_name, t.is_active AS term_active
+             FROM classes c
+             JOIN academic_terms t ON t.id = c.term_id
+             WHERE c.id != ?
+             ORDER BY t.is_active DESC, c.name ASC`,
+            classId,
+          )
+        : await queryAll(
+            `SELECT c.id, c.name, c.subject, t.name AS term_name, t.is_active AS term_active
+             FROM classes c
+             JOIN academic_terms t ON t.id = c.term_id
+             WHERE c.id != ? AND c.teacher_id = ?
+             ORDER BY t.is_active DESC, c.name ASC`,
+            classId,
+            user.id,
+          );
+
+    res.json({ classes: targets });
   }),
 );

@@ -7,6 +7,7 @@ Aplikasi web Learning Management System (LMS) untuk kelas berbasis angkatan/seko
 - Manajemen semester, kelas, jadwal, materi, diskusi, absensi mandiri & manual, serta tugas.
 - **Modul Kuis Online:** editor soal PG/Esai + gambar privat, impor massal CSV, timer sinkron server, auto-save, acak soal/opsi, auto-grading PG, dan penilaian esai manual.
 - **Rapor Digital & Analitik:** pembobotan nilai fleksibel per kelas (default Tugas 40%, Kuis 40%, Kehadiran 20%, KKM 75) dengan normalisasi otomatis, deteksi siswa perlu perhatian, catatan rapor guru, grafik progres mapel, dan cetak PDF resmi (`@media print`).
+- **Progres Belajar & Alur Kerja Guru:** toggle "Selesai Dipelajari" pada materi dengan laporan pembaca untuk Guru, salin Materi/Tugas/Kuis ke banyak kelas sekaligus (berbagi lampiran aman), dan alur "Minta Revisi" pada penilaian tugas.
 
 ## Struktur Proyek
 

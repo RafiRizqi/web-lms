@@ -2,7 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { execute, queryAll, queryOne, runTransaction } from '../db/connection.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
-import { removeStoredFile } from '../middleware/upload.js';
+import { removeStoredFileIfUnreferenced } from '../utils/filesCleanup.js';
 import { generateJoinCode, parseCsvRows } from '../utils/csv.js';
 import { asyncHandler } from '../utils/errors.js';
 import type { UserRole } from '../types.js';
@@ -765,7 +765,7 @@ adminRouter.delete(
       await execute('DELETE FROM classes WHERE id = ?', id);
     });
 
-    await Promise.all(filesToDelete.map((filePath) => removeStoredFile(filePath)));
+    await Promise.all(filesToDelete.map((filePath) => removeStoredFileIfUnreferenced(filePath)));
     res.json({ message: 'Kelas berhasil dihapus.' });
   }),
 );

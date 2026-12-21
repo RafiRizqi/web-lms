@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { Router } from 'express';
 import { get } from '@vercel/blob';
-import { queryOne, UPLOADS_DIR } from '../db/connection.js';
+import { queryAll, queryOne, UPLOADS_DIR } from '../db/connection.js';
 import { authenticate, canAccessClass, canManageClass } from '../middleware/auth.js';
 import { isBlobStorageEnabled } from '../middleware/upload.js';
 import { asyncHandler } from '../utils/errors.js';
@@ -43,38 +43,59 @@ filesRouter.get(
     let downloadName = filename;
 
     if (category === 'materials') {
-      const row = await queryOne<{ class_id: number; file_name: string | null }>(
+      const rows = await queryAll<{ class_id: number; file_name: string | null }>(
         'SELECT class_id, file_name FROM materials WHERE file_path = ?',
         storedPath,
       );
-      if (!row || !(await canAccessClass(user, row.class_id))) {
+      let allowedRow: { class_id: number; file_name: string | null } | null = null;
+      for (const r of rows) {
+        if (await canAccessClass(user, r.class_id)) {
+          allowedRow = r;
+          break;
+        }
+      }
+      if (!allowedRow) {
         res.status(403).json({ error: 'Anda tidak memiliki izin mengakses file materi ini.' });
         return;
       }
-      downloadName = row.file_name || filename;
+      downloadName = allowedRow.file_name || filename;
     } else if (category === 'assignments') {
-      const row = await queryOne<{ class_id: number; attachment_name: string | null }>(
+      const rows = await queryAll<{ class_id: number; attachment_name: string | null }>(
         'SELECT class_id, attachment_name FROM assignments WHERE attachment_path = ?',
         storedPath,
       );
-      if (!row || !(await canAccessClass(user, row.class_id))) {
+      let allowedRow: { class_id: number; attachment_name: string | null } | null = null;
+      for (const r of rows) {
+        if (await canAccessClass(user, r.class_id)) {
+          allowedRow = r;
+          break;
+        }
+      }
+      if (!allowedRow) {
         res.status(403).json({ error: 'Anda tidak memiliki izin mengakses lampiran tugas ini.' });
         return;
       }
-      downloadName = row.attachment_name || filename;
+      downloadName = allowedRow.attachment_name || filename;
     } else if (category === 'quizzes') {
-      const row = await queryOne<{ class_id: number; image_name: string | null }>(
+      const rows = await queryAll<{ class_id: number; image_name: string | null }>(
         `SELECT qz.class_id, q.image_name
          FROM quiz_questions q
          JOIN quizzes qz ON qz.id = q.quiz_id
          WHERE q.image_path = ?`,
         storedPath,
       );
-      if (!row || !(await canAccessClass(user, row.class_id))) {
+      let allowedRow: { class_id: number; image_name: string | null } | null = null;
+      for (const r of rows) {
+        if (await canAccessClass(user, r.class_id)) {
+          allowedRow = r;
+          break;
+        }
+      }
+      if (!allowedRow) {
         res.status(403).json({ error: 'Anda tidak memiliki izin mengakses gambar soal ini.' });
         return;
       }
-      downloadName = row.image_name || filename;
+      downloadName = allowedRow.image_name || filename;
     } else if (category === 'submissions') {
       const row = await queryOne<{ student_id: number; class_id: number; file_name: string | null }>(
         `SELECT sub.student_id, a.class_id, sub.file_name
@@ -101,19 +122,6 @@ filesRouter.get(
         return;
       }
       downloadName = row.attachment_name || filename;
-    } else if (category === 'quizzes') {
-      const row = await queryOne<{ class_id: number; image_name: string | null }>(
-        `SELECT qz.class_id, q.image_name
-         FROM quiz_questions q
-         JOIN quizzes qz ON qz.id = q.quiz_id
-         WHERE q.image_path = ?`,
-        storedPath,
-      );
-      if (!row || !(await canAccessClass(user, row.class_id))) {
-        res.status(403).json({ error: 'Anda tidak memiliki izin mengakses gambar soal ini.' });
-        return;
-      }
-      downloadName = row.image_name || filename;
     }
 
     if (isBlobStorageEnabled()) {

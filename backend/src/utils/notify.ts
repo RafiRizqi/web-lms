@@ -3,6 +3,7 @@ import { emitToUsers } from './realtime.js';
 
 export type NotificationType =
   | 'assignment_new'
+  | 'assignment_revision'
   | 'attendance_open'
   | 'grade_posted'
   | 'announcement'

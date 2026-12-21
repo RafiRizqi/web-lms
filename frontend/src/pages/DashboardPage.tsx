@@ -79,6 +79,8 @@ interface DashboardData {
     submission_id: number | null;
     is_late: number | null;
     score: number | null;
+    revision_requested?: number | null;
+    revision_note?: string | null;
   }>;
   ungradedSubmissions: Array<{
     submission_id: number;
@@ -260,6 +262,21 @@ export function DashboardPage() {
       });
     }
 
+    const revisionTasks = data.upcomingAssignments.filter(
+      (t) => t.revision_requested === 1,
+    );
+    if (revisionTasks.length > 0) {
+      rawAlerts.push({
+        key: 'revision',
+        tone: 'amber',
+        label:
+          revisionTasks.length === 1
+            ? `Perlu revisi · ${revisionTasks[0].title}`
+            : `${revisionTasks.length} tugas perlu revisi`,
+        to: `/kelas/${revisionTasks[0].class_id}?tab=tugas`,
+      });
+    }
+
     const overdueTasks = data.upcomingAssignments.filter(
       (t) => !t.submission_id && new Date(t.due_at).getTime() < now,
     );
@@ -365,9 +382,17 @@ export function DashboardPage() {
     if (n.type === 'quiz_new' && rawAlerts.some((a) => a.key === 'quiz')) {
       continue;
     }
+    if (n.type === 'assignment_revision' && rawAlerts.some((a) => a.key === 'revision')) {
+      continue;
+    }
     rawAlerts.push({
       key: `notif-${n.id}`,
-      tone: n.type === 'grade_posted' || n.type === 'quiz_graded' ? 'teal' : 'blue',
+      tone:
+        n.type === 'grade_posted' || n.type === 'quiz_graded'
+          ? 'teal'
+          : n.type === 'assignment_revision'
+            ? 'amber'
+            : 'blue',
       label: n.title,
       to: n.link_url || '/',
       notificationId: n.id,
@@ -720,7 +745,9 @@ export function DashboardPage() {
                           >
                             {task.title}
                           </Link>
-                          {task.score !== null ? (
+                          {task.revision_requested === 1 ? (
+                            <span className="rf-badge rf-badge-izin">Perlu Revisi</span>
+                          ) : task.score !== null ? (
                             <span className="rf-badge rf-badge-hadir font-mono-data">
                               Nilai {task.score}
                             </span>

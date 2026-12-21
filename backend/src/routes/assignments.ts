@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { execute, queryAll, queryOne, runTransaction } from '../db/connection.js';
 import { authenticate, canAccessClass, canManageClass, requireRole } from '../middleware/auth.js';
 import { createUploader, removeStoredFile, saveUploadedFile } from '../middleware/upload.js';
+import { removeStoredFileIfUnreferenced } from '../utils/filesCleanup.js';
 import { toCsv } from '../utils/csv.js';
 import { asyncHandler } from '../utils/errors.js';
 import { computeClassGradebook } from '../utils/grading.js';
@@ -42,12 +43,12 @@ const guardStudentSubmit = asyncHandler(async (req, res, next) => {
     res.status(403).json({ error: 'Anda tidak terdaftar di kelas ini.' });
     return;
   }
-  const existing = await queryOne<{ score: number | null }>(
-    'SELECT score FROM submissions WHERE assignment_id = ? AND student_id = ?',
+  const existing = await queryOne<{ score: number | null; revision_requested: number }>(
+    'SELECT score, revision_requested FROM submissions WHERE assignment_id = ? AND student_id = ?',
     assignmentId,
     req.user!.id,
   );
-  if (existing && existing.score !== null) {
+  if (existing && existing.score !== null && existing.revision_requested !== 1) {
     res
       .status(400)
       .json({ error: 'Tugas ini sudah dinilai oleh Guru dan tidak dapat diubah lagi.' });
@@ -171,12 +172,119 @@ assignmentsRouter.delete(
       await execute('DELETE FROM assignments WHERE id = ?', id);
     });
 
-    await Promise.all(filesToDelete.map((filePath) => removeStoredFile(filePath)));
+    await Promise.all(filesToDelete.map((filePath) => removeStoredFileIfUnreferenced(filePath)));
     await emitToClass(existing.class_id, 'assignment:updated', {
       assignmentId: id,
       action: 'deleted',
     });
     res.json({ message: 'Tugas berhasil dihapus.' });
+  }),
+);
+
+assignmentsRouter.post(
+  '/assignments/:id/copy',
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      res.status(400).json({ error: 'ID tugas tidak valid.' });
+      return;
+    }
+    const source = await queryOne<{
+      id: number;
+      class_id: number;
+      session_id: number | null;
+      title: string;
+      instructions: string;
+      attachment_path: string | null;
+      attachment_name: string | null;
+      due_at: string;
+      max_score: number;
+    }>('SELECT * FROM assignments WHERE id = ?', id);
+    if (!source) {
+      res.status(404).json({ error: 'Tugas tidak ditemukan.' });
+      return;
+    }
+    if (!(await canManageClass(req.user!, source.class_id))) {
+      res.status(403).json({ error: 'Anda tidak memiliki izin menyalin tugas ini.' });
+      return;
+    }
+
+    const rawTargets = Array.isArray(req.body?.targetClassIds) ? req.body.targetClassIds : [];
+    const targetClassIds: number[] = Array.from(
+      new Set<number>(rawTargets.map(Number).filter((n: number) => Number.isInteger(n) && n !== source.class_id)),
+    );
+    if (targetClassIds.length === 0) {
+      res.status(400).json({ error: 'Pilih minimal satu kelas tujuan.' });
+      return;
+    }
+    for (const tid of targetClassIds) {
+      if (!(await canManageClass(req.user!, tid))) {
+        res.status(403).json({ error: 'Anda tidak memiliki izin menyalin ke salah satu kelas tujuan.' });
+        return;
+      }
+    }
+
+    let dueAt = source.due_at;
+    if (typeof req.body?.dueAt === 'string' && req.body.dueAt.trim()) {
+      const parsed = new Date(req.body.dueAt.trim());
+      if (Number.isNaN(parsed.getTime())) {
+        res.status(400).json({ error: 'Format batas waktu baru tidak valid.' });
+        return;
+      }
+      dueAt = parsed.toISOString();
+    }
+
+    let sourceMeetingNum: number | null = null;
+    if (source.session_id) {
+      const s = await queryOne<{ meeting_number: number }>(
+        'SELECT meeting_number FROM sessions WHERE id = ?',
+        source.session_id,
+      );
+      sourceMeetingNum = s?.meeting_number ?? null;
+    }
+
+    for (const tid of targetClassIds) {
+      let targetSessionId: number | null = null;
+      if (sourceMeetingNum !== null) {
+        const ts = await queryOne<{ id: number }>(
+          'SELECT id FROM sessions WHERE class_id = ? AND meeting_number = ? LIMIT 1',
+          tid,
+          sourceMeetingNum,
+        );
+        targetSessionId = ts?.id ?? null;
+      }
+
+      await execute(
+        `INSERT INTO assignments (class_id, session_id, title, instructions, attachment_path, attachment_name, due_at, max_score, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        tid,
+        targetSessionId,
+        source.title,
+        source.instructions,
+        source.attachment_path,
+        source.attachment_name,
+        dueAt,
+        source.max_score,
+        req.user!.id,
+      );
+
+      const cls = await queryOne<{ name: string }>('SELECT name FROM classes WHERE id = ?', tid);
+      const studentIds = await getClassStudentIds(tid);
+      await createNotifications(
+        studentIds,
+        'assignment_new',
+        `Tugas baru: ${source.title}`,
+        `${cls?.name || 'Kelas'} menerbitkan tugas baru.`,
+        `/kelas/${tid}?tab=tugas`,
+      );
+      await emitToClass(tid, 'assignment:updated', { action: 'copied' });
+    }
+
+    res.status(201).json({
+      copiedCount: targetClassIds.length,
+      targetClassIds,
+      message: `Tugas berhasil disalin ke ${targetClassIds.length} kelas.`,
+    });
   }),
 );
 
@@ -219,7 +327,8 @@ assignmentsRouter.get(
     const submissions = await queryAll(
       `SELECT u.id AS student_id, u.identifier, u.full_name,
               sub.id AS submission_id, sub.text_answer, sub.link_url, sub.file_path, sub.file_name,
-              sub.submitted_at, sub.is_late, sub.score, sub.feedback, sub.graded_at
+              sub.submitted_at, sub.is_late, sub.score, sub.feedback, sub.graded_at,
+              sub.revision_requested, sub.revision_note, sub.revision_count
        FROM class_enrollments ce
        JOIN users u ON u.id = ce.student_id
        LEFT JOIN submissions sub ON sub.assignment_id = ? AND sub.student_id = u.id
@@ -265,8 +374,11 @@ assignmentsRouter.post(
       file_path: string | null;
       file_name: string | null;
       score: number | null;
+      is_late: number;
+      revision_requested: number;
+      revision_count: number;
     }>(
-      'SELECT id, file_path, file_name, score FROM submissions WHERE assignment_id = ? AND student_id = ?',
+      'SELECT id, file_path, file_name, score, is_late, revision_requested, revision_count FROM submissions WHERE assignment_id = ? AND student_id = ?',
       assignmentId,
       req.user!.id,
     );
@@ -290,20 +402,31 @@ assignmentsRouter.post(
     }
 
     const now = new Date();
+    const isRevision = existing?.revision_requested === 1;
     const dueTime = new Date(assignment.due_at).getTime();
-    const isLate = Number.isFinite(dueTime) && now.getTime() > dueTime ? 1 : 0;
+    const isLate = isRevision
+      ? existing.is_late
+      : Number.isFinite(dueTime) && now.getTime() > dueTime
+        ? 1
+        : 0;
+    const nextRevisionCount = isRevision
+      ? Number(existing.revision_count || 0) + 1
+      : Number(existing?.revision_count || 0);
 
     await execute(
       `INSERT INTO submissions
-         (assignment_id, student_id, text_answer, link_url, file_path, file_name, submitted_at, is_late)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         (assignment_id, student_id, text_answer, link_url, file_path, file_name, submitted_at, is_late, revision_requested, revision_note, revision_count)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, '', ?)
        ON CONFLICT(assignment_id, student_id) DO UPDATE SET
          text_answer = excluded.text_answer,
          link_url = excluded.link_url,
          file_path = excluded.file_path,
          file_name = excluded.file_name,
          submitted_at = excluded.submitted_at,
-         is_late = excluded.is_late`,
+         is_late = excluded.is_late,
+         revision_requested = 0,
+         revision_note = '',
+         revision_count = excluded.revision_count`,
       assignmentId,
       req.user!.id,
       textAnswer,
@@ -312,6 +435,7 @@ assignmentsRouter.post(
       fileName,
       now.toISOString(),
       isLate,
+      nextRevisionCount,
     );
 
     if (uploadedNewFile && existing?.file_path) {
@@ -327,14 +451,16 @@ assignmentsRouter.post(
     await emitToClass(assignment.class_id, 'assignment:updated', {
       assignmentId,
       studentId: req.user!.id,
-      action: 'submitted',
+      action: isRevision ? 'revision_submitted' : 'submitted',
     });
 
     res.json({
       submission: saved,
-      message: isLate
-        ? 'Tugas berhasil dikumpulkan dengan status Terlambat.'
-        : 'Tugas berhasil dikumpulkan tepat waktu.',
+      message: isRevision
+        ? 'Revisi tugas berhasil dikirim.'
+        : isLate
+          ? 'Tugas berhasil dikumpulkan dengan status Terlambat.'
+          : 'Tugas berhasil dikumpulkan tepat waktu.',
     });
   }),
 );
@@ -383,7 +509,7 @@ assignmentsRouter.patch(
 
     await execute(
       `UPDATE submissions
-       SET score = ?, feedback = ?, graded_by = ?, graded_at = ?
+       SET score = ?, feedback = ?, revision_requested = 0, revision_note = '', graded_by = ?, graded_at = ?
        WHERE id = ?`,
       score,
       feedback,
@@ -408,6 +534,72 @@ assignmentsRouter.patch(
       action: 'graded',
     });
     res.json({ submission: updated, message: 'Nilai dan umpan balik berhasil disimpan.' });
+  }),
+);
+
+assignmentsRouter.patch(
+  '/submissions/:id/request-revision',
+  asyncHandler(async (req, res) => {
+    const submissionId = Number(req.params.id);
+    const sub = await queryOne<{
+      id: number;
+      assignment_id: number;
+      student_id: number;
+      class_id: number;
+      assignment_title: string;
+    }>(
+      `SELECT sub.id, sub.assignment_id, sub.student_id, a.class_id, a.title AS assignment_title
+       FROM submissions sub
+       JOIN assignments a ON a.id = sub.assignment_id
+       WHERE sub.id = ?`,
+      submissionId,
+    );
+
+    if (!sub) {
+      res.status(404).json({ error: 'Pengumpulan tugas tidak ditemukan.' });
+      return;
+    }
+
+    if (!(await canManageClass(req.user!, sub.class_id))) {
+      res.status(403).json({
+        error: 'Hanya Guru pengampu atau Admin yang dapat meminta revisi tugas.',
+      });
+      return;
+    }
+
+    const revisionNote =
+      typeof req.body?.revisionNote === 'string' ? req.body.revisionNote.trim() : '';
+    if (!revisionNote || revisionNote.length > 2000) {
+      res.status(400).json({
+        error: 'Tuliskan catatan revisi yang jelas untuk siswa (maksimal 2000 karakter).',
+      });
+      return;
+    }
+
+    await execute(
+      `UPDATE submissions
+       SET revision_requested = 1, revision_note = ?, score = NULL, graded_by = NULL, graded_at = NULL
+       WHERE id = ?`,
+      revisionNote,
+      submissionId,
+    );
+
+    await createNotifications(
+      [sub.student_id],
+      'assignment_revision',
+      `Perlu revisi: ${sub.assignment_title}`,
+      `Guru meminta revisi pada tugas Anda: ${revisionNote.slice(0, 140)}`,
+      `/kelas/${sub.class_id}?tab=tugas`,
+    );
+
+    const updated = await queryOne('SELECT * FROM submissions WHERE id = ?', submissionId);
+    await emitToClass(sub.class_id, 'assignment:updated', {
+      assignmentId: sub.assignment_id,
+      submissionId,
+      studentId: sub.student_id,
+      action: 'revision_requested',
+    });
+    res.json({ submission: updated, message: 'Permintaan revisi berhasil dikirim ke siswa.' });
   }),
 );
 

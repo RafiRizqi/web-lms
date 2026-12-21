@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CardCornerMotif } from '../components/CalmOrnaments';
 import { ClassQuizzesTab } from '../components/ClassQuizzesTab';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { CopyToClassModal } from '../components/CopyToClassModal';
 import { DiscussionBox } from '../components/DiscussionBox';
 import {
   IconCheck,
@@ -42,6 +43,9 @@ interface MaterialItem {
   external_url: string | null;
   author_name: string;
   comment_count: number;
+  completed_count?: number;
+  my_completed?: boolean;
+  my_completed_at?: string | null;
   created_at: string;
 }
 
@@ -93,6 +97,9 @@ interface SubmissionItem {
   is_late: number | null;
   score: number | null;
   feedback: string | null;
+  revision_requested?: number;
+  revision_note?: string;
+  revision_count?: number;
   graded_at?: string | null;
 }
 
@@ -270,6 +277,28 @@ export function ClassDetailPage() {
   const [annBody, setAnnBody] = useState('');
   const [annSubmitting, setAnnSubmitting] = useState(false);
   const [annErr, setAnnErr] = useState('');
+
+  // Material completion tracker & multi-class copy
+  const [togglingMatId, setTogglingMatId] = useState<number | null>(null);
+  const [completionModal, setCompletionModal] = useState<{
+    title: string;
+    totalStudents: number;
+    completedCount: number;
+    students: Array<{
+      student_id: number;
+      identifier: string;
+      full_name: string;
+      completed_at: string | null;
+    }>;
+  } | null>(null);
+  const [completionLoading, setCompletionLoading] = useState(false);
+  const [copyItem, setCopyItem] = useState<{
+    kind: 'material' | 'assignment';
+    id: number;
+    title: string;
+    defaultDueAt?: string;
+  } | null>(null);
+  const [revisionSavingId, setRevisionSavingId] = useState<number | null>(null);
 
   const loadClass = useCallback(async (silent = false) => {
     if (!silent) {
@@ -661,6 +690,81 @@ export function ClassDetailPage() {
     }
   }
 
+  async function handleRequestRevision(submissionId: number) {
+    const draft = gradeDrafts[submissionId];
+    const revisionNote = draft?.feedback?.trim() || '';
+    if (!revisionNote) {
+      setGradeErr('Tuliskan catatan revisi di kolom Umpan Balik Guru terlebih dahulu.');
+      return;
+    }
+    setRevisionSavingId(submissionId);
+    setGradeErr('');
+    try {
+      const res = await apiRequest<{ message: string }>(
+        `/submissions/${submissionId}/request-revision`,
+        {
+          method: 'PATCH',
+          body: { revisionNote },
+        },
+      );
+      if (gradeTarget) {
+        await openGradeModal(gradeTarget);
+      }
+      await loadClass(true);
+      showNotice(res.message);
+    } catch (err) {
+      setGradeErr(err instanceof Error ? err.message : 'Gagal mengirim permintaan revisi.');
+    } finally {
+      setRevisionSavingId(null);
+    }
+  }
+
+  async function handleToggleMaterialCompletion(mat: MaterialItem) {
+    setTogglingMatId(mat.id);
+    try {
+      const next = !mat.my_completed;
+      await apiRequest(`/materials/${mat.id}/completion`, {
+        method: 'POST',
+        body: { completed: next },
+      });
+      await loadClass(true);
+      showNotice(next ? 'Materi ditandai selesai dipelajari.' : 'Tanda selesai dibatalkan.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memperbarui progres materi.');
+    } finally {
+      setTogglingMatId(null);
+    }
+  }
+
+  async function openMaterialCompletions(mat: MaterialItem) {
+    setCompletionLoading(true);
+    setCompletionModal({
+      title: mat.title,
+      totalStudents: 0,
+      completedCount: 0,
+      students: [],
+    });
+    try {
+      const res = await apiRequest<{
+        title: string;
+        totalStudents: number;
+        completedCount: number;
+        students: Array<{
+          student_id: number;
+          identifier: string;
+          full_name: string;
+          completed_at: string | null;
+        }>;
+      }>(`/materials/${mat.id}/completions`);
+      setCompletionModal(res);
+    } catch (err) {
+      setCompletionModal(null);
+      setError(err instanceof Error ? err.message : 'Gagal memuat status pembaca materi.');
+    } finally {
+      setCompletionLoading(false);
+    }
+  }
+
   async function handleCreateClassAnnouncement(e: FormEvent) {
     e.preventDefault();
     setAnnErr('');
@@ -830,6 +934,37 @@ export function ClassDetailPage() {
             )}
           </div>
 
+          {user?.role === 'student' && (() => {
+            const totalMats = data.sessions.reduce((sum, s) => sum + s.materials.length, 0);
+            const doneMats = data.sessions.reduce(
+              (sum, s) => sum + s.materials.filter((m) => m.my_completed).length,
+              0,
+            );
+            if (totalMats === 0) return null;
+            const pct = Math.round((doneMats / totalMats) * 100);
+            return (
+              <div
+                className="rf-surface space-y-2 p-4"
+                style={{ borderColor: 'var(--teal-border)' }}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold" style={{ color: 'var(--navy)' }}>
+                    Progres Materi Anda
+                  </span>
+                  <span className="font-mono-data font-semibold" style={{ color: 'var(--teal)' }}>
+                    {doneMats}/{totalMats} selesai ({pct}%)
+                  </span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{ width: `${pct}%`, backgroundColor: 'var(--teal)' }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
+
           {data.sessions.length === 0 ? (
             <EmptyState title="Belum ada pertemuan" />
           ) : (
@@ -903,28 +1038,69 @@ export function ClassDetailPage() {
                             className="rounded-lg border border-slate-200 bg-white p-4"
                           >
                             <div className="flex items-start justify-between gap-3">
-                              <div>
+                              <div className="min-w-0">
                                 <h4 className="text-base font-bold text-slate-900">{mat.title}</h4>
                                 <p className="text-xs text-slate-500">
                                   {formatDateId(mat.created_at)} · {mat.author_name}
                                 </p>
                               </div>
-                              {canManage && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setDeleteConfirm({
-                                      kind: 'material',
-                                      id: mat.id,
-                                      label: mat.title,
-                                    })
-                                  }
-                                  aria-label={`Hapus materi ${mat.title}`}
-                                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-red-50 hover:text-red-700"
-                                >
-                                  <IconTrash size={15} />
-                                </button>
-                              )}
+                              <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                                {canManage ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => void openMaterialCompletions(mat)}
+                                      className="rf-badge rf-badge-hadir font-mono-data cursor-pointer hover:opacity-85"
+                                      title="Lihat daftar siswa yang sudah menyelesaikan materi"
+                                    >
+                                      {mat.completed_count ?? 0}/{data.students.length} selesai
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setCopyItem({
+                                          kind: 'material',
+                                          id: mat.id,
+                                          title: mat.title,
+                                        })
+                                      }
+                                      className="rf-btn rf-btn-secondary rf-btn-sm"
+                                    >
+                                      Salin
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setDeleteConfirm({
+                                          kind: 'material',
+                                          id: mat.id,
+                                          label: mat.title,
+                                        })
+                                      }
+                                      aria-label={`Hapus materi ${mat.title}`}
+                                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-red-50 hover:text-red-700"
+                                    >
+                                      <IconTrash size={15} />
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={togglingMatId === mat.id}
+                                    onClick={() => void handleToggleMaterialCompletion(mat)}
+                                    className={
+                                      mat.my_completed
+                                        ? 'rf-btn rf-btn-primary rf-btn-sm'
+                                        : 'rf-btn rf-btn-secondary rf-btn-sm'
+                                    }
+                                  >
+                                    {mat.my_completed && <IconCheck size={14} />}
+                                    <span>
+                                      {mat.my_completed ? 'Selesai Dipelajari' : 'Tandai Selesai'}
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
                             </div>
 
                             {mat.content && (
@@ -1012,6 +1188,37 @@ export function ClassDetailPage() {
               </a>
             )}
           </div>
+
+          {user?.role === 'student' && (() => {
+            const totalMats = data.sessions.reduce((sum, s) => sum + s.materials.length, 0);
+            const doneMats = data.sessions.reduce(
+              (sum, s) => sum + s.materials.filter((m) => m.my_completed).length,
+              0,
+            );
+            if (totalMats === 0) return null;
+            const pct = Math.round((doneMats / totalMats) * 100);
+            return (
+              <div
+                className="rf-surface space-y-2 p-4"
+                style={{ borderColor: 'var(--teal-border)' }}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold" style={{ color: 'var(--navy)' }}>
+                    Progres Materi Anda
+                  </span>
+                  <span className="font-mono-data font-semibold" style={{ color: 'var(--teal)' }}>
+                    {doneMats}/{totalMats} selesai ({pct}%)
+                  </span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{ width: `${pct}%`, backgroundColor: 'var(--teal)' }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
 
           {data.sessions.length === 0 ? (
             <EmptyState title="Belum ada sesi absensi" />
@@ -1252,6 +1459,20 @@ export function ClassDetailPage() {
                             <button
                               type="button"
                               onClick={() =>
+                                setCopyItem({
+                                  kind: 'assignment',
+                                  id: assign.id,
+                                  title: assign.title,
+                                  defaultDueAt: assign.due_at,
+                                })
+                              }
+                              className="rf-btn rf-btn-secondary rf-btn-sm"
+                            >
+                              Salin
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
                                 setDeleteConfirm({
                                   kind: 'assignment',
                                   id: assign.id,
@@ -1266,7 +1487,9 @@ export function ClassDetailPage() {
                           </>
                         ) : (
                           <>
-                            {mySub?.score !== null && mySub?.score !== undefined ? (
+                            {mySub?.revision_requested === 1 ? (
+                              <span className="rf-badge rf-badge-izin">Perlu Revisi</span>
+                            ) : mySub?.score !== null && mySub?.score !== undefined ? (
                               <span className="rf-badge rf-badge-hadir font-mono-data">
                                 Nilai {mySub.score}/{assign.max_score}
                               </span>
@@ -1279,6 +1502,9 @@ export function ClassDetailPage() {
                                 }
                               >
                                 {mySub.is_late === 1 ? 'Terlambat' : 'Dikumpulkan'}
+                                {(mySub.revision_count ?? 0) > 0
+                                  ? ` · Revisi #${mySub.revision_count}`
+                                  : ''}
                               </span>
                             ) : isPastDue ? (
                               <span className="rf-badge rf-badge-alpha">Lewat Batas</span>
@@ -1286,13 +1512,17 @@ export function ClassDetailPage() {
                               <span className="rf-badge rf-badge-neutral">Belum Kumpul</span>
                             )}
 
-                            {(!mySub || mySub.score === null) && (
+                            {(!mySub || mySub.score === null || mySub.revision_requested === 1) && (
                               <button
                                 type="button"
                                 onClick={() => openStudentSubmitModal(assign)}
                                 className="rf-btn rf-btn-primary rf-btn-sm"
                               >
-                                {mySub ? 'Ubah Jawaban' : 'Kumpulkan'}
+                                {mySub?.revision_requested === 1
+                                  ? 'Kirim Revisi'
+                                  : mySub
+                                    ? 'Ubah Jawaban'
+                                    : 'Kumpulkan'}
                               </button>
                             )}
                           </>
@@ -1355,6 +1585,18 @@ export function ClassDetailPage() {
                             </a>
                           )}
                         </div>
+                        {mySub.revision_requested === 1 && mySub.revision_note && (
+                          <div
+                            className="mt-2 rounded-md border px-3 py-2 text-xs"
+                            style={{
+                              backgroundColor: 'var(--amber-bg)',
+                              borderColor: 'var(--amber-border)',
+                              color: 'var(--amber-text)',
+                            }}
+                          >
+                            <strong>Catatan Revisi Guru:</strong> {mySub.revision_note}
+                          </div>
+                        )}
                         {mySub.feedback && (
                           <div className="mt-2 rounded-md border border-teal-200 bg-teal-50/70 px-3 py-2 text-xs text-slate-800">
                             <strong className="text-[#0f766e]">Catatan Guru:</strong> {mySub.feedback}
@@ -1956,7 +2198,12 @@ export function ClassDetailPage() {
         subtitle={submitTarget ? submitTarget.title : ''}
       >
         <form onSubmit={handleStudentSubmit} className="space-y-4">
-          {submitTarget && new Date(submitTarget.due_at).getTime() < Date.now() && (
+          {submitTarget &&
+            new Date(submitTarget.due_at).getTime() < Date.now() &&
+            !(
+              submitTarget.mySubmission?.revision_requested === 1 &&
+              submitTarget.mySubmission?.is_late === 0
+            ) && (
             <p
               className="rounded-lg border px-3.5 py-2.5 text-xs font-medium"
               style={{
@@ -2079,6 +2326,14 @@ export function ClassDetailPage() {
                         <span className="rf-badge rf-badge-neutral">Belum Mengumpulkan</span>
                       ) : (
                         <div className="flex flex-wrap items-center gap-2">
+                          {sub.revision_requested === 1 && (
+                            <span className="rf-badge rf-badge-izin">Perlu Revisi</span>
+                          )}
+                          {(sub.revision_count ?? 0) > 0 && sub.revision_requested !== 1 && (
+                            <span className="rf-badge rf-badge-sakit">
+                              Revisi #{sub.revision_count}
+                            </span>
+                          )}
                           {sub.is_late === 1 && <span className="rf-badge rf-badge-izin">Terlambat</span>}
                           <span className="text-xs text-slate-500">
                             Dikirim {formatDateTimeId(sub.submitted_at)}
@@ -2144,12 +2399,12 @@ export function ClassDetailPage() {
                               className="font-mono-data w-full"
                             />
                           </div>
-                          <div className="sm:col-span-6">
+                          <div className="sm:col-span-5">
                             <label
                               htmlFor={`fb-${subId}`}
                               className="mb-1 block text-xs font-semibold text-slate-700"
                             >
-                              Umpan Balik Guru
+                              Umpan Balik / Catatan Revisi
                             </label>
                             <input
                               id={`fb-${subId}`}
@@ -2161,18 +2416,26 @@ export function ClassDetailPage() {
                                   [subId]: { ...draft, feedback: e.target.value },
                                 }))
                               }
-                              placeholder="Catatan evaluasi untuk siswa..."
+                              placeholder="Catatan evaluasi atau instruksi revisi..."
                               className="w-full"
                             />
                           </div>
-                          <div className="sm:col-span-3">
+                          <div className="flex flex-wrap gap-2 sm:col-span-4">
                             <button
                               type="button"
-                              disabled={gradeSavingId === subId}
+                              disabled={gradeSavingId === subId || revisionSavingId === subId}
                               onClick={() => void handleSaveGrade(subId)}
-                              className="rf-btn rf-btn-primary w-full"
+                              className="rf-btn rf-btn-primary flex-1"
                             >
                               {gradeSavingId === subId ? 'Menyimpan...' : 'Simpan Nilai'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={gradeSavingId === subId || revisionSavingId === subId}
+                              onClick={() => void handleRequestRevision(subId)}
+                              className="rf-btn rf-btn-secondary flex-1"
+                            >
+                              {revisionSavingId === subId ? 'Mengirim...' : 'Minta Revisi'}
                             </button>
                           </div>
                         </div>
@@ -2235,6 +2498,59 @@ export function ClassDetailPage() {
           </div>
         </form>
       </Modal>
+
+      {/* MODAL: Material Completions Tracker */}
+      <Modal
+        open={Boolean(completionModal)}
+        onClose={() => setCompletionModal(null)}
+        title="Status Pembaca Materi"
+        subtitle={
+          completionModal
+            ? `${completionModal.title} (${completionModal.completedCount}/${completionModal.totalStudents} selesai)`
+            : undefined
+        }
+      >
+        {completionLoading ? (
+          <p className="py-6 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
+            Memuat daftar siswa...
+          </p>
+        ) : !completionModal || completionModal.students.length === 0 ? (
+          <p className="py-4 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
+            Belum ada siswa terdaftar di kelas ini.
+          </p>
+        ) : (
+          <ul className="max-h-80 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200">
+            {completionModal.students.map((st) => (
+              <li key={st.student_id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-slate-900">{st.full_name}</p>
+                  <p className="font-mono-data text-xs text-slate-500">{st.identifier}</p>
+                </div>
+                {st.completed_at ? (
+                  <span className="rf-badge rf-badge-hadir shrink-0">
+                    Selesai · {formatDateId(st.completed_at)}
+                  </span>
+                ) : (
+                  <span className="rf-badge rf-badge-neutral shrink-0">Belum Selesai</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
+
+      {copyItem && (
+        <CopyToClassModal
+          open={Boolean(copyItem)}
+          onClose={() => setCopyItem(null)}
+          sourceClassId={classId}
+          itemKind={copyItem.kind}
+          itemId={copyItem.id}
+          itemTitle={copyItem.title}
+          defaultDueAt={copyItem.defaultDueAt}
+          onCopied={(msg) => showNotice(msg)}
+        />
+      )}
 
       <ConfirmModal
         open={deleteConfirm !== null}

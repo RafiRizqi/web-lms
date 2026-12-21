@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { execute, queryAll, queryOne, runTransaction } from '../db/connection.js';
 import { authenticate, canAccessClass, canManageClass, requireRole } from '../middleware/auth.js';
-import { createUploader, removeStoredFile, saveUploadedFile } from '../middleware/upload.js';
+import { createUploader, saveUploadedFile } from '../middleware/upload.js';
+import { removeStoredFileIfUnreferenced } from '../utils/filesCleanup.js';
 import { parseCsvRows } from '../utils/csv.js';
 import { asyncHandler } from '../utils/errors.js';
 import { createNotifications, getClassStudentIds } from '../utils/notify.js';
@@ -736,10 +737,97 @@ quizzesRouter.delete(
       id,
     );
     await execute('DELETE FROM quizzes WHERE id = ?', id);
-    await Promise.all(images.map((img) => removeStoredFile(img.image_path)));
+    await Promise.all(images.map((img) => removeStoredFileIfUnreferenced(img.image_path)));
 
     await emitToClass(existing.class_id, 'quiz:updated', { quizId: id, action: 'deleted' });
     res.json({ message: 'Kuis berhasil dihapus.' });
+  }),
+);
+
+quizzesRouter.post(
+  '/quizzes/:id/copy',
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      res.status(400).json({ error: 'ID kuis tidak valid.' });
+      return;
+    }
+    const source = await queryOne<QuizRow>('SELECT * FROM quizzes WHERE id = ?', id);
+    if (!source) {
+      res.status(404).json({ error: 'Kuis tidak ditemukan.' });
+      return;
+    }
+    if (!(await canManageClass(req.user!, source.class_id))) {
+      res.status(403).json({ error: 'Anda tidak memiliki izin menyalin kuis ini.' });
+      return;
+    }
+
+    const rawTargets = Array.isArray(req.body?.targetClassIds) ? req.body.targetClassIds : [];
+    const targetClassIds: number[] = Array.from(
+      new Set<number>(rawTargets.map(Number).filter((n: number) => Number.isInteger(n) && n !== source.class_id)),
+    );
+    if (targetClassIds.length === 0) {
+      res.status(400).json({ error: 'Pilih minimal satu kelas tujuan.' });
+      return;
+    }
+    for (const tid of targetClassIds) {
+      if (!(await canManageClass(req.user!, tid))) {
+        res.status(403).json({ error: 'Anda tidak memiliki izin menyalin ke salah satu kelas tujuan.' });
+        return;
+      }
+    }
+
+    const questions = await queryAll<QuestionRow>(
+      'SELECT * FROM quiz_questions WHERE quiz_id = ? ORDER BY order_index ASC, id ASC',
+      id,
+    );
+
+    for (const tid of targetClassIds) {
+      await runTransaction(async () => {
+        const insertedQuiz = await execute(
+          `INSERT INTO quizzes
+             (class_id, session_id, title, description, duration_minutes, max_attempts, shuffle_questions, shuffle_options, show_result_mode, opens_at, closes_at, is_published, created_by)
+           VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+          tid,
+          source.title,
+          source.description,
+          source.duration_minutes,
+          source.max_attempts,
+          source.shuffle_questions,
+          source.shuffle_options,
+          source.show_result_mode,
+          source.opens_at,
+          source.closes_at,
+          req.user!.id,
+        );
+        const newQuizId = insertedQuiz.lastInsertRowid;
+
+        for (const q of questions) {
+          await execute(
+            `INSERT INTO quiz_questions (quiz_id, order_index, type, prompt, image_path, image_name, options_json, correct_option, points, explanation)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            newQuizId,
+            q.order_index,
+            q.type,
+            q.prompt,
+            q.image_path,
+            q.image_name,
+            q.options_json,
+            q.correct_option,
+            q.points,
+            q.explanation,
+          );
+        }
+      });
+
+      await emitToClass(tid, 'quiz:updated', { action: 'copied' });
+    }
+
+    res.status(201).json({
+      copiedCount: targetClassIds.length,
+      targetClassIds,
+      message: `Kuis berhasil disalin sebagai Draf ke ${targetClassIds.length} kelas.`,
+    });
   }),
 );
 
@@ -888,7 +976,7 @@ quizzesRouter.patch(
     );
 
     if (oldToDelete) {
-      await removeStoredFile(oldToDelete);
+      await removeStoredFileIfUnreferenced(oldToDelete);
     }
 
     const updated = await queryOne<QuestionRow>('SELECT * FROM quiz_questions WHERE id = ?', id);
@@ -929,7 +1017,7 @@ quizzesRouter.delete(
 
     await execute('DELETE FROM quiz_questions WHERE id = ?', id);
     if (existing.image_path) {
-      await removeStoredFile(existing.image_path);
+      await removeStoredFileIfUnreferenced(existing.image_path);
     }
     await emitToClass(existing.class_id, 'quiz:updated', {
       quizId: existing.quiz_id,

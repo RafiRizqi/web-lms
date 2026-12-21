@@ -1,4 +1,4 @@
-import { execDDL, getDatabaseMode, getSqliteTableColumns } from './connection.js';
+import { execDDL, getDatabaseMode, getSqliteTableColumns, queryOne } from './connection.js';
 
 const POSTGRES_DDL: string[] = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -116,10 +116,16 @@ const POSTGRES_DDL: string[] = [
     is_late INTEGER NOT NULL DEFAULT 0,
     score DOUBLE PRECISION,
     feedback TEXT NOT NULL DEFAULT '',
+    revision_requested INTEGER NOT NULL DEFAULT 0,
+    revision_note TEXT NOT NULL DEFAULT '',
+    revision_count INTEGER NOT NULL DEFAULT 0,
     graded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
     graded_at TEXT,
     UNIQUE(assignment_id, student_id)
   )`,
+  `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS revision_requested INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS revision_note TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS revision_count INTEGER NOT NULL DEFAULT 0`,
   `CREATE TABLE IF NOT EXISTS announcements (
     id SERIAL PRIMARY KEY,
     scope TEXT NOT NULL CHECK (scope IN ('school', 'class')),
@@ -140,7 +146,7 @@ const POSTGRES_DDL: string[] = [
   `CREATE TABLE IF NOT EXISTS notifications (
     id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    type TEXT NOT NULL CHECK (type IN ('assignment_new', 'attendance_open', 'grade_posted', 'announcement', 'comment', 'quiz_new', 'quiz_graded')),
+    type TEXT NOT NULL CHECK (type IN ('assignment_new', 'assignment_revision', 'attendance_open', 'grade_posted', 'announcement', 'comment', 'quiz_new', 'quiz_graded')),
     title TEXT NOT NULL,
     message TEXT NOT NULL,
     link_url TEXT NOT NULL DEFAULT '/',
@@ -148,7 +154,7 @@ const POSTGRES_DDL: string[] = [
     created_at TEXT NOT NULL DEFAULT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
   )`,
   `ALTER TABLE notifications DROP CONSTRAINT IF EXISTS notifications_type_check`,
-  `ALTER TABLE notifications ADD CONSTRAINT notifications_type_check CHECK (type IN ('assignment_new', 'attendance_open', 'grade_posted', 'announcement', 'comment', 'quiz_new', 'quiz_graded'))`,
+  `ALTER TABLE notifications ADD CONSTRAINT notifications_type_check CHECK (type IN ('assignment_new', 'assignment_revision', 'attendance_open', 'grade_posted', 'announcement', 'comment', 'quiz_new', 'quiz_graded'))`,
   `CREATE TABLE IF NOT EXISTS quizzes (
     id SERIAL PRIMARY KEY,
     class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
@@ -218,6 +224,13 @@ const POSTGRES_DDL: string[] = [
     updated_at TEXT NOT NULL DEFAULT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
     UNIQUE(class_id, student_id)
   )`,
+  `CREATE TABLE IF NOT EXISTS material_completions (
+    id SERIAL PRIMARY KEY,
+    material_id INTEGER NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    completed_at TEXT NOT NULL DEFAULT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+    UNIQUE(material_id, student_id)
+  )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_identifier_lower ON users (LOWER(identifier))`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_classes_join_code_lower ON classes (LOWER(join_code)) WHERE join_code IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS idx_classes_term ON classes(term_id)`,
@@ -235,6 +248,7 @@ const POSTGRES_DDL: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_quiz_attempts_quiz_student ON quiz_attempts(quiz_id, student_id)`,
   `CREATE INDEX IF NOT EXISTS idx_quiz_answers_attempt ON quiz_answers(attempt_id)`,
   `CREATE INDEX IF NOT EXISTS idx_report_notes_class ON class_report_notes(class_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_material_completions_material ON material_completions(material_id)`,
 ];
 
 const SQLITE_DDL: string[] = [
@@ -364,6 +378,9 @@ const SQLITE_DDL: string[] = [
     is_late INTEGER NOT NULL DEFAULT 0,
     score REAL,
     feedback TEXT NOT NULL DEFAULT '',
+    revision_requested INTEGER NOT NULL DEFAULT 0,
+    revision_note TEXT NOT NULL DEFAULT '',
+    revision_count INTEGER NOT NULL DEFAULT 0,
     graded_by INTEGER,
     graded_at TEXT,
     UNIQUE(assignment_id, student_id),
@@ -394,7 +411,7 @@ const SQLITE_DDL: string[] = [
   `CREATE TABLE IF NOT EXISTS notifications (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
-    type TEXT NOT NULL CHECK (type IN ('assignment_new', 'attendance_open', 'grade_posted', 'announcement', 'comment', 'quiz_new', 'quiz_graded')),
+    type TEXT NOT NULL CHECK (type IN ('assignment_new', 'assignment_revision', 'attendance_open', 'grade_posted', 'announcement', 'comment', 'quiz_new', 'quiz_graded')),
     title TEXT NOT NULL,
     message TEXT NOT NULL,
     link_url TEXT NOT NULL DEFAULT '/',
@@ -483,6 +500,15 @@ const SQLITE_DDL: string[] = [
     FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS material_completions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    material_id INTEGER NOT NULL,
+    student_id INTEGER NOT NULL,
+    completed_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(material_id, student_id),
+    FOREIGN KEY (material_id) REFERENCES materials(id) ON DELETE CASCADE,
+    FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_classes_term ON classes(term_id)`,
   `CREATE INDEX IF NOT EXISTS idx_classes_teacher ON classes(teacher_id)`,
   `CREATE INDEX IF NOT EXISTS idx_enrollments_student ON class_enrollments(student_id)`,
@@ -498,6 +524,7 @@ const SQLITE_DDL: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_quiz_attempts_quiz_student ON quiz_attempts(quiz_id, student_id)`,
   `CREATE INDEX IF NOT EXISTS idx_quiz_answers_attempt ON quiz_answers(attempt_id)`,
   `CREATE INDEX IF NOT EXISTS idx_report_notes_class ON class_report_notes(class_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_material_completions_material ON material_completions(material_id)`,
 ];
 
 export async function initializeSchema(): Promise<void> {
@@ -527,5 +554,42 @@ export async function initializeSchema(): Promise<void> {
   }
   if (classMigrations.length > 0) {
     await execDDL(classMigrations);
+  }
+  const subCols = await getSqliteTableColumns('submissions');
+  const subMigrations: string[] = [];
+  if (!subCols.includes('revision_requested')) {
+    subMigrations.push('ALTER TABLE submissions ADD COLUMN revision_requested INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!subCols.includes('revision_note')) {
+    subMigrations.push("ALTER TABLE submissions ADD COLUMN revision_note TEXT NOT NULL DEFAULT ''");
+  }
+  if (!subCols.includes('revision_count')) {
+    subMigrations.push('ALTER TABLE submissions ADD COLUMN revision_count INTEGER NOT NULL DEFAULT 0');
+  }
+  if (subMigrations.length > 0) {
+    await execDDL(subMigrations);
+  }
+  const notifTable = await queryOne<{ sql: string | null }>(
+    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'notifications'",
+  );
+  if (notifTable?.sql && !notifTable.sql.includes('assignment_revision')) {
+    await execDDL([
+      `CREATE TABLE notifications_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        type TEXT NOT NULL CHECK (type IN ('assignment_new', 'assignment_revision', 'attendance_open', 'grade_posted', 'announcement', 'comment', 'quiz_new', 'quiz_graded')),
+        title TEXT NOT NULL,
+        message TEXT NOT NULL,
+        link_url TEXT NOT NULL DEFAULT '/',
+        is_read INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+      `INSERT INTO notifications_new (id, user_id, type, title, message, link_url, is_read, created_at)
+       SELECT id, user_id, type, title, message, link_url, is_read, created_at FROM notifications`,
+      `DROP TABLE notifications`,
+      `ALTER TABLE notifications_new RENAME TO notifications`,
+      `CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_read)`,
+    ]);
   }
 }

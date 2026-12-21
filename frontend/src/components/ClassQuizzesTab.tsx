@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ConfirmModal } from './ConfirmModal';
+import { CopyToClassModal } from './CopyToClassModal';
 import {
   IconCheck,
   IconDownload,
@@ -231,6 +232,9 @@ export function ClassQuizzesTab({
   // Student Review modal
   const [reviewDetail, setReviewDetail] = useState<AttemptDetailPayload | null>(null);
   const [reviewLoading, setReviewLoading] = useState(false);
+
+  // Copy quiz modal
+  const [copyQuizTarget, setCopyQuizTarget] = useState<QuizSummary | null>(null);
 
   const loadQuizzes = useCallback(async (silent = false) => {
     if (!silent) {
@@ -791,6 +795,13 @@ export function ClassQuizzesTab({
                           className="rf-btn rf-btn-secondary rf-btn-sm"
                         >
                           Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCopyQuizTarget(quiz)}
+                          className="rf-btn rf-btn-secondary rf-btn-sm"
+                        >
+                          Salin
                         </button>
                         <button
                           type="button"
@@ -1743,6 +1754,18 @@ export function ClassQuizzesTab({
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => void executeDelete()}
       />
+
+      {copyQuizTarget && (
+        <CopyToClassModal
+          open={Boolean(copyQuizTarget)}
+          onClose={() => setCopyQuizTarget(null)}
+          sourceClassId={classId}
+          itemKind="quiz"
+          itemId={copyQuizTarget.id}
+          itemTitle={copyQuizTarget.title}
+          onCopied={(msg) => onFeedback(msg)}
+        />
+      )}
     </div>
   );
 }

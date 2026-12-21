@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { execute, queryAll, queryOne, runTransaction } from '../db/connection.js';
 import { authenticate, canAccessClass, canManageClass, requireRole } from '../middleware/auth.js';
 import { createUploader, removeStoredFile, saveUploadedFile } from '../middleware/upload.js';
+import { removeStoredFileIfUnreferenced } from '../utils/filesCleanup.js';
 import { toCsv } from '../utils/csv.js';
 import { asyncHandler } from '../utils/errors.js';
 import { createNotifications, getClassStudentIds } from '../utils/notify.js';
@@ -231,7 +232,7 @@ sessionsRouter.delete(
       await execute('DELETE FROM sessions WHERE id = ?', sessionId);
     });
 
-    await Promise.all(filesToDelete.map((filePath) => removeStoredFile(filePath)));
+    await Promise.all(filesToDelete.map((filePath) => removeStoredFileIfUnreferenced(filePath)));
     await emitToClass(existing.class_id, 'session:updated', { sessionId, action: 'deleted' });
     res.json({ message: 'Pertemuan berhasil dihapus.' });
   }),
@@ -337,9 +338,215 @@ sessionsRouter.delete(
       await execute("DELETE FROM comments WHERE target_type = 'material' AND target_id = ?", id);
       await execute('DELETE FROM materials WHERE id = ?', id);
     });
-    await removeStoredFile(existing.file_path);
+    await removeStoredFileIfUnreferenced(existing.file_path);
     await emitToClass(existing.class_id, 'material:updated', { materialId: id, action: 'deleted' });
     res.json({ message: 'Materi berhasil dihapus.' });
+  }),
+);
+
+sessionsRouter.post(
+  '/materials/:id/completion',
+  requireRole('student'),
+  asyncHandler(async (req, res) => {
+    const materialId = Number(req.params.id);
+    if (!Number.isInteger(materialId)) {
+      res.status(400).json({ error: 'ID materi tidak valid.' });
+      return;
+    }
+
+    const mat = await queryOne<{ id: number; class_id: number }>(
+      'SELECT id, class_id FROM materials WHERE id = ?',
+      materialId,
+    );
+    if (!mat) {
+      res.status(404).json({ error: 'Materi tidak ditemukan.' });
+      return;
+    }
+    if (!(await canAccessClass(req.user!, mat.class_id))) {
+      res.status(403).json({ error: 'Anda tidak terdaftar di kelas ini.' });
+      return;
+    }
+
+    const completed = req.body?.completed !== false;
+    let completedAt: string | null = null;
+    if (completed) {
+      completedAt = new Date().toISOString();
+      await execute(
+        `INSERT INTO material_completions (material_id, student_id, completed_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(material_id, student_id) DO UPDATE SET completed_at = excluded.completed_at`,
+        materialId,
+        req.user!.id,
+        completedAt,
+      );
+    } else {
+      await execute(
+        'DELETE FROM material_completions WHERE material_id = ? AND student_id = ?',
+        materialId,
+        req.user!.id,
+      );
+    }
+
+    await emitToClass(mat.class_id, 'material:updated', {
+      materialId,
+      studentId: req.user!.id,
+      action: 'completion',
+    });
+    res.json({ materialId, completed, completedAt });
+  }),
+);
+
+sessionsRouter.get(
+  '/materials/:id/completions',
+  asyncHandler(async (req, res) => {
+    const materialId = Number(req.params.id);
+    if (!Number.isInteger(materialId)) {
+      res.status(400).json({ error: 'ID materi tidak valid.' });
+      return;
+    }
+
+    const mat = await queryOne<{ id: number; class_id: number; title: string }>(
+      'SELECT id, class_id, title FROM materials WHERE id = ?',
+      materialId,
+    );
+    if (!mat) {
+      res.status(404).json({ error: 'Materi tidak ditemukan.' });
+      return;
+    }
+    if (!(await canManageClass(req.user!, mat.class_id))) {
+      res.status(403).json({
+        error: 'Hanya Guru pengampu atau Admin yang dapat memantau pembaca materi.',
+      });
+      return;
+    }
+
+    const students = await queryAll<{
+      student_id: number;
+      identifier: string;
+      full_name: string;
+      completed_at: string | null;
+    }>(
+      `SELECT u.id AS student_id, u.identifier, u.full_name, mc.completed_at
+       FROM class_enrollments ce
+       JOIN users u ON u.id = ce.student_id
+       LEFT JOIN material_completions mc ON mc.material_id = ? AND mc.student_id = u.id
+       WHERE ce.class_id = ?
+       ORDER BY CASE WHEN mc.completed_at IS NOT NULL THEN 0 ELSE 1 END, u.full_name ASC`,
+      materialId,
+      mat.class_id,
+    );
+
+    const completedCount = students.filter((s) => s.completed_at !== null).length;
+    res.json({
+      materialId: mat.id,
+      title: mat.title,
+      totalStudents: students.length,
+      completedCount,
+      students,
+    });
+  }),
+);
+
+sessionsRouter.post(
+  '/materials/:id/copy',
+  asyncHandler(async (req, res) => {
+    const materialId = Number(req.params.id);
+    if (!Number.isInteger(materialId)) {
+      res.status(400).json({ error: 'ID materi tidak valid.' });
+      return;
+    }
+
+    const source = await queryOne<{
+      id: number;
+      class_id: number;
+      session_id: number;
+      title: string;
+      content: string;
+      file_path: string | null;
+      file_name: string | null;
+      file_mime: string | null;
+      external_url: string | null;
+    }>('SELECT * FROM materials WHERE id = ?', materialId);
+    if (!source) {
+      res.status(404).json({ error: 'Materi tidak ditemukan.' });
+      return;
+    }
+    if (!(await canManageClass(req.user!, source.class_id))) {
+      res.status(403).json({ error: 'Anda tidak memiliki izin menyalin materi ini.' });
+      return;
+    }
+
+    const rawTargets = Array.isArray(req.body?.targetClassIds) ? req.body.targetClassIds : [];
+    const targetClassIds: number[] = Array.from(
+      new Set<number>(rawTargets.map(Number).filter((n: number) => Number.isInteger(n) && n !== source.class_id)),
+    );
+    if (targetClassIds.length === 0) {
+      res.status(400).json({ error: 'Pilih minimal satu kelas tujuan.' });
+      return;
+    }
+
+    for (const tid of targetClassIds) {
+      if (!(await canManageClass(req.user!, tid))) {
+        res.status(403).json({ error: 'Anda tidak memiliki izin menyalin ke salah satu kelas tujuan.' });
+        return;
+      }
+    }
+
+    const sourceSession = await queryOne<{ meeting_number: number; title: string }>(
+      'SELECT meeting_number, title FROM sessions WHERE id = ?',
+      source.session_id,
+    );
+    const desiredMeeting = sourceSession?.meeting_number ?? 1;
+    const todayDate = new Date().toISOString().slice(0, 10);
+
+    for (const tid of targetClassIds) {
+      let targetSession = await queryOne<{ id: number }>(
+        'SELECT id FROM sessions WHERE class_id = ? AND meeting_number = ? LIMIT 1',
+        tid,
+        desiredMeeting,
+      );
+      if (!targetSession) {
+        targetSession = await queryOne<{ id: number }>(
+          'SELECT id FROM sessions WHERE class_id = ? ORDER BY meeting_number DESC LIMIT 1',
+          tid,
+        );
+      }
+      let targetSessionId: number;
+      if (targetSession) {
+        targetSessionId = targetSession.id;
+      } else {
+        const createdSess = await execute(
+          `INSERT INTO sessions (class_id, meeting_number, title, session_date, summary)
+           VALUES (?, 1, ?, ?, '')`,
+          tid,
+          sourceSession?.title || 'Pertemuan 1',
+          todayDate,
+        );
+        targetSessionId = createdSess.lastInsertRowid;
+      }
+
+      await execute(
+        `INSERT INTO materials (session_id, class_id, title, content, file_path, file_name, file_mime, external_url, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        targetSessionId,
+        tid,
+        source.title,
+        source.content,
+        source.file_path,
+        source.file_name,
+        source.file_mime,
+        source.external_url,
+        req.user!.id,
+      );
+
+      await emitToClass(tid, 'material:updated', { action: 'copied' });
+    }
+
+    res.status(201).json({
+      copiedCount: targetClassIds.length,
+      targetClassIds,
+      message: `Materi berhasil disalin ke ${targetClassIds.length} kelas.`,
+    });
   }),
 );
 
