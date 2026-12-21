@@ -1,3 +1,5 @@
+import type { NextFunction, Request, RequestHandler, Response } from 'express';
+
 export class HttpError extends Error {
   status: number;
 
@@ -13,4 +15,12 @@ export class UploadValidationError extends HttpError {
     super(400, message);
     this.name = 'UploadValidationError';
   }
+}
+
+export function asyncHandler(
+  fn: (req: Request, res: Response, next: NextFunction) => Promise<void> | void,
+): RequestHandler {
+  return (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
 }

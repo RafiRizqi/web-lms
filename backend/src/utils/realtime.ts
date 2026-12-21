@@ -37,7 +37,11 @@ export function registerSseClient(userId: number, res: Response): () => void {
   };
 }
 
-export function emitToUsers(userIds: number[], eventName: string, payload: Record<string, unknown>): void {
+export function emitToUsers(
+  userIds: number[],
+  eventName: string,
+  payload: Record<string, unknown>,
+): void {
   const uniqueIds = Array.from(new Set(userIds));
   const message = formatSseMessage(eventName, payload);
 
@@ -54,13 +58,18 @@ export function emitToUsers(userIds: number[], eventName: string, payload: Recor
   }
 }
 
-export function getClassAudienceIds(classId: number): number[] {
-  const cls = queryOne<{ teacher_id: number }>('SELECT teacher_id FROM classes WHERE id = ?', classId);
-  const students = queryAll<{ student_id: number }>(
+export async function getClassAudienceIds(classId: number): Promise<number[]> {
+  const cls = await queryOne<{ teacher_id: number }>(
+    'SELECT teacher_id FROM classes WHERE id = ?',
+    classId,
+  );
+  const students = await queryAll<{ student_id: number }>(
     'SELECT student_id FROM class_enrollments WHERE class_id = ?',
     classId,
   );
-  const admins = queryAll<{ id: number }>("SELECT id FROM users WHERE role = 'admin' AND is_active = 1");
+  const admins = await queryAll<{ id: number }>(
+    "SELECT id FROM users WHERE role = 'admin' AND is_active = 1",
+  );
 
   const ids: number[] = [];
   if (cls) ids.push(cls.teacher_id);
@@ -69,8 +78,12 @@ export function getClassAudienceIds(classId: number): number[] {
   return Array.from(new Set(ids));
 }
 
-export function emitToClass(classId: number, eventName: string, payload: Record<string, unknown>): void {
-  const audience = getClassAudienceIds(classId);
+export async function emitToClass(
+  classId: number,
+  eventName: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  const audience = await getClassAudienceIds(classId);
   emitToUsers(audience, eventName, { classId, ...payload });
 }
 

@@ -2,7 +2,9 @@ import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cors from 'cors';
 import multer from 'multer';
-import { seedDatabaseIfEmpty } from './db/seed.js';
+import { getDatabaseMode } from './db/connection.js';
+import { ensureDatabaseReady } from './db/seed.js';
+import { isBlobStorageEnabled } from './middleware/upload.js';
 import { authRouter } from './routes/auth.js';
 import { adminRouter } from './routes/admin.js';
 import { classesRouter } from './routes/classes.js';
@@ -10,7 +12,7 @@ import { sessionsRouter } from './routes/sessions.js';
 import { assignmentsRouter } from './routes/assignments.js';
 import { communicationsRouter } from './routes/communications.js';
 import { filesRouter } from './routes/files.js';
-import { HttpError } from './utils/errors.js';
+import { asyncHandler, HttpError } from './utils/errors.js';
 
 const IS_VERCEL = process.env.VERCEL === '1';
 const CORS_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:5173';
@@ -32,8 +34,6 @@ function getAllowedOrigins(): Set<string> {
 }
 
 const allowedOrigins = getAllowedOrigins();
-
-seedDatabaseIfEmpty();
 
 export const app = express();
 
@@ -65,8 +65,18 @@ app.get('/api/health', (_req, res) => {
     app: 'RafiHub API',
     brand: 'RafiLabs',
     runtime: IS_VERCEL ? 'vercel-serverless' : 'local-node',
+    database: getDatabaseMode(),
+    storage: isBlobStorageEnabled() ? 'vercel-blob' : 'local-disk',
   });
 });
+
+app.use(
+  '/api',
+  asyncHandler(async (_req, _res, next) => {
+    await ensureDatabaseReady();
+    next();
+  }),
+);
 
 app.use('/api/auth', authRouter);
 app.use('/api/admin', adminRouter);

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
+import { del, put } from '@vercel/blob';
 import { UPLOADS_DIR } from '../db/connection.js';
 import { UploadValidationError } from '../utils/errors.js';
 
@@ -36,22 +37,15 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/webp',
 ]);
 
-export function createUploader(category: UploadCategory) {
-  const storage = multer.diskStorage({
-    destination: (_req, _file, cb) => {
-      cb(null, path.join(UPLOADS_DIR, category));
-    },
-    filename: (_req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase();
-      const random = crypto.randomBytes(12).toString('hex');
-      cb(null, `${Date.now()}-${random}${ext}`);
-    },
-  });
+export function isBlobStorageEnabled(): boolean {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
+}
 
+export function createUploader(_category: UploadCategory) {
   const maxBytes = process.env.VERCEL === '1' ? 4 * 1024 * 1024 : 10 * 1024 * 1024;
 
   return multer({
-    storage,
+    storage: multer.memoryStorage(),
     limits: {
       fileSize: maxBytes,
     },
@@ -71,19 +65,51 @@ export function createUploader(category: UploadCategory) {
   });
 }
 
-export function removeTempFile(file?: Express.Multer.File): void {
-  if (!file?.path) return;
-  try {
-    if (fs.existsSync(file.path)) {
-      fs.unlinkSync(file.path);
-    }
-  } catch {
-    // Ignore cleanup errors on temp files
+export async function saveUploadedFile(
+  category: UploadCategory,
+  file: Express.Multer.File,
+): Promise<{ storedPath: string; fileName: string; fileMime: string }> {
+  const ext = path.extname(file.originalname).toLowerCase();
+  const random = crypto.randomBytes(12).toString('hex');
+  const filename = `${Date.now()}-${random}${ext}`;
+  const storedPath = `${category}/${filename}`;
+  const contentType = (file.mimetype || '').split(';')[0].trim() || 'application/octet-stream';
+
+  if (isBlobStorageEnabled()) {
+    await put(storedPath, file.buffer, {
+      access: 'private',
+      contentType,
+      addRandomSuffix: false,
+    });
+  } else {
+    const dir = path.join(UPLOADS_DIR, category);
+    await fs.promises.mkdir(dir, { recursive: true });
+    await fs.promises.writeFile(path.join(dir, filename), file.buffer);
   }
+
+  return {
+    storedPath,
+    fileName: file.originalname,
+    fileMime: contentType,
+  };
 }
 
-export function removeStoredFile(storedPath?: string | null): void {
+export function removeTempFile(_file?: Express.Multer.File): void {
+  // memoryStorage does not create temporary files on disk
+}
+
+export async function removeStoredFile(storedPath?: string | null): Promise<void> {
   if (!storedPath) return;
+
+  if (isBlobStorageEnabled()) {
+    try {
+      await del(storedPath);
+    } catch {
+      // Ignore cleanup errors on deleted blobs
+    }
+    return;
+  }
+
   const resolvedBase = path.resolve(UPLOADS_DIR);
   const target = path.resolve(UPLOADS_DIR, storedPath);
   if (!target.startsWith(resolvedBase + path.sep)) {
@@ -91,7 +117,7 @@ export function removeStoredFile(storedPath?: string | null): void {
   }
   try {
     if (fs.existsSync(target)) {
-      fs.unlinkSync(target);
+      await fs.promises.unlink(target);
     }
   } catch {
     // Ignore cleanup errors on old files

@@ -2,90 +2,111 @@ import bcrypt from 'bcryptjs';
 import { execute, queryOne } from './connection.js';
 import { initializeSchema } from './schema.js';
 
-export function seedDatabaseIfEmpty(): boolean {
-  initializeSchema();
+export async function seedDatabaseIfEmpty(): Promise<boolean> {
+  await initializeSchema();
 
-  const existing = queryOne<{ count: number }>('SELECT COUNT(*) AS count FROM users');
-  if (existing && existing.count > 0) {
+  const existing = await queryOne<{ count: number }>('SELECT COUNT(*) AS count FROM users');
+  if (existing && Number(existing.count) > 0) {
     return false;
   }
 
   const adminHash = bcrypt.hashSync('admin123', 10);
   const teacherHash = bcrypt.hashSync('guru123', 10);
   const studentHash = bcrypt.hashSync('siswa123', 10);
+  const nowIso = new Date().toISOString();
 
   // 1. Users
-  const adminId = execute(
-    `INSERT INTO users (identifier, full_name, role, email, password_hash)
-     VALUES ('admin', 'Administrator RafiLabs', 'admin', 'admin@rafilabs.id', ?)`,
-    adminHash,
+  const adminId = (
+    await execute(
+      `INSERT INTO users (identifier, full_name, role, email, password_hash)
+       VALUES ('admin', 'Administrator RafiLabs', 'admin', 'admin@rafilabs.id', ?)`,
+      adminHash,
+    )
   ).lastInsertRowid;
 
-  const teacher1Id = execute(
-    `INSERT INTO users (identifier, full_name, role, email, password_hash)
-     VALUES ('NIP198501', 'Sari Wijaya, S.Pd.', 'teacher', 'sari.wijaya@rafilabs.id', ?)`,
-    teacherHash,
+  const teacher1Id = (
+    await execute(
+      `INSERT INTO users (identifier, full_name, role, email, password_hash)
+       VALUES ('NIP198501', 'Sari Wijaya, S.Pd.', 'teacher', 'sari.wijaya@rafilabs.id', ?)`,
+      teacherHash,
+    )
   ).lastInsertRowid;
 
-  const teacher2Id = execute(
-    `INSERT INTO users (identifier, full_name, role, email, password_hash)
-     VALUES ('NIP198802', 'Hendra Pratama, M.Kom.', 'teacher', 'hendra.pratama@rafilabs.id', ?)`,
-    teacherHash,
+  const teacher2Id = (
+    await execute(
+      `INSERT INTO users (identifier, full_name, role, email, password_hash)
+       VALUES ('NIP198802', 'Hendra Pratama, M.Kom.', 'teacher', 'hendra.pratama@rafilabs.id', ?)`,
+      teacherHash,
+    )
   ).lastInsertRowid;
 
-  const student1Id = execute(
-    `INSERT INTO users (identifier, full_name, role, email, password_hash)
-     VALUES ('NIS202601', 'Rafi Ramadhan', 'student', NULL, ?)`,
-    studentHash,
+  const student1Id = (
+    await execute(
+      `INSERT INTO users (identifier, full_name, role, email, password_hash)
+       VALUES ('NIS202601', 'Rafi Ramadhan', 'student', NULL, ?)`,
+      studentHash,
+    )
   ).lastInsertRowid;
 
-  const student2Id = execute(
-    `INSERT INTO users (identifier, full_name, role, email, password_hash)
-     VALUES ('NIS202602', 'Nadia Putri', 'student', 'nadia.putri@siswa.id', ?)`,
-    studentHash,
+  const student2Id = (
+    await execute(
+      `INSERT INTO users (identifier, full_name, role, email, password_hash)
+       VALUES ('NIS202602', 'Nadia Putri', 'student', 'nadia.putri@siswa.id', ?)`,
+      studentHash,
+    )
   ).lastInsertRowid;
 
-  const student3Id = execute(
-    `INSERT INTO users (identifier, full_name, role, email, password_hash)
-     VALUES ('NIS202603', 'Dimas Pratama', 'student', NULL, ?)`,
-    studentHash,
+  const student3Id = (
+    await execute(
+      `INSERT INTO users (identifier, full_name, role, email, password_hash)
+       VALUES ('NIS202603', 'Dimas Pratama', 'student', NULL, ?)`,
+      studentHash,
+    )
   ).lastInsertRowid;
 
-  const student4Id = execute(
-    `INSERT INTO users (identifier, full_name, role, email, password_hash)
-     VALUES ('NIS202604', 'Aulia Zahra', 'student', NULL, ?)`,
-    studentHash,
+  const student4Id = (
+    await execute(
+      `INSERT INTO users (identifier, full_name, role, email, password_hash)
+       VALUES ('NIS202604', 'Aulia Zahra', 'student', NULL, ?)`,
+      studentHash,
+    )
   ).lastInsertRowid;
 
   // 2. Academic Term
-  const termId = execute(
-    `INSERT INTO academic_terms (name, start_date, end_date, is_active)
-     VALUES ('2026/2027 Ganjil', '2026-07-13', '2026-12-18', 1)`,
+  const termId = (
+    await execute(
+      `INSERT INTO academic_terms (name, start_date, end_date, is_active)
+       VALUES ('2026/2027 Ganjil', '2026-07-13', '2026-12-18', 1)`,
+    )
   ).lastInsertRowid;
 
   // 3. Classes
-  const mathClassId = execute(
-    `INSERT INTO classes (term_id, name, subject, description, teacher_id, join_code, join_code_enabled)
-     VALUES (?, 'Matematika - X IPA 1', 'Matematika Wajib', 'Pembahasan eksponen, logaritma, fungsi kuadrat, dan sistem persamaan linear untuk kelas X IPA 1.', ?, 'MTK10A', 1)`,
-    termId,
-    teacher1Id,
+  const mathClassId = (
+    await execute(
+      `INSERT INTO classes (term_id, name, subject, description, teacher_id, join_code, join_code_enabled)
+       VALUES (?, 'Matematika - X IPA 1', 'Matematika Wajib', 'Pembahasan eksponen, logaritma, fungsi kuadrat, dan sistem persamaan linear untuk kelas X IPA 1.', ?, 'MTK10A', 1)`,
+      termId,
+      teacher1Id,
+    )
   ).lastInsertRowid;
 
-  const infoClassId = execute(
-    `INSERT INTO classes (term_id, name, subject, description, teacher_id, join_code, join_code_enabled)
-     VALUES (?, 'Informatika - X IPA 1', 'Informatika', 'Dasar algoritma, pemrograman web, dan pengolahan data terstruktur.', ?, 'INF10A', 1)`,
-    termId,
-    teacher2Id,
+  const infoClassId = (
+    await execute(
+      `INSERT INTO classes (term_id, name, subject, description, teacher_id, join_code, join_code_enabled)
+       VALUES (?, 'Informatika - X IPA 1', 'Informatika', 'Dasar algoritma, pemrograman web, dan pengolahan data terstruktur.', ?, 'INF10A', 1)`,
+      termId,
+      teacher2Id,
+    )
   ).lastInsertRowid;
 
   // 4. Schedules
-  execute(
+  await execute(
     `INSERT INTO class_schedules (class_id, day_of_week, start_time, end_time, room)
      VALUES (?, 1, '07:30', '09:00', 'Ruang 101'), (?, 3, '10:00', '11:30', 'Ruang 101')`,
     mathClassId,
     mathClassId,
   );
-  execute(
+  await execute(
     `INSERT INTO class_schedules (class_id, day_of_week, start_time, end_time, room)
      VALUES (?, 2, '09:30', '11:00', 'Lab Komputer 1'), (?, 4, '13:00', '14:30', 'Lab Komputer 1')`,
     infoClassId,
@@ -94,14 +115,14 @@ export function seedDatabaseIfEmpty(): boolean {
 
   // 5. Enrollments (Rafi, Nadia, Dimas in both; Aulia only in Math so join-code demo can join Info)
   for (const sid of [student1Id, student2Id, student3Id, student4Id]) {
-    execute(
+    await execute(
       'INSERT INTO class_enrollments (class_id, student_id) VALUES (?, ?)',
       mathClassId,
       sid,
     );
   }
   for (const sid of [student1Id, student2Id, student3Id]) {
-    execute(
+    await execute(
       'INSERT INTO class_enrollments (class_id, student_id) VALUES (?, ?)',
       infoClassId,
       sid,
@@ -109,36 +130,44 @@ export function seedDatabaseIfEmpty(): boolean {
   }
 
   // 6. Sessions
-  const mSess1 = execute(
-    `INSERT INTO sessions (class_id, meeting_number, title, session_date, summary, attendance_open)
-     VALUES (?, 1, 'Sifat-Sifat Bilangan Berpangkat (Eksponen)', '2026-12-07', 'Memahami definisi pangkat bulat positif, nol, negatif, dan sifat operasi eksponen.', 0)`,
-    mathClassId,
+  const mSess1 = (
+    await execute(
+      `INSERT INTO sessions (class_id, meeting_number, title, session_date, summary, attendance_open)
+       VALUES (?, 1, 'Sifat-Sifat Bilangan Berpangkat (Eksponen)', '2026-12-07', 'Memahami definisi pangkat bulat positif, nol, negatif, dan sifat operasi eksponen.', 0)`,
+      mathClassId,
+    )
   ).lastInsertRowid;
 
   const closesSoon = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString();
-  const mSess2 = execute(
-    `INSERT INTO sessions (class_id, meeting_number, title, session_date, summary, attendance_open, attendance_closes_at)
-     VALUES (?, 2, 'Persamaan Eksponen dan Penerapan Pertumbuhan', '2026-12-14', 'Menyelesaikan persamaan eksponen sederhana serta studi kasus pertumbuhan populasi.', 1, ?)`,
-    mathClassId,
-    closesSoon,
+  const mSess2 = (
+    await execute(
+      `INSERT INTO sessions (class_id, meeting_number, title, session_date, summary, attendance_open, attendance_closes_at)
+       VALUES (?, 2, 'Persamaan Eksponen dan Penerapan Pertumbuhan', '2026-12-14', 'Menyelesaikan persamaan eksponen sederhana serta studi kasus pertumbuhan populasi.', 1, ?)`,
+      mathClassId,
+      closesSoon,
+    )
   ).lastInsertRowid;
 
-  const iSess1 = execute(
-    `INSERT INTO sessions (class_id, meeting_number, title, session_date, summary, attendance_open)
-     VALUES (?, 1, 'Pengantar Algoritma & Flowchart', '2026-12-08', 'Menyusun langkah logis pemecahan masalah menggunakan diagram alir standar.', 0)`,
-    infoClassId,
+  const iSess1 = (
+    await execute(
+      `INSERT INTO sessions (class_id, meeting_number, title, session_date, summary, attendance_open)
+       VALUES (?, 1, 'Pengantar Algoritma & Flowchart', '2026-12-08', 'Menyusun langkah logis pemecahan masalah menggunakan diagram alir standar.', 0)`,
+      infoClassId,
+    )
   ).lastInsertRowid;
 
   // 7. Materials
-  const mat1 = execute(
-    `INSERT INTO materials (session_id, class_id, title, content, external_url, created_by)
-     VALUES (?, ?, 'Ringkasan Hukum Eksponen', 'Catatan utama pertemuan pertama:\n1. a^m * a^n = a^(m+n)\n2. a^m / a^n = a^(m-n)\n3. (a^m)^n = a^(m*n)\n4. a^0 = 1 untuk setiap a tidak sama dengan 0.\n\nPelajari contoh soal pada tautan video sebelum mengerjakan latihan.', 'https://www.youtube.com/watch?v=kITJ6qH7jS0', ?)`,
-    mSess1,
-    mathClassId,
-    teacher1Id,
+  const mat1 = (
+    await execute(
+      `INSERT INTO materials (session_id, class_id, title, content, external_url, created_by)
+       VALUES (?, ?, 'Ringkasan Hukum Eksponen', 'Catatan utama pertemuan pertama:\n1. a^m * a^n = a^(m+n)\n2. a^m / a^n = a^(m-n)\n3. (a^m)^n = a^(m*n)\n4. a^0 = 1 untuk setiap a tidak sama dengan 0.\n\nPelajari contoh soal pada tautan video sebelum mengerjakan latihan.', 'https://www.youtube.com/watch?v=kITJ6qH7jS0', ?)`,
+      mSess1,
+      mathClassId,
+      teacher1Id,
+    )
   ).lastInsertRowid;
 
-  execute(
+  await execute(
     `INSERT INTO materials (session_id, class_id, title, content, external_url, created_by)
      VALUES (?, ?, 'Modul Latihan Persamaan Eksponen', 'Bahas 5 bentuk persamaan eksponen dari bentuk dasar a^f(x) = a^p hingga bentuk kuadrat.', 'https://drive.google.com', ?)`,
     mSess2,
@@ -146,7 +175,7 @@ export function seedDatabaseIfEmpty(): boolean {
     teacher1Id,
   );
 
-  execute(
+  await execute(
     `INSERT INTO materials (session_id, class_id, title, content, external_url, created_by)
      VALUES (?, ?, 'Simbol Dasar Flowchart', 'Flowchart menggunakan terminator (oval), proses (persegi panjang), keputusan (belah ketupat), dan input/output (jajar genjang).', NULL, ?)`,
     iSess1,
@@ -155,7 +184,7 @@ export function seedDatabaseIfEmpty(): boolean {
   );
 
   // 8. Attendance records for Session 1
-  execute(
+  await execute(
     `INSERT INTO attendance_records (session_id, student_id, status, note, marked_by, marked_via)
      VALUES (?, ?, 'hadir', '', ?, 'teacher'),
             (?, ?, 'hadir', '', ?, 'teacher'),
@@ -175,7 +204,7 @@ export function seedDatabaseIfEmpty(): boolean {
     teacher1Id,
   );
 
-  execute(
+  await execute(
     `INSERT INTO attendance_records (session_id, student_id, status, note, marked_by, marked_via)
      VALUES (?, ?, 'hadir', '', ?, 'teacher'),
             (?, ?, 'hadir', '', ?, 'teacher'),
@@ -195,25 +224,29 @@ export function seedDatabaseIfEmpty(): boolean {
   const pastDue = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
   const nextDue = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
 
-  const assign1 = execute(
-    `INSERT INTO assignments (class_id, session_id, title, instructions, due_at, max_score, created_by)
-     VALUES (?, ?, 'Latihan Soal Hukum Eksponen', 'Kerjakan 5 soal penyederhanaan eksponen di buku catatan, foto hasil kerja atau ketik langkah penyelesaian di kolom jawaban.', ?, 100, ?)`,
-    mathClassId,
-    mSess1,
-    pastDue,
-    teacher1Id,
+  const assign1 = (
+    await execute(
+      `INSERT INTO assignments (class_id, session_id, title, instructions, due_at, max_score, created_by)
+       VALUES (?, ?, 'Latihan Soal Hukum Eksponen', 'Kerjakan 5 soal penyederhanaan eksponen di buku catatan, foto hasil kerja atau ketik langkah penyelesaian di kolom jawaban.', ?, 100, ?)`,
+      mathClassId,
+      mSess1,
+      pastDue,
+      teacher1Id,
+    )
   ).lastInsertRowid;
 
-  const assign2 = execute(
-    `INSERT INTO assignments (class_id, session_id, title, instructions, due_at, max_score, created_by)
-     VALUES (?, ?, 'Studi Kasus Pertumbuhan Eksponensial', 'Buat analisis singkat mengenai pertumbuhan bakteri dengan laju 2x per jam selama 6 jam. Sertakan persamaan modelnya.', ?, 100, ?)`,
-    mathClassId,
-    mSess2,
-    nextDue,
-    teacher1Id,
+  const assign2 = (
+    await execute(
+      `INSERT INTO assignments (class_id, session_id, title, instructions, due_at, max_score, created_by)
+       VALUES (?, ?, 'Studi Kasus Pertumbuhan Eksponensial', 'Buat analisis singkat mengenai pertumbuhan bakteri dengan laju 2x per jam selama 6 jam. Sertakan persamaan modelnya.', ?, 100, ?)`,
+      mathClassId,
+      mSess2,
+      nextDue,
+      teacher1Id,
+    )
   ).lastInsertRowid;
 
-  execute(
+  await execute(
     `INSERT INTO assignments (class_id, session_id, title, instructions, due_at, max_score, created_by)
      VALUES (?, ?, 'Membuat Flowchart Sistem Perpustakaan', 'Buat diagram alir peminjaman buku di perpustakaan sekolah dan unggah dalam format PDF atau gambar PNG.', ?, 100, ?)`,
     infoClassId,
@@ -223,16 +256,17 @@ export function seedDatabaseIfEmpty(): boolean {
   );
 
   // 10. Submissions (1 graded, 1 waiting for teacher grade)
-  execute(
+  await execute(
     `INSERT INTO submissions (assignment_id, student_id, text_answer, link_url, submitted_at, is_late, score, feedback, graded_by, graded_at)
-     VALUES (?, ?, '1) 2^3 * 2^4 = 2^7 = 128\n2) 5^6 / 5^2 = 5^4 = 625\n3) (3^2)^3 = 3^6 = 729', '', ?, 0, 92, 'Langkah penyelesaian sangat rapi dan sistematis. Pertahankan.', ?, datetime('now'))`,
+     VALUES (?, ?, '1) 2^3 * 2^4 = 2^7 = 128\n2) 5^6 / 5^2 = 5^4 = 625\n3) (3^2)^3 = 3^6 = 729', '', ?, 0, 92, 'Langkah penyelesaian sangat rapi dan sistematis. Pertahankan.', ?, ?)`,
     assign1,
     student1Id,
     new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
     teacher1Id,
+    nowIso,
   );
 
-  execute(
+  await execute(
     `INSERT INTO submissions (assignment_id, student_id, text_answer, link_url, submitted_at, is_late)
      VALUES (?, ?, '1) 2^7 = 128\n2) 5^4 = 625\n3) 3^6 = 729', '', ?, 1)`,
     assign1,
@@ -241,13 +275,13 @@ export function seedDatabaseIfEmpty(): boolean {
   );
 
   // 11. Announcements
-  execute(
+  await execute(
     `INSERT INTO announcements (scope, class_id, title, body, created_by)
      VALUES ('school', NULL, 'Jadwal Penilaian Akhir Semester 2026/2027 Ganjil', 'Pelaksanaan Penilaian Akhir Semester dimulai tanggal 21 Desember 2026. Pastikan seluruh tugas dan absensi kelas telah diselesaikan.', ?)`,
     adminId,
   );
 
-  execute(
+  await execute(
     `INSERT INTO announcements (scope, class_id, title, body, created_by)
      VALUES ('class', ?, 'Persiapan Pertemuan 2 Matematika', 'Jangan lupa melakukan absensi mandiri pada awal jam pelajaran dan siapkan buku berpetak untuk grafik fungsi eksponen.', ?)`,
     mathClassId,
@@ -255,7 +289,7 @@ export function seedDatabaseIfEmpty(): boolean {
   );
 
   // 12. Comments
-  execute(
+  await execute(
     `INSERT INTO comments (target_type, target_id, user_id, body)
      VALUES ('material', ?, ?, 'Bu, apakah sifat a^0 = 1 berlaku juga jika a bernilai negatif seperti (-3)^0?'),
             ('material', ?, ?, 'Betul Rafi, untuk semua bilangan real selain nol, termasuk bilangan negatif, (-3)^0 tetap bernilai 1.')`,
@@ -266,7 +300,7 @@ export function seedDatabaseIfEmpty(): boolean {
   );
 
   // 13. Notifications
-  execute(
+  await execute(
     `INSERT INTO notifications (user_id, type, title, message, link_url)
      VALUES (?, 'attendance_open', 'Absensi dibuka: Matematika - X IPA 1', 'Pertemuan 2 (Persamaan Eksponen dan Penerapan Pertumbuhan) membuka absensi mandiri.', ?),
             (?, 'grade_posted', 'Nilai masuk: Latihan Soal Hukum Eksponen', 'Guru telah menilai tugas Anda dengan skor 92/100.', ?),
@@ -283,7 +317,30 @@ export function seedDatabaseIfEmpty(): boolean {
   return true;
 }
 
-if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}`) {
-  const seeded = seedDatabaseIfEmpty();
-  console.log(seeded ? 'RafiHub database seeded successfully.' : 'Database already contains data.');
+let readyPromise: Promise<void> | null = null;
+
+export function ensureDatabaseReady(): Promise<void> {
+  if (!readyPromise) {
+    readyPromise = seedDatabaseIfEmpty()
+      .then(() => undefined)
+      .catch((err) => {
+        readyPromise = null;
+        throw err;
+      });
+  }
+  return readyPromise;
+}
+
+if (process.argv[1] && import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}`) {
+  seedDatabaseIfEmpty()
+    .then((seeded) => {
+      console.log(
+        seeded ? 'RafiHub database seeded successfully.' : 'Database already contains data.',
+      );
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error('Failed to seed RafiHub database:', err);
+      process.exit(1);
+    });
 }

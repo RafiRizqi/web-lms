@@ -78,7 +78,11 @@ export function signToken(user: AuthUser, tokenVersion: number): string {
   );
 }
 
-export function authenticate(req: Request, res: Response, next: NextFunction): void {
+export async function authenticate(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
   const cookies = parseCookies(req.headers.cookie);
   const cookieToken = cookies[SESSION_COOKIE_NAME];
   const header = req.headers.authorization;
@@ -97,7 +101,7 @@ export function authenticate(req: Request, res: Response, next: NextFunction): v
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as TokenPayload;
-    const row = queryOne<{
+    const row = await queryOne<{
       id: number;
       identifier: string;
       full_name: string;
@@ -111,7 +115,9 @@ export function authenticate(req: Request, res: Response, next: NextFunction): v
     );
 
     if (!row || row.is_active !== 1 || decoded.tokenVersion !== row.token_version) {
-      res.status(401).json({ error: 'Sesi telah kedaluwarsa atau dicabut. Silakan masuk kembali.' });
+      res
+        .status(401)
+        .json({ error: 'Sesi telah kedaluwarsa atau dicabut. Silakan masuk kembali.' });
       return;
     }
 
@@ -142,10 +148,10 @@ export function requireRole(...roles: UserRole[]) {
   };
 }
 
-export function canManageClass(user: AuthUser, classId: number): boolean {
+export async function canManageClass(user: AuthUser, classId: number): Promise<boolean> {
   if (user.role === 'admin') return true;
   if (user.role !== 'teacher') return false;
-  const row = queryOne<{ id: number }>(
+  const row = await queryOne<{ id: number }>(
     'SELECT id FROM classes WHERE id = ? AND teacher_id = ?',
     classId,
     user.id,
@@ -153,12 +159,12 @@ export function canManageClass(user: AuthUser, classId: number): boolean {
   return Boolean(row);
 }
 
-export function canAccessClass(user: AuthUser, classId: number): boolean {
+export async function canAccessClass(user: AuthUser, classId: number): Promise<boolean> {
   if (user.role === 'admin') return true;
   if (user.role === 'teacher') {
     return canManageClass(user, classId);
   }
-  const enrollment = queryOne<{ id: number }>(
+  const enrollment = await queryOne<{ id: number }>(
     'SELECT id FROM class_enrollments WHERE class_id = ? AND student_id = ?',
     classId,
     user.id,
