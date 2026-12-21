@@ -8,6 +8,7 @@ import { dispatchLocalRealtime, subscribeRealtime } from '../lib/realtime';
 import { formatDateTimeId, getInitials, getRoleLabel } from '../lib/format';
 import {
   BrandMark,
+  IconAward,
   IconBell,
   IconBook,
   IconCalendar,
@@ -72,6 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       items: [
         { to: '/', label: 'Beranda', icon: <IconHome />, end: true },
         { to: '/kelas', label: 'Kelas', icon: <IconBook /> },
+        { to: '/rapor', label: 'Rapor', icon: <IconAward /> },
         { to: '/pengumuman', label: 'Pengumuman', icon: <IconMegaphone /> },
       ],
     },
@@ -301,11 +303,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="relative flex min-h-dvh bg-[var(--bg-page)]">
-      <CanvasBackdropOrnaments />
+      <div className="print:hidden">
+        <CanvasBackdropOrnaments />
+      </div>
       {/* Desktop Sidebar */}
       <aside
         aria-label="Navigasi utama"
-        className={`relative z-10 hidden lg:flex lg:flex-col lg:shrink-0 border-r bg-white transition-[width] duration-150 ${
+        className={`relative z-10 hidden print:hidden lg:flex lg:flex-col lg:shrink-0 border-r bg-white transition-[width] duration-150 ${
           collapsed ? 'lg:w-[76px]' : 'lg:w-64'
         }`}
         style={{ borderColor: 'var(--border-default)' }}
@@ -420,7 +424,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Main Content Area */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <header
-          className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b bg-white/95 px-4 sm:px-6"
+          className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b bg-white/95 px-4 print:hidden sm:px-6"
           style={{ borderColor: 'var(--border-default)' }}
         >
           <div className="flex items-center gap-3 min-w-0">
@@ -531,7 +535,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div
               role="status"
               aria-live="polite"
-              className="mb-5 flex flex-col gap-2 rounded-[10px] border bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+              className="mb-5 flex flex-col gap-2 rounded-[10px] border bg-white p-4 shadow-sm print:hidden sm:flex-row sm:items-center sm:justify-between"
               style={{ borderColor: 'var(--teal-border)' }}
             >
               <div className="min-w-0">

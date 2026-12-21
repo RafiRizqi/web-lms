@@ -1,10 +1,16 @@
 # RafiHub (oleh RafiLabs)
 
-Aplikasi web Learning Management System (LMS) versi MVP untuk kelas berbasis angkatan/sekolah dengan arsitektur terpisah: **React (Vite + TypeScript + Tailwind CSS)** dan **Express.js (TypeScript + SQLite lokal)**.
+Aplikasi web Learning Management System (LMS) untuk kelas berbasis angkatan/sekolah dengan arsitektur terpisah: **React (Vite + TypeScript + Tailwind CSS)** dan **Express.js (TypeScript)** yang mendukung **Neon Postgres / SQLite lokal** serta **Vercel Blob privat / penyimpanan lokal**.
+
+## Fitur Utama
+
+- Manajemen semester, kelas, jadwal, materi, diskusi, absensi mandiri & manual, serta tugas.
+- **Modul Kuis Online:** editor soal PG/Esai + gambar privat, impor massal CSV, timer sinkron server, auto-save, acak soal/opsi, auto-grading PG, dan penilaian esai manual.
+- **Rapor Digital & Analitik:** pembobotan nilai fleksibel per kelas (default Tugas 40%, Kuis 40%, Kehadiran 20%, KKM 75) dengan normalisasi otomatis, deteksi siswa perlu perhatian, catatan rapor guru, grafik progres mapel, dan cetak PDF resmi (`@media print`).
 
 ## Struktur Proyek
 
-- `backend/` : REST API Express.js, basis data SQLite lokal (`backend/data/rafihub.sqlite`), penyimpanan file lampiran lokal (`backend/uploads/`), dan data demo awal.
+- `backend/` : REST API Express.js, basis data Neon Postgres (produksi) / SQLite lokal (`backend/data/rafihub.sqlite`), penyimpanan file Vercel Blob privat (produksi) / lokal (`backend/uploads/`), dan data demo awal.
 - `frontend/` : Aplikasi React + Vite + TypeScript + Tailwind CSS yang terhubung ke backend melalui proxy `/api`.
 - `BLUEPRINT.md` : Cetak biru arsitektur, skema basis data, kontrak API, dan arah desain visual.
 

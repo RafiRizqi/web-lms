@@ -14,6 +14,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { QuizTakePage } from './pages/QuizTakePage';
+import { RaporPage } from './pages/RaporPage';
 import { RekapNilaiPage } from './pages/RekapNilaiPage';
 
 function ProtectedRoute({
@@ -89,6 +90,14 @@ export function App() {
               element={
                 <ProtectedRoute roles={['student']}>
                   <QuizTakePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/rapor"
+              element={
+                <ProtectedRoute>
+                  <RaporPage />
                 </ProtectedRoute>
               }
             />

@@ -29,8 +29,16 @@ const POSTGRES_DDL: string[] = [
     teacher_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     join_code TEXT UNIQUE,
     join_code_enabled INTEGER NOT NULL DEFAULT 1,
+    weight_assignment INTEGER NOT NULL DEFAULT 40,
+    weight_quiz INTEGER NOT NULL DEFAULT 40,
+    weight_attendance INTEGER NOT NULL DEFAULT 20,
+    kkm INTEGER NOT NULL DEFAULT 75,
     created_at TEXT NOT NULL DEFAULT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
   )`,
+  `ALTER TABLE classes ADD COLUMN IF NOT EXISTS weight_assignment INTEGER NOT NULL DEFAULT 40`,
+  `ALTER TABLE classes ADD COLUMN IF NOT EXISTS weight_quiz INTEGER NOT NULL DEFAULT 40`,
+  `ALTER TABLE classes ADD COLUMN IF NOT EXISTS weight_attendance INTEGER NOT NULL DEFAULT 20`,
+  `ALTER TABLE classes ADD COLUMN IF NOT EXISTS kkm INTEGER NOT NULL DEFAULT 75`,
   `CREATE TABLE IF NOT EXISTS class_schedules (
     id SERIAL PRIMARY KEY,
     class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
@@ -201,6 +209,15 @@ const POSTGRES_DDL: string[] = [
     feedback TEXT NOT NULL DEFAULT '',
     UNIQUE(attempt_id, question_id)
   )`,
+  `CREATE TABLE IF NOT EXISTS class_report_notes (
+    id SERIAL PRIMARY KEY,
+    class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    note TEXT NOT NULL DEFAULT '',
+    updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    updated_at TEXT NOT NULL DEFAULT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+    UNIQUE(class_id, student_id)
+  )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_identifier_lower ON users (LOWER(identifier))`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_classes_join_code_lower ON classes (LOWER(join_code)) WHERE join_code IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS idx_classes_term ON classes(term_id)`,
@@ -217,6 +234,7 @@ const POSTGRES_DDL: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_quiz_questions_quiz ON quiz_questions(quiz_id, order_index)`,
   `CREATE INDEX IF NOT EXISTS idx_quiz_attempts_quiz_student ON quiz_attempts(quiz_id, student_id)`,
   `CREATE INDEX IF NOT EXISTS idx_quiz_answers_attempt ON quiz_answers(attempt_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_report_notes_class ON class_report_notes(class_id)`,
 ];
 
 const SQLITE_DDL: string[] = [
@@ -248,6 +266,10 @@ const SQLITE_DDL: string[] = [
     teacher_id INTEGER NOT NULL,
     join_code TEXT UNIQUE COLLATE NOCASE,
     join_code_enabled INTEGER NOT NULL DEFAULT 1,
+    weight_assignment INTEGER NOT NULL DEFAULT 40,
+    weight_quiz INTEGER NOT NULL DEFAULT 40,
+    weight_attendance INTEGER NOT NULL DEFAULT 20,
+    kkm INTEGER NOT NULL DEFAULT 75,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (term_id) REFERENCES academic_terms(id) ON DELETE RESTRICT,
     FOREIGN KEY (teacher_id) REFERENCES users(id) ON DELETE RESTRICT
@@ -449,6 +471,18 @@ const SQLITE_DDL: string[] = [
     FOREIGN KEY (attempt_id) REFERENCES quiz_attempts(id) ON DELETE CASCADE,
     FOREIGN KEY (question_id) REFERENCES quiz_questions(id) ON DELETE CASCADE
   )`,
+  `CREATE TABLE IF NOT EXISTS class_report_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    class_id INTEGER NOT NULL,
+    student_id INTEGER NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    updated_by INTEGER,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(class_id, student_id),
+    FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE,
+    FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_classes_term ON classes(term_id)`,
   `CREATE INDEX IF NOT EXISTS idx_classes_teacher ON classes(teacher_id)`,
   `CREATE INDEX IF NOT EXISTS idx_enrollments_student ON class_enrollments(student_id)`,
@@ -463,6 +497,7 @@ const SQLITE_DDL: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_quiz_questions_quiz ON quiz_questions(quiz_id, order_index)`,
   `CREATE INDEX IF NOT EXISTS idx_quiz_attempts_quiz_student ON quiz_attempts(quiz_id, student_id)`,
   `CREATE INDEX IF NOT EXISTS idx_quiz_answers_attempt ON quiz_answers(attempt_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_report_notes_class ON class_report_notes(class_id)`,
 ];
 
 export async function initializeSchema(): Promise<void> {
@@ -475,5 +510,22 @@ export async function initializeSchema(): Promise<void> {
   const cols = await getSqliteTableColumns('users');
   if (!cols.includes('token_version')) {
     await execDDL(['ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1']);
+  }
+  const classCols = await getSqliteTableColumns('classes');
+  const classMigrations: string[] = [];
+  if (!classCols.includes('weight_assignment')) {
+    classMigrations.push('ALTER TABLE classes ADD COLUMN weight_assignment INTEGER NOT NULL DEFAULT 40');
+  }
+  if (!classCols.includes('weight_quiz')) {
+    classMigrations.push('ALTER TABLE classes ADD COLUMN weight_quiz INTEGER NOT NULL DEFAULT 40');
+  }
+  if (!classCols.includes('weight_attendance')) {
+    classMigrations.push('ALTER TABLE classes ADD COLUMN weight_attendance INTEGER NOT NULL DEFAULT 20');
+  }
+  if (!classCols.includes('kkm')) {
+    classMigrations.push('ALTER TABLE classes ADD COLUMN kkm INTEGER NOT NULL DEFAULT 75');
+  }
+  if (classMigrations.length > 0) {
+    await execDDL(classMigrations);
   }
 }

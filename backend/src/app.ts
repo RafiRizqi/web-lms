@@ -13,6 +13,7 @@ import { assignmentsRouter } from './routes/assignments.js';
 import { communicationsRouter } from './routes/communications.js';
 import { filesRouter } from './routes/files.js';
 import { quizzesRouter } from './routes/quizzes.js';
+import { reportsRouter } from './routes/reports.js';
 import { asyncHandler, HttpError } from './utils/errors.js';
 
 const IS_VERCEL = process.env.VERCEL === '1';
@@ -85,6 +86,7 @@ app.use('/api', classesRouter);
 app.use('/api', sessionsRouter);
 app.use('/api', assignmentsRouter);
 app.use('/api', quizzesRouter);
+app.use('/api', reportsRouter);
 app.use('/api', communicationsRouter);
 app.use('/api/files', filesRouter);
 
