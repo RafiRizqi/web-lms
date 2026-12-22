@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatedNumber } from '../components/AnimatedNumber';
-import { CardCornerMotif, EditorialHeaderCard } from '../components/CalmOrnaments';
+import { CardCornerMotif, CardTopSkyline, EditorialHeaderCard } from '../components/CalmOrnaments';
 import { IconBell, IconCalendar, IconChevronRight } from '../components/Icons';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 import { useAuth } from '../context/AuthContext';
@@ -469,10 +469,12 @@ export function DashboardPage() {
 
       {/* Role-specific primary focal section */}
       {user?.role === 'admin' && data.adminSummary && (
-        <section
-          aria-labelledby="admin-overview-heading"
-          className="rf-surface group relative overflow-hidden p-5"
-        >
+        <div className="relative">
+          <CardTopSkyline align="right" />
+          <section
+            aria-labelledby="admin-overview-heading"
+            className="rf-surface group relative overflow-hidden p-5"
+          >
           <CardCornerMotif tone="navy" />
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200">
             <h2 id="admin-overview-heading" className="text-base font-bold" style={{ color: 'var(--navy)' }}>
@@ -520,19 +522,22 @@ export function DashboardPage() {
               <span className="mt-1.5 block h-1 w-8 rounded-full bg-slate-400" />
             </div>
           </dl>
-        </section>
+          </section>
+        </div>
       )}
 
       {/* Open Attendance Alert Strip (High Priority for Student/Teacher) */}
       {data.openAttendanceSessions.length > 0 && (
-        <section
-          aria-labelledby="open-attendance-heading"
-          className="group relative overflow-hidden rounded-[10px] border p-5"
-          style={{
-            backgroundColor: 'var(--teal-tint)',
-            borderColor: 'var(--teal-border)',
-          }}
-        >
+        <div className="relative">
+          {!(user?.role === 'admin' && data.adminSummary) && <CardTopSkyline align="right" />}
+          <section
+            aria-labelledby="open-attendance-heading"
+            className="group relative overflow-hidden rounded-[10px] border p-5"
+            style={{
+              backgroundColor: 'var(--teal-tint)',
+              borderColor: 'var(--teal-border)',
+            }}
+          >
           <CardCornerMotif tone="teal" />
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
             <h2 id="open-attendance-heading" className="text-base font-bold" style={{ color: 'var(--teal)' }}>
@@ -587,7 +592,8 @@ export function DashboardPage() {
               </li>
             ))}
           </ul>
-        </section>
+          </section>
+        </div>
       )}
 
       {/* Main Two-Column Asymmetric Layout */}
@@ -608,7 +614,11 @@ export function DashboardPage() {
             {activeDays.length === 0 ? (
               <EmptyState title="Belum ada jadwal" />
             ) : (
-              <div className="rf-surface divide-y divide-slate-200">
+              <div className="relative">
+                {!(user?.role === 'admin' && data.adminSummary) && data.openAttendanceSessions.length === 0 && (
+                  <CardTopSkyline align="right" />
+                )}
+                <div className="rf-surface divide-y divide-slate-200">
                 {activeDays.map((day) => {
                   const isToday = day === today;
                   const items = scheduleByDay.get(day) || [];
@@ -656,6 +666,7 @@ export function DashboardPage() {
                     </div>
                   );
                 })}
+                </div>
               </div>
             )}
           </section>

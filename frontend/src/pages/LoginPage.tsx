@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Atmosphere3D } from '../components/Atmosphere3D';
-import { CardCornerMotif, LoginBackdropOrnaments } from '../components/CalmOrnaments';
+import { CardCornerMotif, CardTopSkyline, LoginBackdropOrnaments } from '../components/CalmOrnaments';
 import { IconEye, IconEyeOff } from '../components/Icons';
 import { LoginBrand3D } from '../components/LoginBrand3D';
 import { useAuth } from '../context/AuthContext';
 import { usePortal3D } from '../context/Portal3DContext';
-import { TimeAtmospherePill } from '../context/TimeAtmosphereContext';
+import { AmbientMotionToggle, TimeAtmospherePill } from '../context/TimeAtmosphereContext';
 
 const DEMO_ACCOUNTS = [
   { label: 'Admin Sekolah', identifier: 'admin', password: 'admin123', role: 'Admin' },
@@ -76,8 +76,9 @@ export function LoginPage() {
   return (
     <div className="relative flex min-h-dvh flex-col justify-center overflow-hidden bg-[var(--bg-page)] px-4 py-10 sm:px-6">
       <Atmosphere3D variant="login" fallback={<LoginBackdropOrnaments />} />
-      <div className="fixed right-4 top-4 z-20 sm:right-6 sm:top-6">
+      <div className="fixed right-4 top-4 z-20 flex items-center gap-1.5 sm:right-6 sm:top-6">
         <TimeAtmospherePill />
+        <AmbientMotionToggle />
       </div>
       <main
         className={`rf-enter relative z-10 mx-auto w-full max-w-md space-y-6 transition-all duration-200 ease-out ${
@@ -90,7 +91,9 @@ export function LoginPage() {
       >
         <LoginBrand3D />
 
-        <section className="rf-surface rf-card-accent-navy group relative overflow-hidden p-6 sm:p-7">
+        <div className="relative">
+          <CardTopSkyline align="center" />
+          <section className="rf-surface rf-card-accent-navy group relative overflow-hidden p-6 sm:p-7">
           <CardCornerMotif tone="navy" />
           <h1 className="relative z-10 text-xl font-bold" style={{ color: 'var(--navy)' }}>
             Masuk
@@ -176,7 +179,8 @@ export function LoginPage() {
               {submitting ? 'Memeriksa...' : 'Masuk'}
             </button>
           </form>
-        </section>
+          </section>
+        </div>
 
         <section className="rf-surface p-4 space-y-2.5">
           <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>

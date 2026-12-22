@@ -61,13 +61,14 @@ function rectToDockTarget(rect: DOMRect, vw: number, vh: number): DockTargetNorm
 }
 
 export function Portal3DProvider({ children }: { children: ReactNode }) {
-  const { phase } = useTimeAtmosphere();
+  const { phase, ambientPaused } = useTimeAtmosphere();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(() => !detectWebGLSupport());
   const [stageState, setStageState] = useState<PortalStageState>('idle');
   const [dashboardArriving, setDashboardArriving] = useState(false);
 
   const phaseRef = useRef(phase);
+  const pausedRef = useRef(ambientPaused);
   const stageStateRef = useRef<PortalStageState>('idle');
   const engineRef = useRef<Atmosphere3DEngine | null>(null);
   const enginePromiseRef = useRef<Promise<Atmosphere3DEngine | null> | null>(null);
@@ -88,6 +89,11 @@ export function Portal3DProvider({ children }: { children: ReactNode }) {
     phaseRef.current = phase;
     engineRef.current?.setPhase(phase);
   }, [phase]);
+
+  useEffect(() => {
+    pausedRef.current = ambientPaused;
+    engineRef.current?.setPaused(ambientPaused);
+  }, [ambientPaused]);
 
   const cancelTransitions = useCallback(() => {
     if (warpDelayTimerRef.current !== null) {
@@ -315,6 +321,7 @@ export function Portal3DProvider({ children }: { children: ReactNode }) {
         }
         engineRef.current = engine;
         engine.setPhase(phaseRef.current);
+        engine.setPaused(pausedRef.current);
         setReady(true);
 
         if (stageStateRef.current === 'idle' || stageStateRef.current === 'charging') {

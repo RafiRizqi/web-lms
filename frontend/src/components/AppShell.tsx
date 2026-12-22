@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { usePortal3D } from '../context/Portal3DContext';
-import { TimeAtmospherePill } from '../context/TimeAtmosphereContext';
+import { AmbientMotionToggle, TimeAtmospherePill } from '../context/TimeAtmosphereContext';
 import { apiRequest } from '../lib/api';
 import { dispatchLocalRealtime, subscribeRealtime } from '../lib/realtime';
 import { formatDateTimeId, getInitials, getRoleLabel } from '../lib/format';
@@ -476,7 +476,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <TimeAtmospherePill />
+            <div className="flex items-center gap-1.5">
+              <TimeAtmospherePill />
+              <AmbientMotionToggle />
+            </div>
             <button
               type="button"
               onClick={openNotifications}
