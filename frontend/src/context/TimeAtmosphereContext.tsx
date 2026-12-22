@@ -51,7 +51,6 @@ export const TIME_PHASE_META: Record<TimePhase, PhaseMeta> = {
 
 const MODE_ORDER: TimeMode[] = ['auto', 'subuh', 'pagi', 'siang', 'sore', 'malam'];
 const STORAGE_KEY = 'rafihub_time_mode';
-const PAUSED_STORAGE_KEY = 'rafihub_ambient_paused';
 
 export function getTimePhaseFromHour(hour: number): TimePhase {
   if (hour >= 4 && hour < 6) return 'subuh';
@@ -72,10 +71,8 @@ interface TimeAtmosphereValue {
   phase: TimePhase;
   timeText: string;
   meta: PhaseMeta;
-  ambientPaused: boolean;
   setMode: (mode: TimeMode) => void;
   cycleMode: () => void;
-  toggleAmbientPaused: () => void;
 }
 
 const TimeAtmosphereContext = createContext<TimeAtmosphereValue | null>(null);
@@ -85,14 +82,6 @@ export function TimeAtmosphereProvider({ children }: { children: ReactNode }) {
     if (typeof window === 'undefined') return 'auto';
     const saved = window.localStorage.getItem(STORAGE_KEY) as TimeMode | null;
     return saved && MODE_ORDER.includes(saved) ? saved : 'auto';
-  });
-  const [ambientPaused, setAmbientPaused] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.localStorage.getItem(PAUSED_STORAGE_KEY) === 'true';
-    } catch {
-      return false;
-    }
   });
   const [now, setNow] = useState<Date>(() => new Date());
 
@@ -116,15 +105,6 @@ export function TimeAtmosphereProvider({ children }: { children: ReactNode }) {
     }
   }, [phase, mode]);
 
-  useEffect(() => {
-    document.documentElement.dataset.ambientPaused = ambientPaused ? 'true' : 'false';
-    try {
-      window.localStorage.setItem(PAUSED_STORAGE_KEY, ambientPaused ? 'true' : 'false');
-    } catch {
-      // Ignore storage failures
-    }
-  }, [ambientPaused]);
-
   function cycleMode() {
     setMode((prev) => {
       const idx = MODE_ORDER.indexOf(prev);
@@ -132,13 +112,9 @@ export function TimeAtmosphereProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function toggleAmbientPaused() {
-    setAmbientPaused((prev) => !prev);
-  }
-
   return (
     <TimeAtmosphereContext.Provider
-      value={{ mode, phase, timeText, meta, ambientPaused, setMode, cycleMode, toggleAmbientPaused }}
+      value={{ mode, phase, timeText, meta, setMode, cycleMode }}
     >
       {children}
     </TimeAtmosphereContext.Provider>
@@ -200,7 +176,7 @@ export function TimeAtmospherePill({ className = '' }: { className?: string }) {
       onClick={cycleMode}
       title={titleText}
       aria-label={titleText}
-      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${className}`}
+      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-xs font-semibold transition-colors sm:px-2.5 ${className}`}
       style={{
         backgroundColor: meta.badgeBg,
         borderColor: meta.badgeBorder,
@@ -213,37 +189,6 @@ export function TimeAtmospherePill({ className = '' }: { className?: string }) {
         <span className="font-mono-data hidden opacity-75 sm:inline">{timeText}</span>
       ) : (
         <span className="hidden opacity-80 sm:inline">· Pratinjau</span>
-      )}
-    </button>
-  );
-}
-
-export function AmbientMotionToggle({ className = '' }: { className?: string }) {
-  const { ambientPaused, meta, toggleAmbientPaused } = useTimeAtmosphere();
-  const label = ambientPaused ? 'Putar animasi latar' : 'Jeda animasi latar';
-
-  return (
-    <button
-      type="button"
-      onClick={toggleAmbientPaused}
-      title={label}
-      aria-label={label}
-      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors hover:opacity-90 ${className}`}
-      style={{
-        backgroundColor: meta.badgeBg,
-        borderColor: meta.badgeBorder,
-        color: meta.tintColor,
-      }}
-    >
-      {ambientPaused ? (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.68-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z" />
-        </svg>
-      ) : (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <rect x="6" y="5" width="4" height="14" rx="1" />
-          <rect x="14" y="5" width="4" height="14" rx="1" />
-        </svg>
       )}
     </button>
   );

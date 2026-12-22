@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { usePortal3D } from '../context/Portal3DContext';
-import { AmbientMotionToggle, TimeAtmospherePill } from '../context/TimeAtmosphereContext';
+import { TimeAtmospherePill } from '../context/TimeAtmosphereContext';
 import { apiRequest } from '../lib/api';
 import { dispatchLocalRealtime, subscribeRealtime } from '../lib/realtime';
 import { formatDateTimeId, getInitials, getRoleLabel } from '../lib/format';
@@ -424,30 +424,31 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Main Content Area */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <header
-          className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b bg-white/95 px-4 print:hidden sm:px-6"
+          className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b bg-white/95 px-3 print:hidden sm:gap-3 sm:px-6"
           style={{ borderColor: 'var(--border-default)' }}
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Buka menu navigasi"
               aria-expanded={drawerOpen}
               aria-controls="mobile-nav-drawer"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 lg:hidden"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 lg:hidden"
             >
               <IconMenu size={20} />
             </button>
-            <div className="lg:hidden">
+            <div className="shrink-0 lg:hidden">
               <Link to="/" aria-label="Beranda RafiHub">
                 <BrandMark compact />
               </Link>
             </div>
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex min-w-0 items-center gap-3">
               <span
                 role="status"
                 aria-live="polite"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                aria-label={realtimeStatus === 'connected' ? 'Status koneksi: Online' : 'Status koneksi: Offline'}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold sm:px-2"
                 style={
                   realtimeStatus === 'connected'
                     ? {
@@ -470,21 +471,20 @@ export function AppShell({ children }: { children: ReactNode }) {
                   }}
                   aria-hidden="true"
                 />
-                <span>{realtimeStatus === 'connected' ? 'Online' : 'Offline'}</span>
+                <span className="hidden min-[350px]:inline">
+                  {realtimeStatus === 'connected' ? 'Online' : 'Offline'}
+                </span>
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="flex items-center gap-1.5">
-              <TimeAtmospherePill />
-              <AmbientMotionToggle />
-            </div>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+            <TimeAtmospherePill />
             <button
               type="button"
               onClick={openNotifications}
               aria-label={`Notifikasi (${unreadNotifications} belum dibaca)`}
-              className="relative inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+              className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
             >
               <IconBell size={18} />
               {unreadNotifications > 0 && (
@@ -500,7 +500,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {user && (
               <Link
                 to="/profil"
-                className="flex min-h-[44px] items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-slate-100"
+                className="flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-lg px-0.5 py-1 hover:bg-slate-100 sm:px-2"
               >
                 <div
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"

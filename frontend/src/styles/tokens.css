@@ -1542,11 +1542,6 @@ html[data-time-phase='malam'] .rf-brand-spark {
   }
 }
 
-html[data-ambient-paused='true'] .rf-ambient,
-html[data-ambient-paused='true'] .rf-ambient * {
-  animation-play-state: paused !important;
-}
-
 /* Official print stylesheet for Rapor Digital (forces light paper mode) */
 @media print {
   @page {

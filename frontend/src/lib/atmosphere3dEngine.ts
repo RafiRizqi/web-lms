@@ -21,7 +21,6 @@ export interface Atmosphere3DEngine {
   attachTo: (host: HTMLElement | null, mode: SceneMode) => void;
   setMode: (mode: SceneMode) => void;
   setPhase: (phase: TimePhase) => void;
-  setPaused: (paused: boolean) => void;
   setDockProgress: (progress: number) => void;
   setDockTarget: (target: DockTargetNorm | null) => void;
   triggerArrivalPulse: () => void;
@@ -403,7 +402,6 @@ export function createAtmosphere3DEngine(
 
   let currentPhase: TimePhase = initialPhase;
   let currentMode: SceneMode = 'login';
-  let paused = false;
   let dockProgress = 0;
   let dockTarget: DockTargetNorm | null = null;
 
@@ -1107,16 +1105,13 @@ export function createAtmosphere3DEngine(
     viewportH = Math.max(height, 1);
     renderer.setSize(viewportW, viewportH, false);
     updateFrustumMetrics();
-    if (paused && attachedHost) {
-      renderFrame(performance.now(), true);
-    }
   }
 
   const targetPointer = { x: 0, y: 0 };
   const currentPointer = { x: 0, y: 0 };
 
   const handlePointerMove = (e: PointerEvent) => {
-    if (isReducedMotion || paused) return;
+    if (isReducedMotion) return;
     const vw = Math.max(window.innerWidth, 1);
     const vh = Math.max(window.innerHeight, 1);
     targetPointer.x = (e.clientX / vw) * 2 - 1;
@@ -1138,8 +1133,8 @@ export function createAtmosphere3DEngine(
   function renderFrame(now: number, snapPalette = false): void {
     const rawDt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
-    const motionScale = paused || isReducedMotion ? 0 : 1;
-    const dt = paused ? 0 : rawDt;
+    const motionScale = isReducedMotion ? 0 : 1;
+    const dt = rawDt;
     elapsed += dt * motionScale;
 
     const lerpCam = snapPalette
@@ -1556,15 +1551,7 @@ export function createAtmosphere3DEngine(
       currentMode === 'warp' || currentMode === 'dock' || currentMode === 'logout-warp'
         ? true
         : isInViewport;
-    const isTransitioning =
-      currentMode === 'warp' || currentMode === 'dock' || currentMode === 'logout-warp';
-    return (
-      !disposed &&
-      Boolean(attachedHost) &&
-      isTabVisible &&
-      activeViewport &&
-      (!paused || isTransitioning)
-    );
+    return !disposed && Boolean(attachedHost) && isTabVisible && activeViewport;
   }
 
   function tick(now: number): void {
@@ -1599,16 +1586,6 @@ export function createAtmosphere3DEngine(
       resizeObserver = null;
     }
     startLoop();
-  }
-
-  function setPaused(nextPaused: boolean): void {
-    paused = nextPaused;
-    if (paused && currentMode !== 'warp' && currentMode !== 'dock' && currentMode !== 'logout-warp') {
-      stopLoop();
-      if (attachedHost) renderFrame(performance.now(), true);
-    } else {
-      startLoop();
-    }
   }
 
   function attachTo(host: HTMLElement | null, mode: SceneMode): void {
@@ -1657,9 +1634,6 @@ export function createAtmosphere3DEngine(
 
   function setPhase(phase: TimePhase): void {
     currentPhase = phase;
-    if (paused && attachedHost) {
-      renderFrame(performance.now(), true);
-    }
   }
 
   function setDockProgress(progress: number): void {
@@ -1671,7 +1645,7 @@ export function createAtmosphere3DEngine(
   }
 
   function triggerArrivalPulse(): void {
-    if (isReducedMotion || paused) return;
+    if (isReducedMotion) return;
     pulseAge = 0;
   }
 
@@ -1705,7 +1679,6 @@ export function createAtmosphere3DEngine(
     attachTo,
     setMode,
     setPhase,
-    setPaused,
     setDockProgress,
     setDockTarget,
     triggerArrivalPulse,

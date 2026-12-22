@@ -6,7 +6,7 @@ import { IconEye, IconEyeOff } from '../components/Icons';
 import { LoginBrand3D } from '../components/LoginBrand3D';
 import { useAuth } from '../context/AuthContext';
 import { usePortal3D } from '../context/Portal3DContext';
-import { AmbientMotionToggle, TimeAtmospherePill } from '../context/TimeAtmosphereContext';
+import { TimeAtmospherePill } from '../context/TimeAtmosphereContext';
 
 const DEMO_ACCOUNTS = [
   { label: 'Admin Sekolah', identifier: 'admin', password: 'admin123', role: 'Admin' },
@@ -76,9 +76,8 @@ export function LoginPage() {
   return (
     <div className="relative flex min-h-dvh flex-col justify-center overflow-hidden bg-[var(--bg-page)] px-4 py-10 sm:px-6">
       <Atmosphere3D variant="login" fallback={<LoginBackdropOrnaments />} />
-      <div className="fixed right-4 top-4 z-20 flex items-center gap-1.5 sm:right-6 sm:top-6">
+      <div className="fixed right-4 top-4 z-20 sm:right-6 sm:top-6">
         <TimeAtmospherePill />
-        <AmbientMotionToggle />
       </div>
       <main
         className={`rf-enter relative z-10 mx-auto w-full max-w-md space-y-6 transition-all duration-200 ease-out ${
