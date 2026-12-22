@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { usePortal3D } from '../context/Portal3DContext';
-import { TimeAtmospherePill } from '../context/TimeAtmosphereContext';
+import { ThemeToggleButton } from '../context/ThemeContext';
 import { apiRequest } from '../lib/api';
 import { dispatchLocalRealtime, subscribeRealtime } from '../lib/realtime';
 import { formatDateTimeId, getInitials, getRoleLabel } from '../lib/format';
@@ -24,7 +23,6 @@ import {
   IconUsers,
 } from './Icons';
 import { Modal } from './Modal';
-import { CanvasBackdropOrnaments, SidebarMotif } from './CalmOrnaments';
 
 interface NavGroup {
   label: string;
@@ -56,7 +54,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     setUnreadNotifications,
     logout,
   } = useAuth();
-  const { stageState, dashboardArriving, startLogoutWarp } = usePortal3D();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -200,10 +197,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   async function handleLogout() {
     setDrawerOpen(false);
-    const warped = startLogoutWarp();
-    if (warped) {
-      await new Promise((resolve) => window.setTimeout(resolve, 180));
-    }
     await logout();
     navigate('/masuk', { replace: true });
   }
@@ -302,14 +295,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="relative flex min-h-dvh bg-[var(--bg-page)]">
-      <div className="print:hidden">
-        <CanvasBackdropOrnaments />
-      </div>
+    <div className="flex min-h-dvh bg-[var(--bg-page)]">
       {/* Desktop Sidebar */}
       <aside
         aria-label="Navigasi utama"
-        className={`relative z-10 hidden print:hidden lg:flex lg:flex-col lg:shrink-0 border-r bg-white transition-[width] duration-150 ${
+        className={`hidden print:hidden lg:flex lg:flex-col lg:shrink-0 border-r bg-white transition-[width] duration-150 ${
           collapsed ? 'lg:w-[76px]' : 'lg:w-64'
         }`}
         style={{ borderColor: 'var(--border-default)' }}
@@ -353,8 +343,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav aria-label="Menu aplikasi" className="flex-1 overflow-y-auto">
           {renderNavLinks(collapsed)}
         </nav>
-
-        {!collapsed && <SidebarMotif />}
 
         <div
           className="border-t p-3"
@@ -422,7 +410,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </dialog>
 
       {/* Main Content Area */}
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header
           className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b bg-white/95 px-3 print:hidden sm:gap-3 sm:px-6"
           style={{ borderColor: 'var(--border-default)' }}
@@ -479,7 +467,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-            <TimeAtmospherePill />
+            <ThemeToggleButton />
             <button
               type="button"
               onClick={openNotifications}
@@ -529,11 +517,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main
-          className={`mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:py-8 ${
-            dashboardArriving || stageState === 'docking' ? 'rf-depth-zoom-in' : ''
-          }`}
-        >
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
           {liveToast && (
             <div
               role="status"

@@ -1,11 +1,19 @@
 import { useState, type FormEvent } from 'react';
 import { CardCornerMotif, EditorialHeaderCard } from '../components/CalmOrnaments';
 import { useAuth } from '../context/AuthContext';
+import { useTheme, type ThemeMode } from '../context/ThemeContext';
 import { apiRequest } from '../lib/api';
 import { getInitials, getRoleLabel } from '../lib/format';
 
+const THEME_OPTIONS: Array<{ value: ThemeMode; label: string }> = [
+  { value: 'auto', label: 'Otomatis' },
+  { value: 'light', label: 'Terang' },
+  { value: 'dark', label: 'Gelap' },
+];
+
 export function ProfilePage() {
   const { user, refreshUser } = useAuth();
+  const { mode, setMode } = useTheme();
   const [email, setEmail] = useState(user?.email || '');
   const [profileMsg, setProfileMsg] = useState('');
   const [profileErr, setProfileErr] = useState('');
@@ -121,6 +129,48 @@ export function ProfilePage() {
             {savingProfile ? 'Menyimpan...' : 'Simpan'}
           </button>
         </form>
+      </section>
+
+      {/* Display Settings */}
+      <section className="rf-surface p-6 space-y-4">
+        <div>
+          <h2 className="text-lg font-bold" style={{ color: 'var(--navy)' }}>
+            Pengaturan Tampilan
+          </h2>
+          <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
+            Mode Otomatis mengikuti preferensi tema terang atau gelap pada perangkat Anda.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {THEME_OPTIONS.map((item) => {
+            const active = mode === item.value;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setMode(item.value)}
+                className="min-h-[40px] rounded-lg border px-4 py-1.5 text-sm font-semibold transition-colors"
+                style={
+                  active
+                    ? {
+                        backgroundColor: 'var(--teal-tint)',
+                        borderColor: 'var(--teal)',
+                        color: 'var(--teal)',
+                      }
+                    : {
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-default)',
+                        color: 'var(--text-secondary)',
+                      }
+                }
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
       </section>
 
       {/* Change Password */}

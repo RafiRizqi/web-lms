@@ -241,26 +241,45 @@ export function IconPrinter({ size = 16, className }: IconProps) {
   );
 }
 
-export function BrandMark({ compact = false }: { compact?: boolean }) {
+export function BrandMark({
+  compact = false,
+  inverted = false,
+}: {
+  compact?: boolean;
+  inverted?: boolean;
+}) {
   return (
     <div className="flex items-center gap-2.5 min-w-0">
       <div
         className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-bold text-white"
-        style={{ backgroundColor: 'var(--brand-navy)' }}
+        style={
+          inverted
+            ? {
+                backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                border: '1px solid rgba(255, 255, 255, 0.22)',
+              }
+            : { backgroundColor: 'var(--brand-navy)' }
+        }
         aria-hidden="true"
       >
         <span className="text-base tracking-tight">R</span>
         <span
           className="absolute right-1 top-1 h-2 w-2 rounded-xs"
-          style={{ backgroundColor: '#14b8a6' }}
+          style={{ backgroundColor: inverted ? '#2dd4bf' : '#14b8a6' }}
         />
       </div>
       {!compact && (
         <div className="min-w-0 leading-tight">
-          <div className="truncate text-base font-bold tracking-tight" style={{ color: 'var(--navy)' }}>
+          <div
+            className="truncate text-base font-bold tracking-tight"
+            style={{ color: inverted ? '#ffffff' : 'var(--navy)' }}
+          >
             RafiHub
           </div>
-          <div className="truncate text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+          <div
+            className="truncate text-[11px] font-medium"
+            style={{ color: inverted ? '#cbd5e1' : 'var(--text-secondary)' }}
+          >
             RafiLabs
           </div>
         </div>
